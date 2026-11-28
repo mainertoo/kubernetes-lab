@@ -1,0 +1,29 @@
+---
+# Runs the test suite of scripts/dr-flip.sh, the script that switches the
+# CNPG database overlays between initdb and recovery mode. The suite works on
+# a throwaway copy of the overlays, so it also catches an overlay change that
+# the script can no longer handle.
+name: dr-flip tests
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/dr-flip.sh'
+      - 'scripts/dr-flip.sh.bats'
+      - 'apps/production/**/db-cnpg.yaml'
+      - 'components/cnpg-cluster/**'
+      - '.github/workflows/dr-flip-tests.yml'
+
+jobs:
+  bats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install bats and yq
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bats
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+      - name: Run the suite
+        run: bats scripts/dr-flip.sh.bats

@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
 # dr-flip.sh — flip CNPG db-cnpg.yaml consumers between initdb and recovery
-# overlay modes (with lineage versioning). One operator action replaces 8
-# per-file git edits during a cluster-nuke recovery.
+# overlay modes (with lineage versioning). One operator action replaces a
+# per-file git edit for every CNPG database (12 on 2026-11-28) during a
+# cluster-nuke recovery.
+#
+# What `enable` writes to each db-cnpg.yaml:
+#   - components: cnpg-cluster/initdb -> cnpg-cluster/recovery
+#   - CNPG_LINEAGE bumped by one, CNPG_RESTORE_FROM_LINEAGE = the old lineage
+#   - DR_MODE_ALLOWED: "true", which the CI job "CNPG overlay guard" requires
+#     for a recovery-mode overlay in a pull request
+#   - if the overlay patches spec.bootstrap.initdb (immich, sparky-fitness,
+#     tracearr add postInitApplicationSQL), one more patch that removes
+#     bootstrap.initdb, because CNPG accepts only one bootstrap method
+# `disable` reverses all of it except the lineage values.
 #
 # Companion to docs/plans/cnpg-overlay-refactor.md and the runbook at
 # docs/cnpg-disaster-recovery.md. See those for the operational flow.
@@ -18,6 +29,8 @@ REPO_ROOT=$(git -C "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")" r
     exit 1
 }
 
+command -v yq >/dev/null 2>&1 || { echo "ERROR: yq is required (https://github.com/mikefarah/yq)" >&2; exit 1; }
+
 RECOVERY_PATCH="$REPO_ROOT/components/cnpg-cluster/recovery/bootstrap-patch.yaml"
 [ -r "$RECOVERY_PATCH" ] || { echo "ERROR: $RECOVERY_PATCH not found" >&2; exit 1; }
 
@@ -29,8 +42,6 @@ MAX_LINEAGE=$(
         | sort -n | tail -1
 )
 : "${MAX_LINEAGE:?ERROR: no restore lineage entries (e.g. *-restore-v0) found in $RECOVERY_PATCH}"
-
-command -v yq >/dev/null 2>&1 || { echo "ERROR: yq is required (https://github.com/mikefarah/yq)" >&2; exit 1; }
 
 # Bash 3.2-compatible globals for the txn (declare -g is bash 4.2+).
 STAGED_SRCS=()
@@ -53,6 +64,23 @@ discover_files() {
 file_to_app() {
     yq -r '.spec.postBuild.substitute.APP // ""' "$1"
 }
+
+# True when one of the overlay's inline patches sets spec.bootstrap.initdb.
+overlay_patches_initdb() {
+    yq -e '[.spec.patches[]?.patch | select(. != null) | from_yaml | select(.spec.bootstrap.initdb != null)] | length > 0' "$1" >/dev/null 2>&1
+}
+
+# Appended to such an overlay in recovery mode. Kustomize applies a patch on
+# a custom resource as a JSON merge patch, where null deletes the key.
+DROP_INITDB_PATCH='# dr-flip: drop bootstrap.initdb while in recovery mode (added by
+# scripts/dr-flip.sh enable, removed by disable; do not edit by hand)
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ${APP}
+spec:
+  bootstrap:
+    initdb: null'
 
 # Read current mode from a file: returns "initdb" or "recovery".
 file_mode() {
@@ -142,6 +170,25 @@ stage_edit() {
     yq -i ".spec.postBuild.substitute.CNPG_LINEAGE = \"$lineage\"" "$staged"
     yq -i ".spec.postBuild.substitute.CNPG_RESTORE_FROM_LINEAGE = \"$restore_from\"" "$staged"
 
+    # Edit 4: the CI guard's override for a recovery-mode overlay.
+    if [ "$mode" = "recovery" ]; then
+        yq -i '.spec.postBuild.substitute.DR_MODE_ALLOWED = "true"' "$staged"
+    else
+        yq -i 'del(.spec.postBuild.substitute.DR_MODE_ALLOWED)' "$staged"
+    fi
+
+    # Edit 5: an overlay that patches spec.bootstrap.initdb would render a
+    # Cluster with both bootstrap.initdb and bootstrap.recovery. In recovery
+    # mode append a patch that removes bootstrap.initdb (the SQL it carries
+    # already ran in the database being restored); take it out again on
+    # disable. The patch is recognised by its marker comment.
+    if yq -e '.spec.patches' "$staged" >/dev/null 2>&1; then
+        yq -i 'del(.spec.patches[] | select(.patch | test("dr-flip: drop bootstrap.initdb")))' "$staged"
+    fi
+    if [ "$mode" = "recovery" ] && overlay_patches_initdb "$staged"; then
+        DROP_INITDB_PATCH="$DROP_INITDB_PATCH" yq -i '.spec.patches += [{"target": {"kind": "Cluster", "name": "\${APP}"}, "patch": strenv(DROP_INITDB_PATCH)}]' "$staged"
+    fi
+
     # Validate: re-parse the staged file to confirm it's still well-formed YAML
     # and the expected fields exist.
     yq -e '.spec.components | length > 0' "$staged" >/dev/null || {
@@ -201,7 +248,7 @@ cmd_enable() {
 
     # Validate override against MAX_LINEAGE if given.
     if [ -n "$restore_from_override" ]; then
-        if ! [[ "$restore_from_override" =~ ^v(0|[1-9][0-9]?)$ ]]; then
+        if ! [[ "$restore_from_override" =~ ^v(0|[1-9][0-9]?)$ ]] && ! [[ "$restore_from_override" =~ ^v[1-9][0-9]+$ ]]; then
             echo "ERROR: --restore-from-lineage must match ^v[0-9]+\$, got '$restore_from_override'" >&2
             exit 1
         fi
@@ -210,15 +257,23 @@ cmd_enable() {
             cat >&2 <<EOF
 ERROR: --restore-from-lineage $restore_from_override is out of range. The recovery overlay
        pre-creates v0..v$MAX_LINEAGE. To use v$((n))+, extend the overlay file first
-       (see docs/cnpg-disaster-recovery.md#extending-the-lineage-list).
+       (components/cnpg-cluster/recovery/bootstrap-patch.yaml).
 EOF
             exit 1
         fi
     fi
 
-    local targets
+    # resolve_targets runs in a command substitution so that its failure
+    # (unknown database name) stops the script. In a process substitution the
+    # exit status is lost and, on bash >= 4.4, the script carried on and
+    # reported success with nothing done.
+    local targets resolved line
     targets=()
-    while IFS= read -r line; do targets+=("$line"); done < <(resolve_targets "${args[@]}")
+    resolved=$(resolve_targets "${args[@]}") || exit 1
+    while IFS= read -r line; do
+        [ -n "$line" ] && targets+=("$line")
+    done <<< "$resolved"
+    [ "${#targets[@]}" -gt 0 ] || { echo "nothing to do" >&2; exit 0; }
 
     setup_txn_dir
     STAGED_SRCS=(); STAGED_DSTS=()
@@ -245,6 +300,10 @@ EOF
         fi
 
         # Compute new lineage (bump by 1).
+        if ! [[ "$cur_lin" =~ ^v[0-9]+$ ]]; then
+            echo "ERROR: $app has CNPG_LINEAGE '$cur_lin', expected vN. Nothing was changed." >&2
+            exit 1
+        fi
         local n=${cur_lin#v}
         new_lin="v$((n + 1))"
 
@@ -255,10 +314,12 @@ EOF
             from_lin="$cur_lin"
         fi
 
-        # Idempotence: if already in target state, skip (no-op).
-        if [ "$cur_mode" = "recovery" ] && [ "$cur_lin" = "$new_lin" ]; then
-            echo "already in recovery mode at $cur_lin: $app (no-op)" >&2
-            continue
+        # The recovery overlay only defines sources v0..v$MAX_LINEAGE. Checked
+        # here for the computed value too, not just for the override.
+        if [ "${from_lin#v}" -gt "$MAX_LINEAGE" ]; then
+            echo "ERROR: $app would restore from $from_lin, but the recovery overlay only defines v0..v$MAX_LINEAGE." >&2
+            echo "       Add the next entries to components/cnpg-cluster/recovery/bootstrap-patch.yaml first. Nothing was changed." >&2
+            exit 1
         fi
 
         staged=$(stage_edit "$f" "recovery" "$new_lin" "$from_lin")
@@ -316,9 +377,17 @@ EOF
         fi
     fi
 
-    local targets
+    # resolve_targets runs in a command substitution so that its failure
+    # (unknown database name) stops the script. In a process substitution the
+    # exit status is lost and, on bash >= 4.4, the script carried on and
+    # reported success with nothing done.
+    local targets resolved line
     targets=()
-    while IFS= read -r line; do targets+=("$line"); done < <(resolve_targets "${args[@]}")
+    resolved=$(resolve_targets "${args[@]}") || exit 1
+    while IFS= read -r line; do
+        [ -n "$line" ] && targets+=("$line")
+    done <<< "$resolved"
+    [ "${#targets[@]}" -gt 0 ] || { echo "nothing to do" >&2; exit 0; }
 
     setup_txn_dir
     STAGED_SRCS=(); STAGED_DSTS=()
