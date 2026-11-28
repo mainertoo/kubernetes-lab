@@ -1,0 +1,20 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cnpg-restore-test-operator
+  namespace: flux-system
+spec:
+  interval: 1h
+  path: ./apps/base/cnpg-restore-test/operator
+  # cert-manager (in infra-controllers) must exist before the plugin's
+  # Certificates can be applied.
+  dependsOn:
+    - name: infra-controllers
+  prune: true
+  retryInterval: 2m
+  timeout: 10m
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system

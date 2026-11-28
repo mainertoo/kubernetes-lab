@@ -1,0 +1,24 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cnpg-restore-test
+  namespace: flux-system
+spec:
+  interval: 1h
+  path: ./apps/base/cnpg-restore-test/restore
+  # Fails its dry-run and retries every 2 minutes until the operator's
+  # HelmRelease has installed the CRDs.
+  dependsOn:
+    - name: cnpg-restore-test-operator
+  prune: true
+  retryInterval: 2m
+  timeout: 10m
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age

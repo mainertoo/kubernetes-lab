@@ -1,0 +1,58 @@
+# A new Postgres cluster built from production's wiki database backups:
+# latest base backup plus WAL replay to the end of the archive. Same image
+# and size as production's wiki-cnpg-db.
+#
+# It only reads. There is no `plugins:` entry, so this cluster archives no
+# WAL and takes no backups (production's clusters have one; with the
+# read-only key it would fail anyway).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: wiki-restore-test
+  namespace: cnpg-restore-test
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.6-bookworm
+
+  postgresql:
+    parameters:
+      max_connections: "200"
+      shared_buffers: "128MB"
+      effective_cache_size: "512MB"
+
+  storage:
+    size: 5Gi
+    storageClass: ceph-rbd
+
+  bootstrap:
+    recovery:
+      source: wiki-cnpg-db-backup
+      database: wiki
+      owner: wiki
+
+  externalClusters:
+    - name: wiki-cnpg-db-backup
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: wiki-cnpg-db-source
+          # Production's current lineage (CNPG_LINEAGE in
+          # apps/production/wiki/db-cnpg.yaml).
+          serverName: wiki-cnpg-db-v1
+
+  # Keep the database off staging's single control-plane node, which is
+  # untainted and already short of headroom.
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: node-role.kubernetes.io/control-plane
+                operator: DoesNotExist
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
