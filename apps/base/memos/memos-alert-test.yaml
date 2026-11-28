@@ -1,0 +1,38 @@
+# TEMPORARY (stage 6 pilot): a backup that is meant to fail, to prove that
+# a failed kopiur backup raises an alert in Discord. The PVC it names does
+# not exist, so kopiur marks the run Failed at once and writes nothing to
+# the repository. Remove this file once the alert has been seen.
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: memos-alert-test
+spec:
+  credentialProjection:
+    enabled: true
+  repository:
+    kind: ClusterRepository
+    name: volsync
+  identity:
+    username: memos-alert-test
+    hostname: memos
+  copyMethod: Snapshot
+  volumeSnapshotClassName: ceph-rbd-snapclass
+  sources:
+    - pvc:
+        name: memos-alert-test-missing
+      sourcePathOverride: /data
+  retention:
+    keepDaily: 1
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: memos-alert-test
+spec:
+  policyRef:
+    name: memos-alert-test
+  schedule:
+    # Once on creation; the cron itself is 1 January only.
+    cron: "0 3 1 1 *"
+    runOnCreate: true
