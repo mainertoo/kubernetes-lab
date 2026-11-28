@@ -70,3 +70,31 @@ spec:
   path: ./infrastructure/controllers/kyverno/policies
   prune: true
   wait: true
+
+---
+# kopiur repository (ClusterRepository + its credentials). Its own
+# Kustomization because the ClusterRepository needs the CRD that the kopiur
+# HelmRelease in infra-controllers installs; in the same Kustomization the
+# dry-run fails on a new cluster and nothing is applied. wait: true makes it
+# Ready only when the repository is connected.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-kopiur-config
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  wait: true
+  dependsOn:
+    - name: infra-controllers
+  path: ./infrastructure/configs/kopiur/production
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
