@@ -73,9 +73,11 @@ resources:
 
 patches:
   # kopiur on production. The shared release is sized for staging.
-  #   - credentialProjection off: with it the operator may create Secrets in
-  #     any namespace. Whether production uses it is decided with the pilot
-  #     app; until then it does not need the permission.
+  #   - credentialProjection: on, from the shared release (decided
+  #     2026-11-28). The operator copies the repository credentials into an
+  #     app namespace for the length of a backup or restore, so it may manage
+  #     Secrets in any namespace. Before kopiur, Kyverno kept a long-lived
+  #     copy in every app namespace.
   #   - ServiceMonitor, Grafana dashboard and the chart's PrometheusRule on
   #     (staging has no Prometheus Operator CRDs, so these cannot live in the
   #     shared file). The rule covers failed, repeatedly failing and stale
@@ -97,9 +99,6 @@ patches:
         namespace: kopiur-system
       spec:
         values:
-          features:
-            credentialProjection:
-              enabled: false
           monitoring:
             serviceMonitor:
               enabled: true
