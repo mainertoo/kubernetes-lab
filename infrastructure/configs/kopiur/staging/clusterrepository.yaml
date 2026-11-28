@@ -12,7 +12,10 @@ spec:
       # that name goes through production's Traefik, and backups must stay
       # reachable when a cluster is being rebuilt. Plain HTTP on the LAN;
       # requests are still signed and Kopia encrypts the data itself.
-      endpoint: 192.168.1.252:3900
+      # TEMPORARY (outage test, wiki backup-and-recovery/kopiur-migration):
+      # 3999 is a closed port, so the repository is unreachable on purpose.
+      # The real port is 3900; the follow-up PR puts it back.
+      endpoint: 192.168.1.252:3999
       region: us-west-1
       tls:
         disableTls: true
