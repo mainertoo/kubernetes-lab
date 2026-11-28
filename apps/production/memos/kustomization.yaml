@@ -12,6 +12,9 @@ spec:
   interval: 1h
   path: "./apps/base/memos"
   targetNamespace: memos
+  # The kopiur objects in this app need the repository to be connected.
+  dependsOn:
+    - name: infra-kopiur-config
   prune: true
   retryInterval: 2m
   timeout: 10m
