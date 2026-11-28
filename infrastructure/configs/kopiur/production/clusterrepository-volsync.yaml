@@ -1,22 +1,30 @@
-# Production's VolSync Kopia repository (Garage bucket volsync-kopia),
-# attached to kopiur READ-ONLY. Stage 6, step 2: kopiur can list what
-# VolSync has written but cannot change it. VolSync still does every backup
-# and its KopiaMaintenance still owns maintenance.
+# Production's VolSync Kopia repository (Garage bucket volsync-kopia), shared
+# by VolSync and kopiur while apps move from one to the other (stage 6).
 #
-# Three layers keep it read-only:
-#   - the Garage key (kopiur-production-ro) has read permission only;
-#   - mode: ReadOnly;
-#   - create and maintenance are off.
+# kopiur backs up only the namespaces listed under allowedNamespaces; VolSync
+# still backs up everything else. An app moves by getting a SnapshotPolicy
+# whose identity is pinned to the one VolSync used (<pvc>-backup@<namespace>,
+# path /data), so kopiur continues that volume's history; its namespace is
+# added to the list in the same change.
+#
+# Rules while both systems write here:
+#   - maintenance.enabled stays false. VolSync's KopiaMaintenance
+#     (volsync-system/volsync-kopia-shared) owns maintenance; with both on,
+#     the two took ownership from each other on staging. Turn kopiur's on
+#     only after that object is deleted.
+#   - create.enabled stays false: kopiur may connect, never initialise.
 #
 # Named `volsync`, as on staging, so app manifests are the same on both
-# clusters when apps move. Moving the first app means switching this to a
-# read-write key and ReadWrite mode, in its own PR.
+# clusters.
 apiVersion: kopiur.home-operations.com/v1alpha1
 kind: ClusterRepository
 metadata:
   name: volsync
 spec:
-  mode: ReadOnly
+  # Read-write since the pilot (memos). The Garage key is kopiur-production
+  # (read and write on volsync-kopia); it replaced the read-only key used
+  # while kopiur was idle.
+  mode: ReadWrite
   backend:
     s3:
       bucket: volsync-kopia
@@ -40,13 +48,21 @@ spec:
     enabled: false
   maintenance:
     enabled: false
-  # No app namespace may use the repository yet.
+  # Namespaces whose apps have moved to kopiur. Nothing else may reference
+  # the repository.
   allowedNamespaces:
     list:
       - kopiur-system
+      - memos
+  # The operator copies the credentials Secret into an app namespace for the
+  # length of a backup or restore and removes it afterwards. Also needs
+  # features.credentialProjection on the release and
+  # credentialProjection.enabled on each SnapshotPolicy and Restore.
+  credentialProjection:
+    allowed: true
   catalog:
-    # List one snapshot per backed-up volume, in kopiur-system, to show
-    # discovery works without filling app namespaces with objects.
+    # Snapshots of an allowed namespace are listed in that namespace, where
+    # its policy adopts them; everything else is listed here. No per-volume
+    # limit: adoption can only take over the history it can see. One scan
+    # lists at most 1,000 snapshots, newest first across all volumes.
     fallbackNamespace: kopiur-system
-    retain:
-      perIdentity: 1
