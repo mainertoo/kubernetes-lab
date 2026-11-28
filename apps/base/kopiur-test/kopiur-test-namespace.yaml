@@ -4,3 +4,8 @@ metadata:
   name: kopiur-test
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Allows backup and restore Jobs in this namespace to run as root with
+    # `privilegedMode`, the setting production uses for apps that do not pin
+    # a user. Needed for the file-ownership test (wiki:
+    # backup-and-recovery/kopiur-migration).
+    kopiur.home-operations.com/privileged-movers: "true"
