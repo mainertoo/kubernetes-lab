@@ -1,0 +1,52 @@
+# Production's VolSync Kopia repository (Garage bucket volsync-kopia),
+# attached to kopiur READ-ONLY. Stage 6, step 2: kopiur can list what
+# VolSync has written but cannot change it. VolSync still does every backup
+# and its KopiaMaintenance still owns maintenance.
+#
+# Three layers keep it read-only:
+#   - the Garage key (kopiur-production-ro) has read permission only;
+#   - mode: ReadOnly;
+#   - create and maintenance are off.
+#
+# Named `volsync`, as on staging, so app manifests are the same on both
+# clusters when apps move. Moving the first app means switching this to a
+# read-write key and ReadWrite mode, in its own PR.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: ClusterRepository
+metadata:
+  name: volsync
+spec:
+  mode: ReadOnly
+  backend:
+    s3:
+      bucket: volsync-kopia
+      # Garage's S3 port on the QNAP, direct. Not garage.lab.mainertoo.com,
+      # which goes through this cluster's Traefik and is gone when the
+      # cluster is.
+      endpoint: 192.168.1.252:3900
+      region: us-west-1
+      tls:
+        disableTls: true
+      auth:
+        secretRef:
+          name: kopiur-volsync-repository
+          namespace: kopiur-system
+  encryption:
+    passwordSecretRef:
+      name: kopiur-volsync-repository
+      namespace: kopiur-system
+      key: KOPIA_PASSWORD
+  create:
+    enabled: false
+  maintenance:
+    enabled: false
+  # No app namespace may use the repository yet.
+  allowedNamespaces:
+    list:
+      - kopiur-system
+  catalog:
+    # List one snapshot per backed-up volume, in kopiur-system, to show
+    # discovery works without filling app namespaces with objects.
+    fallbackNamespace: kopiur-system
+    retain:
+      perIdentity: 1
