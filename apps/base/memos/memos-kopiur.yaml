@@ -56,3 +56,31 @@ spec:
     # Back up once when this schedule is first created, so the volume has a
     # kopiur backup from the moment VolSync stops.
     runOnCreate: true
+---
+# Fills the PVC from the newest backup when the PVC is created (it is named
+# as the PVC's dataSourceRef). It does nothing while the PVC exists.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Restore
+metadata:
+  name: memos
+spec:
+  # Root, with the capabilities to set file ownership, so the files come
+  # back owned by uid 10001 as the app left them.
+  mover:
+    privilegedMode: true
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      runAsNonRoot: false
+  credentialProjection:
+    enabled: true
+  source:
+    fromPolicy:
+      name: memos
+  target:
+    populator: {}
+  policy:
+    # This volume has backups, so "no backup found" means something is
+    # wrong. Leave the PVC Pending; an empty volume would hide it.
+    onMissingSnapshot: Fail
+    waitTimeout: 10m

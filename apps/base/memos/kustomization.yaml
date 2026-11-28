@@ -3,7 +3,9 @@ kind: Kustomization
 resources:
   - memos-namespace.yaml
   - memos-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups by kopiur (policy and schedule) and the restore-on-create object.
   - memos-kopiur.yaml
+  # TEMPORARY: deliberately failing backup, to test the alert. Remove.
+  - memos-alert-test.yaml
   - memos-release.yaml
   - memos-ingressroute.yaml
