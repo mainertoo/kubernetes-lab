@@ -76,9 +76,15 @@ patches:
   #   - credentialProjection off: with it the operator may create Secrets in
   #     any namespace. Whether production uses it is decided with the pilot
   #     app; until then it does not need the permission.
-  #   - ServiceMonitor and Grafana dashboard on (staging has no Prometheus
-  #     Operator CRDs, so these cannot live in the shared file). The
-  #     PrometheusRule follows once its alerts have been reviewed.
+  #   - ServiceMonitor, Grafana dashboard and the chart's PrometheusRule on
+  #     (staging has no Prometheus Operator CRDs, so these cannot live in the
+  #     shared file). The rule covers failed, repeatedly failing and stale
+  #     backups, failed restores, an unreachable or degraded repository and
+  #     controller trouble; every alert goes to Discord like the rest. A
+  #     backup counts as stale after 30h, the threshold the VolSync alert
+  #     uses (chart default: 48h). "Controller not running" is in
+  #     apps/base/kube-prometheus-stack/homelab-prometheusrule.yaml, because
+  #     a rule shipped by the release disappears with the release.
   - target:
       kind: HelmRelease
       name: kopiur
@@ -99,3 +105,6 @@ patches:
               enabled: true
             dashboards:
               enabled: true
+            prometheusRule:
+              enabled: true
+              backupStaleAfterSeconds: 108000
