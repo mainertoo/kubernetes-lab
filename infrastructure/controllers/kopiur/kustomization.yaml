@@ -6,7 +6,9 @@ kind: Kustomization
 # this release installs and would fail the dry-run of the same Flux
 # Kustomization on a fresh cluster.
 #
-# Currently referenced by staging only (infrastructure/controllers-staging).
+# Referenced by staging (infrastructure/controllers-staging) and, since
+# stage 6, by production (infrastructure/controllers), which patches the
+# release for its own monitoring and permissions.
 resources:
   - kopiur-namespace.yaml
   - kopiur-repository.yaml

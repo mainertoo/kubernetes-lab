@@ -63,3 +63,39 @@ resources:
   # Read-only SA + token for pve-ugreen's rbd-nightly-backup.sh metadata
   # lookups (replaces a copied cluster-admin kubeconfig, 2026-11-13).
   - pve-ugreen-backup-reader
+
+  # kopiur - Kopia backup operator that replaces VolSync, pvc-plumber and
+  # the Kyverno backup policies (stage 6 of the migration; wiki:
+  # backup-and-recovery/kopiur-migration). Operator only for now: no
+  # repository, policy or schedule exists on production, so it backs nothing
+  # up and VolSync keeps doing every backup.
+  - kopiur
+
+patches:
+  # kopiur on production. The shared release is sized for staging.
+  #   - credentialProjection off: with it the operator may create Secrets in
+  #     any namespace. Whether production uses it is decided with the pilot
+  #     app; until then it does not need the permission.
+  #   - ServiceMonitor and Grafana dashboard on (staging has no Prometheus
+  #     Operator CRDs, so these cannot live in the shared file). The
+  #     PrometheusRule follows once its alerts have been reviewed.
+  - target:
+      kind: HelmRelease
+      name: kopiur
+      namespace: kopiur-system
+    patch: |
+      apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: kopiur
+        namespace: kopiur-system
+      spec:
+        values:
+          features:
+            credentialProjection:
+              enabled: false
+          monitoring:
+            serviceMonitor:
+              enabled: true
+            dashboards:
+              enabled: true
