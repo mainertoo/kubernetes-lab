@@ -11,8 +11,7 @@ spec:
   # No dependsOn on infra-kopiur-config, so this app keeps reconciling while
   # the repository is unreachable. kopiur itself holds a Restore that has
   # never run until the repository is Ready (outage test 2026-11-28, wiki
-  # backup-and-recovery/kopiur-migration). volsync-test still has the
-  # dependency, for comparison.
+  # backup-and-recovery/kopiur-migration).
 
   prune: true
   retryInterval: 2m

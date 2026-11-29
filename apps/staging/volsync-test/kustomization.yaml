@@ -8,9 +8,10 @@ spec:
   interval: 1h
   path: ./apps/base/volsync-test
   # No targetNamespace: every object sets its own namespace.
+  # No dependsOn on infra-kopiur-config, same as kopiur-test and production
+  # (outage test 2026-11-28, wiki backup-and-recovery/kopiur-migration).
   dependsOn:
     - name: infra-controllers
-    - name: infra-kopiur-config
 
   prune: true
   retryInterval: 2m
