@@ -4,7 +4,7 @@ namespace: donetick
 resources:
   - donetick-namespace.yaml
   - donetick-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - donetick-kopiur.yaml
   - donetick-secret.sops.yaml
   - donetick-release.yaml

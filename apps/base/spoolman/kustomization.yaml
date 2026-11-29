@@ -4,7 +4,7 @@ namespace: spoolman
 resources:
   - spoolman-namespace.yaml
   - spoolman-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - spoolman-kopiur.yaml
   - spoolman-release.yaml
   - spoolman-ingressroute.yaml

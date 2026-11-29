@@ -4,7 +4,7 @@ namespace: grocy
 resources:
   - grocy-namespace.yaml
   - grocy-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - grocy-kopiur.yaml
   - grocy-release.yaml
   - grocy-ingressroute.yaml

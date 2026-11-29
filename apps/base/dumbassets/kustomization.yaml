@@ -4,7 +4,7 @@ namespace: dumbassets
 resources:
   - dumbassets-namespace.yaml
   - dumbassets-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - dumbassets-kopiur.yaml
   - dumbassets-secret.sops.yaml
   - dumbassets-release.yaml

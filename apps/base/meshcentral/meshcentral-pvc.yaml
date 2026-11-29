@@ -2,24 +2,26 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: meshcentral
-  labels:
-    # `backup: daily` was removed when kopiur took over this volume's
-    # backups (meshcentral-kopiur.yaml); Kyverno then deletes the VolSync objects
-    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
-    # policy volsync-pvc-engine-required rejects an update that drops both
-    # labels at once. It goes with the next change to this file.
-    backup-engine: kopia
+  annotations:
+    # Create-only: Flux creates this PVC when it is missing and never
+    # updates it, because dataSourceRef cannot change on a bound PVC (a PVC
+    # created before kopiur took over still carries its old value). To
+    # change anything else here later (the size, for example), patch the
+    # live PVC by hand as well; Flux will not carry the edit over.
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
 spec:
+  accessModes:
+    - ReadWriteOnce
   storageClassName: ceph-rbd
-  accessModes: [ReadWriteOnce]
-  # NO dataSourceRef: this is a brand-new app with no prior backup. Kyverno's
-  # `add-datasource-if-backup-exists` mutate rule only fires when dataSourceRef
-  # is EMPTY *and* the oracle reports an existing backup — so omitting it means
-  # a fresh install provisions an empty volume (clean DB), while a future
-  # cluster-rebuild auto-restores. (Do NOT mirror a `<app>-bootstrap` ref here —
-  # that's a legacy Phase-5b pattern for already-bound migrated PVCs; on a fresh
-  # PVC it points at a nonexistent RD and the volume-populator hangs forever.
-  # Matches apps/base/dawarich/dawarich-media-pvc.yaml.)
+  # Restore-on-create: when this PVC is created (cluster rebuild, or after
+  # the volume was deleted), kopiur fills it from the newest backup before
+  # the app can mount it, through the Restore of the same name in
+  # meshcentral-kopiur.yaml. With no backup the PVC stays Pending instead of
+  # starting empty.
+  dataSourceRef:
+    apiGroup: kopiur.home-operations.com
+    kind: Restore
+    name: meshcentral
   resources:
     requests:
       storage: 2Gi
