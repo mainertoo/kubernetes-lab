@@ -3,8 +3,9 @@ kind: Kustomization
 namespace: dumbassets
 resources:
   - dumbassets-namespace.yaml
-  # PVC carries the backup labels; Kyverno generates its VolSync objects.
   - dumbassets-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - dumbassets-kopiur.yaml
   - dumbassets-secret.sops.yaml
   - dumbassets-release.yaml
   - dumbassets-ingressroute.yaml

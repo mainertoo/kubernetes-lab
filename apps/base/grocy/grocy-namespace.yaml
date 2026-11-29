@@ -4,3 +4,6 @@ metadata:
   name: grocy
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run its backup and restore jobs for this namespace as
+    # root (grocy-kopiur.yaml explains why grocy needs that).
+    kopiur.home-operations.com/privileged-movers: "true"

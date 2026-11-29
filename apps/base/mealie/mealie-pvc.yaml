@@ -3,16 +3,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: mealie-data
   labels:
-    # Phase 5b of the volsync label-driven restore project. ClusterPolicy
-    # `volsync-pvc-backup-objects` matches this label and generates
-    # `volsync-mealie-data` Secret + `mealie-data-backup` RS + RD.
-    # Note the generated names use the PVC name (mealie-data), not the
-    # app name (mealie). Coexists cleanly with any non-volsync resources
-    # the production overlay's HelmRelease still creates.
-    #
-    # No dataSourceRef to mirror — mealie's PVC is owned by the
-    # HelmRelease (backup-only variant), never bootstrap-populated.
-    backup: daily
+    # `backup: daily` was removed when kopiur took over this volume's
+    # backups (mealie-kopiur.yaml); Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:

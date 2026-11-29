@@ -6,5 +6,7 @@ resources:
   # exists before the CNPG cluster targets it; this layer dependsOn that.
   - airtrail-secret.sops.yaml
   - airtrail-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - airtrail-kopiur.yaml
   - airtrail-release.yaml
   - airtrail-ingressroute.yaml

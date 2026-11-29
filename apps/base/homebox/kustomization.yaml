@@ -7,3 +7,5 @@ resources:
   - homebox-release.yaml
   - homebox-ingressroute.yaml
   - homebox-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - homebox-kopiur.yaml

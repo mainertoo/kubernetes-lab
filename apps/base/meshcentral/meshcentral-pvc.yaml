@@ -3,11 +3,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: meshcentral
   labels:
-    # Label-driven volsync backup: GeneratingPolicy volsync-pvc-backup-objects
-    # matches these labels and generates the volsync-meshcentral Secret +
-    # meshcentral-backup RS + RD in this namespace. `daily` is plenty for an
-    # AMT-management console (low-churn: a handful of device records).
-    backup: daily
+    # `backup: daily` was removed when kopiur took over this volume's
+    # backups (meshcentral-kopiur.yaml); Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   storageClassName: ceph-rbd
