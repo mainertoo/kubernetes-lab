@@ -104,8 +104,10 @@ EBOOK_PREF = [".epub", ".azw3", ".mobi", ".pdf", ".kepub"]
 EBOOK_EXT = set(EBOOK_PREF)
 
 log = logging.getLogger("chaptarr-sync")
+# "errors" = run-level problems (exit 1 -> KubeJobFailed). "item_errors" =
+# per-book import errors that are retried next run (logged, exit 0).
 report: dict = {"mode": MODE, "started": datetime.now(timezone.utc).isoformat(),
-                "inbound": {}, "outbound": {}, "errors": []}
+                "inbound": {}, "outbound": {}, "errors": [], "item_errors": []}
 
 
 # --------------------------------------------------------------------- ledger
@@ -521,7 +523,8 @@ def inbound(con):
             outcome, note = import_one(con, kind, path)
         except Exception as e:  # noqa: BLE001 - keep going, record and retry
             outcome, note = "retry", f"error: {e}"
-            report["errors"].append(f"inbound {path}: {e}")
+            report["item_errors"].append(f"inbound {path}: {e}")
+            log.warning("import error (will retry) %s %s: %s", kind, path, e)
         if outcome == "waiting":  # author metadata not ready yet: no attempt used
             status = "pending"
             stats["waiting"] += 1
@@ -763,6 +766,8 @@ def main() -> int:
             pass
         con.close()
     log.info("summary: %s", json.dumps({k: report.get(k) for k in ("inbound", "outbound", "ledger", "ledger_by_kind")}))
+    if report["item_errors"]:
+        log.info("%d per-book error(s) this run, queued for retry (not a job failure)", len(report["item_errors"]))
     return 1 if report["errors"] else 0
 
 
