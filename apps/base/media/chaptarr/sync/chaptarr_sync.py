@@ -78,6 +78,9 @@ BACKFILL = env_bool("BACKFILL", False)
 # One-shot re-queue of "unmatched"/"failed" books: set to any NEW token (e.g. a
 # date); it runs once per distinct value. Empty/"false" = off.
 RETRY_UNMATCHED = env("RETRY_UNMATCHED", "")
+# One-shot listing of every unmatched/failed book with its reason in the job log
+# (lines start with "NOT-IMPORTED"). Runs once per distinct value; "" = off.
+REPORT_UNMATCHED = env("REPORT_UNMATCHED", "")
 
 CHAPTARR_URL = env("CHAPTARR_URL", "http://chaptarr.media.svc.cluster.local:8789").rstrip("/")
 CHAPTARR_API_KEY = env("CHAPTARR_API_KEY")
@@ -736,6 +739,24 @@ def outbound(con):
 
 
 # ----------------------------------------------------------------------- main
+def report_unmatched(con):
+    if REPORT_UNMATCHED.lower() in ("", "false", "0", "no", "off") or \
+            meta_get(con, "report_unmatched_token") == REPORT_UNMATCHED:
+        return
+    rows = con.execute("SELECT status, kind, path, COALESCE(note,''), attempts FROM items "
+                       "WHERE status IN ('unmatched','failed') ORDER BY status, kind, path").fetchall()
+    tally: dict = {}
+    for status, kind, path, note, attempts in rows:
+        reason = note.split(":")[0] if note.startswith(("title mismatch", "error", "not imported")) else note[:80]
+        tally[f"{status}: {reason}"] = tally.get(f"{status}: {reason}", 0) + 1
+        log.info("NOT-IMPORTED\t%s\t%s\t%s\t%s\t%s", status, kind, path, attempts, note.replace("\t", " ")[:400])
+    for k, v in sorted(tally.items(), key=lambda x: -x[1]):
+        log.info("NOT-IMPORTED-TALLY\t%d\t%s", v, k)
+    log.info("REPORT_UNMATCHED=%s: listed %d unmatched/failed book folders (once)", REPORT_UNMATCHED, len(rows))
+    meta_set(con, "report_unmatched_token", REPORT_UNMATCHED)
+    con.commit()
+
+
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
     if not CHAPTARR_API_KEY:
@@ -746,6 +767,7 @@ def main() -> int:
     try:
         status = api("GET", "system/status")
         log.info("Chaptarr %s reachable", status.get("version"))
+        report_unmatched(con)
         if INBOUND:
             inbound(con)
         if OUTBOUND:
