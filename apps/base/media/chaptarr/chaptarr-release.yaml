@@ -115,13 +115,15 @@ spec:
             # Memory grows with the library: every added author brings its full
             # catalogue (~80 books) of metadata. At ~150 authors the working set
             # was ~1.2-1.4 GiB with peaks to the old 2Gi limit, which OOM-killed
-            # it on 2026-11-28 12:02 UTC during the backfill.
+            # it on 2026-11-28 12:02 UTC during the backfill. After the backfill
+            # (275 authors, 2026-11-29) the baseline is ~1.5-1.8 GiB but short
+            # spikes (author refreshes) reached 4074 MiB of the 4Gi limit -> 6Gi.
             resources:
               requests:
                 cpu: 50m
                 memory: 1Gi
               limits:
-                memory: 4Gi
+                memory: 6Gi
             probes:
               # /ping is unauthenticated and answers {"status":"OK"} once the app
               # is up. Liveness/startup stay off so a first-boot DB build or a
