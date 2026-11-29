@@ -78,6 +78,9 @@ BACKFILL = env_bool("BACKFILL", False)
 # One-shot re-queue of "unmatched"/"failed" books: set to any NEW token (e.g. a
 # date); it runs once per distinct value. Empty/"false" = off.
 RETRY_UNMATCHED = env("RETRY_UNMATCHED", "")
+# Optional: only re-queue unmatched/failed books whose note contains this text
+# (e.g. "title mismatch"). "" = all of them.
+RETRY_UNMATCHED_MATCH = env("RETRY_UNMATCHED_MATCH", "")
 # One-shot listing of every unmatched/failed book with its reason in the job log
 # (lines start with "NOT-IMPORTED"). Runs once per distinct value; "" = off.
 REPORT_UNMATCHED = env("REPORT_UNMATCHED", "")
@@ -321,43 +324,62 @@ def strip_brackets(t: str) -> str:
     return re.sub(r"[()\[\]]", " ", t)
 
 
-def clean_title(t: str) -> str:
+def clean_title(t: str, strip_by: bool = True) -> str:
     """Normalised title for comparison: drops (...) / [...] (nested too),
-    format/date junk ("Paperback December 1, 1994"), a trailing "by <name>",
-    ASIN/ISBN-ish tokens, leading "01 - " / "Book 3:" numbering and a leading
-    article."""
+    format/date junk ("Paperback December 1, 1994"), optionally a trailing
+    "by <name>", ASIN/ISBN-ish tokens, leading "01 - " / "Book 3:" numbering
+    and a leading article."""
     t = strip_brackets((t or "").strip().lower().replace("_", " "))
-    t = re.sub(r"\s+by\s+[a-z .'-]+$", " ", t)
+    if strip_by:
+        t = re.sub(r"\s+by\s+[a-z .'-]+$", " ", t)
     t = _FORMAT_JUNK.sub(" ", t)
     t = _LEAD.sub("", t.strip())
     t = norm(_ASIN.sub(" ", t))
     return _ARTICLE.sub("", t).strip()
 
 
+_SEP = r":|꞉|_ |\s-\s|\.\.\.|…|__"   # subtitle/series separators (Calibre writes ":" as "_ ")
+
+
+def _variants(t: str) -> set:
+    """Whole title + each separator segment, each with and without "by ..." stripping."""
+    out = set()
+    for strip_by in (True, False):
+        out.add(clean_title(t, strip_by))
+        for seg in re.split(_SEP, t or ""):
+            out.add(clean_title(seg, strip_by))
+    return {v for v in out if v}
+
+
+def _pair_ok(x: str, y: str) -> bool:
+    if x == y or difflib.SequenceMatcher(None, x, y).ratio() >= 0.85:
+        return True
+    short, long_ = sorted((x, y), key=len)
+    # containment only when the short title is most of the long one
+    # ("Prince Lestat" is NOT "Prince Lestat and the Realms of Atlantis")
+    if len(short) >= 4 and short in long_ and len(short.split()) / len(long_.split()) >= 0.6:
+        return True
+    tx, ty = set(x.split()), set(y.split())
+    return bool(tx and ty and len(tx & ty) / max(len(tx), len(ty)) >= 0.8)
+
+
 def titles_match(source: str, candidates) -> bool:
-    a = clean_title(source)
-    if not a:
+    src_full = clean_title(source)
+    if not src_full:
         return True  # nothing to compare against: trust Chaptarr
-    sub = r":|_ | - "   # subtitle separators (Calibre writes ":" as "_ ")
-    a_main = clean_title(re.split(sub, source or "")[0])
+    src_vars = _variants(source)
     for c in candidates:
-        b = clean_title(c or "")
-        if not b:
+        if not c:
             continue
-        b_main = clean_title(re.split(sub, c or "")[0])
-        for x, y in ((a, b), (a_main, b_main), (a, b_main), (a_main, b)):
-            if not x or not y:
-                continue
-            if x == y or difflib.SequenceMatcher(None, x, y).ratio() >= 0.85:
-                return True
-            short, long_ = sorted((x, y), key=len)
-            # containment only when the short title is most of the long one
-            # ("Prince Lestat" is NOT "Prince Lestat and the Realms of Atlantis")
-            if len(short) >= 4 and short in long_ and len(short.split()) / len(long_.split()) >= 0.6:
-                return True
-        ta, tb = set(a.split()), set(b.split())
-        if ta and tb and len(ta & tb) / max(len(ta), len(tb)) >= 0.8:
+        cand_vars = _variants(c)
+        if any(_pair_ok(x, y) for x in src_vars for y in cand_vars):
             return True
+        # series prefix in the source: "Warriors A Starless Clan #1 River" ends
+        # with Chaptarr's "River"; "Diary of a Wimpy Kid Hard Luck" -> "Hard Luck".
+        # (Never the other way round: "Dune" must not match "Dune Messiah".)
+        for y in cand_vars:
+            if len(y) >= 5 and any(x == y or x.endswith(" " + y) for x in src_vars):
+                return True
     return False
 
 
@@ -479,7 +501,8 @@ def inbound(con):
 
     if RETRY_UNMATCHED.lower() not in ("", "false", "0", "no", "off") and \
             meta_get(con, "retry_unmatched_token") != RETRY_UNMATCHED:
-        n = con.execute("UPDATE items SET status='pending', attempts=0 WHERE status IN ('unmatched','failed')").rowcount
+        n = con.execute("UPDATE items SET status='pending', attempts=0 WHERE status IN ('unmatched','failed') "
+                        "AND COALESCE(note,'') LIKE ?", (f"%{RETRY_UNMATCHED_MATCH}%",)).rowcount
         meta_set(con, "retry_unmatched_token", RETRY_UNMATCHED)
         con.commit()
         log.info("RETRY_UNMATCHED=%s: re-queued %d unmatched/failed book folders (once)", RETRY_UNMATCHED, n)

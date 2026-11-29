@@ -67,8 +67,11 @@ spec:
                 # ("NOT-IMPORTED" lines). "" = off.
                 - name: REPORT_UNMATCHED
                   value: "2026-11-29"
+                # Only re-queue books whose reason contains this text ("" = all).
+                - name: RETRY_UNMATCHED_MATCH
+                  value: "title mismatch"
                 - name: RETRY_UNMATCHED
-                  value: "2026-11-27-title-cleanup"
+                  value: "2026-11-29-title-guard-v2"
                 - name: CHAPTARR_URL
                   value: http://chaptarr.media.svc.cluster.local:8789
                 - name: CHAPTARR_API_KEY
