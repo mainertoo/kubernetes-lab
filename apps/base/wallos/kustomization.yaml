@@ -7,3 +7,5 @@ resources:
   - wallos-release.yaml
   - wallos-ingressroute.yaml
   - wallos-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - wallos-kopiur.yaml

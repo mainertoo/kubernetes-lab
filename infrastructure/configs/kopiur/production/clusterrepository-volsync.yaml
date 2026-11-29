@@ -53,7 +53,13 @@ spec:
   allowedNamespaces:
     list:
       - kopiur-system
+      - actual-budget
+      - dumbdo
+      - excalidash
+      - kitchenowl
       - memos
+      - ui-toolkit
+      - wallos
   # The operator copies the credentials Secret into an app namespace for the
   # length of a backup or restore and removes it afterwards. Also needs
   # features.credentialProjection on the release and

@@ -5,6 +5,8 @@ resources:
   - dumbdo-namespace.yaml
   # PVC owned by volsync-v2
   - dumbdo-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - dumbdo-kopiur.yaml
   - dumbdo-secret.sops.yaml
   - dumbdo-release.yaml
   - dumbdo-ingressroute.yaml

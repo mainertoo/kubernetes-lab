@@ -7,3 +7,5 @@ resources:
   - actual-budget-release.yaml
   - actual-budget-ingressroute.yaml
   - actual-budget-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - actual-budget-kopiur.yaml
