@@ -12,9 +12,11 @@ spec:
   interval: 1h
   path: "./apps/base/memos"
   targetNamespace: memos
-  # The kopiur objects in this app need the repository to be connected.
-  dependsOn:
-    - name: infra-kopiur-config
+  # No dependsOn on infra-kopiur-config (the kopiur repository). kopiur holds
+  # a Restore that has never run until the repository is Ready, and a failed
+  # restore leaves the PVC Pending, never empty. The dependency only stopped
+  # Flux from applying changes to this app while the QNAP was unreachable
+  # (outage test 2026-11-28, wiki backup-and-recovery/kopiur-migration).
   prune: true
   retryInterval: 2m
   timeout: 10m
