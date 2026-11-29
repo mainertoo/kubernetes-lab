@@ -8,10 +8,11 @@ spec:
   interval: 1h
   path: ./apps/base/kopiur-test
   targetNamespace: *app
-  # No dependsOn on infra-kopiur-config (removed for the outage test, wiki
-  # backup-and-recovery/kopiur-migration): this app keeps reconciling while
-  # the repository is unreachable. volsync-test still has the dependency,
-  # for comparison.
+  # No dependsOn on infra-kopiur-config, so this app keeps reconciling while
+  # the repository is unreachable. kopiur itself holds a Restore that has
+  # never run until the repository is Ready (outage test 2026-11-28, wiki
+  # backup-and-recovery/kopiur-migration). volsync-test still has the
+  # dependency, for comparison.
 
   prune: true
   retryInterval: 2m
