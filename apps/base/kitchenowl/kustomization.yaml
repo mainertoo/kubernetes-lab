@@ -5,7 +5,7 @@ resources:
   - kitchenowl-namespace.yaml
   # Renamed from kitchenowl-data → kitchenowl during Phase 1c migration.
   - kitchenowl-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - kitchenowl-kopiur.yaml
   - kitchenowl-sso-secret.sops.yaml
   - kitchenowl-release.yaml

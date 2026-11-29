@@ -7,5 +7,5 @@ resources:
   - ui-toolkit-release.yaml
   - ui-toolkit-ingressroute.yaml
   - ui-toolkit-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - ui-toolkit-kopiur.yaml

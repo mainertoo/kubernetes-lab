@@ -3,9 +3,8 @@ kind: Kustomization
 namespace: actual-budget
 resources:
   - actual-budget-namespace.yaml
-  # - actual-budget-pvc.yaml  # Managed by VolSync bootstrap in production
   - actual-budget-release.yaml
   - actual-budget-ingressroute.yaml
   - actual-budget-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - actual-budget-kopiur.yaml

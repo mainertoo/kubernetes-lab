@@ -3,9 +3,8 @@ kind: Kustomization
 namespace: dumbdo
 resources:
   - dumbdo-namespace.yaml
-  # PVC owned by volsync-v2
   - dumbdo-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - dumbdo-kopiur.yaml
   - dumbdo-secret.sops.yaml
   - dumbdo-release.yaml
