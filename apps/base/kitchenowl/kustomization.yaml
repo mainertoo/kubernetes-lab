@@ -3,10 +3,10 @@ kind: Kustomization
 namespace: kitchenowl
 resources:
   - kitchenowl-namespace.yaml
-  # PVC carries the backup labels; Kyverno generates its VolSync objects
-  # (docs/label-driven-backups.md).
   # Renamed from kitchenowl-data → kitchenowl during Phase 1c migration.
   - kitchenowl-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - kitchenowl-kopiur.yaml
   - kitchenowl-sso-secret.sops.yaml
   - kitchenowl-release.yaml
   - kitchenowl-ingressroute.yaml

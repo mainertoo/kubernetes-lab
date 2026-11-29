@@ -1,0 +1,51 @@
+# Backups of the kitchenowl volume by kopiur (stage 6, batch 1; wiki:
+# backup-and-recovery/kopiur-migration). Replaces the VolSync objects that
+# Kyverno generated while the PVC carried the `backup` label.
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: kitchenowl
+spec:
+  # The mover runs as the user of the pod that mounts the volume (1000:1000,
+  # pinned in the HelmRelease), so it reads what the app can read.
+  mover:
+    inheritSecurityContextFrom:
+      pvcConsumer: {}
+  credentialProjection:
+    enabled: true
+  repository:
+    kind: ClusterRepository
+    name: volsync
+  # The identity VolSync wrote this volume under. Pinned, with the path
+  # below, so kopiur adopts the existing snapshots and new backups continue
+  # the same history instead of starting a second full copy. Do not change.
+  identity:
+    username: kitchenowl-backup
+    hostname: kitchenowl
+  copyMethod: Snapshot
+  volumeSnapshotClassName: ceph-rbd-snapclass
+  sources:
+    - pvc:
+        name: kitchenowl
+      sourcePathOverride: /data
+  # Adoption puts the existing history under this retention at once.
+  retention:
+    keepDaily: 7
+    keepWeekly: 4
+    keepMonthly: 12
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: kitchenowl
+spec:
+  policyRef:
+    name: kitchenowl
+  schedule:
+    # Daily, in the 02:00 hour like the VolSync job it replaces; kopiur
+    # picks the minute from the name (H).
+    cron: "H 2 * * *"
+    # Back up once when this schedule is first created, so the volume has a
+    # kopiur backup from the moment VolSync stops.
+    runOnCreate: true

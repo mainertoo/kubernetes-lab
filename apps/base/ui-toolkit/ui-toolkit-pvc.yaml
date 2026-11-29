@@ -3,11 +3,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: ui-toolkit
   labels:
-    # Phase 5 of the Kopia transition (docs/volsync-kopia-transition.md).
-    # GeneratingPolicy volsync-pvc-backup-objects matches both labels
-    # and generates volsync-ui-toolkit Secret + ui-toolkit-backup RS + RD with
-    # spec.kopia in this ns.
-    backup: daily
+    # `backup: daily` was removed when kopiur took over this volume's
+    # backups (ui-toolkit-kopiur.yaml); Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:

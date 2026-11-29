@@ -5,5 +5,7 @@ resources:
   - excalidash-namespace.yaml
   - excalidash-secret.sops.yaml
   - excalidash-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - excalidash-kopiur.yaml
   - excalidash-release.yaml
   - excalidash-ingressroute.yaml
