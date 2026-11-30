@@ -4,7 +4,7 @@ namespace: mealie
 resources:
   - mealie-namespace.yaml
   - mealie-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - mealie-kopiur.yaml
   - mealie-release.yaml
   - mealie-ingressroute.yaml

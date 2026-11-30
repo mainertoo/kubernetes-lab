@@ -4,7 +4,7 @@ namespace: lcshare
 resources:
   - lcshare-namespace.yaml
   - lcshare-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - lcshare-kopiur.yaml
   - lcshare-release.yaml
   - lcshare-ingressroute.yaml

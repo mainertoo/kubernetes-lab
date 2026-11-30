@@ -4,7 +4,7 @@ namespace: tracefinity
 resources:
   - tracefinity-namespace.yaml
   - tracefinity-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - tracefinity-kopiur.yaml
   - tracefinity-release.yaml
   - tracefinity-ingressroute.yaml

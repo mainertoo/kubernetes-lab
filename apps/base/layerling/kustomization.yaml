@@ -5,7 +5,7 @@ resources:
   - layerling-namespace.yaml
   - layerling-secret.sops.yaml
   - layerling-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - layerling-kopiur.yaml
   - layerling-release.yaml
   - layerling-ingressroute.yaml

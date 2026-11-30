@@ -4,7 +4,7 @@ namespace: meshcentral
 resources:
   - meshcentral-namespace.yaml
   - meshcentral-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - meshcentral-kopiur.yaml
   - meshcentral-secret.sops.yaml
   - meshcentral-release.yaml
