@@ -4,6 +4,8 @@ namespace: obsidian
 resources:
   - obsidian-namespace.yaml
   - obsidian-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - obsidian-kopiur.yaml
   - obsidian-release.yaml
   - obsidian-ingressroute.yaml
   - obsidian-syncthing-ingressroute.yaml

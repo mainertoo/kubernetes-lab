@@ -4,3 +4,6 @@ metadata:
   name: obsidian
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run its backup and restore jobs for this namespace as
+    # root (obsidian-kopiur.yaml explains why obsidian needs that).
+    kopiur.home-operations.com/privileged-movers: "true"

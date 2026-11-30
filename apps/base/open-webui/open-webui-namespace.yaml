@@ -4,3 +4,6 @@ metadata:
   name: open-webui
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run its backup and restore jobs for this namespace as
+    # root (open-webui-kopiur.yaml explains why open-webui needs that).
+    kopiur.home-operations.com/privileged-movers: "true"

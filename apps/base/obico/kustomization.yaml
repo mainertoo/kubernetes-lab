@@ -7,5 +7,7 @@ resources:
   - obico-secret.sops.yaml
   - obico-env-configmap.yaml
   - obico-media-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - obico-kopiur.yaml
   - obico-release.yaml
   - obico-ingressroute.yaml

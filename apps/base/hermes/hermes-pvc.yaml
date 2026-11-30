@@ -5,18 +5,21 @@
 # also the `hermes` (uid 10000) user's home, so the pod must own this mount
 # (see fsGroup: 10000 in the release).
 #
-# Config is seeded onto this PVC interactively (Option B), so the daily Kopia
-# backup IS the source of truth for a cluster rebuild — the label below opts
-# the PVC into the Kyverno volsync-pvc-backup-objects policy, which
-# auto-generates the Secret + ReplicationSource + ReplicationDestination.
-# `daily` (not hourly): memories/skills accrete slowly, not DB-churn.
+# Config is seeded onto this PVC interactively (Option B), so the daily
+# backup IS the source of truth for a cluster rebuild. kopiur takes it
+# (hermes-kopiur.yaml). `daily` (not hourly): memories/skills accrete
+# slowly, not DB-churn.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: hermes-data
   namespace: hermes
   labels:
-    backup: daily
+    # kopiur took over this volume's backups (hermes-kopiur.yaml), so
+    # `backup: daily` was removed; Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:

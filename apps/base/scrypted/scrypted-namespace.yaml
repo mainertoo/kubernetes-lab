@@ -4,3 +4,6 @@ metadata:
   name: scrypted
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run its backup and restore jobs for this namespace as
+    # root (scrypted-kopiur.yaml explains why scrypted needs that).
+    kopiur.home-operations.com/privileged-movers: "true"

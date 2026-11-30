@@ -6,6 +6,8 @@ resources:
   - hermes-secret.sops.yaml
   - hermes-hass-secret.sops.yaml
   - hermes-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - hermes-kopiur.yaml
   - hermes-release.yaml
   - hermes-ingressroute.yaml
   - hermes-readonly-rbac.yaml

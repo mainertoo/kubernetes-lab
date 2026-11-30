@@ -61,14 +61,25 @@ spec:
       - excalidash
       - expense-owl
       - grocy
+      - hermes
       - homebox
+      - karakeep
       - kitchenowl
       - layerling
       - lcshare
       - mealie
       - memos
       - meshcentral
+      - obico
+      - obsidian
+      - open-notebook
+      - open-webui
+      - orcaslicer
+      - qidistudio
+      - reactive-resume
+      - scrypted
       - spoolman
+      - tandoor
       - tracefinity
       - ui-toolkit
       - wallos

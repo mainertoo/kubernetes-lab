@@ -4,3 +4,6 @@ metadata:
   name: tandoor
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run its backup and restore jobs for this namespace as
+    # root (tandoor-kopiur.yaml explains why tandoor needs that).
+    kopiur.home-operations.com/privileged-movers: "true"

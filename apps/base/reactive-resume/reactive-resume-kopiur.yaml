@@ -1,0 +1,50 @@
+# Backups of the reactive-resume-data volume by kopiur (stage 6, batch 3; wiki:
+# backup-and-recovery/kopiur-migration). Replaces the VolSync objects that
+# Kyverno generated while the PVC carried the `backup` label.
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: reactive-resume-data
+spec:
+  # The mover runs as the user of the pod that mounts the volume (1000:1000,
+  # pinned in the HelmRelease), so it reads what the app can read.
+  mover:
+    inheritSecurityContextFrom:
+      pvcConsumer: {}
+  credentialProjection:
+    enabled: true
+  repository:
+    kind: ClusterRepository
+    name: volsync
+  # Named the way VolSync named every volume, and pinned. There is no
+  # history to continue here: VolSync skips an empty directory, and nothing
+  # has been uploaded to this volume yet. Do not change once backups exist.
+  identity:
+    username: reactive-resume-data-backup
+    hostname: reactive-resume
+  copyMethod: Snapshot
+  volumeSnapshotClassName: ceph-rbd-snapclass
+  sources:
+    - pvc:
+        name: reactive-resume-data
+      sourcePathOverride: /data
+  retention:
+    keepDaily: 7
+    keepWeekly: 4
+    keepMonthly: 12
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: reactive-resume-data
+spec:
+  policyRef:
+    name: reactive-resume-data
+  schedule:
+    # Daily, in the 02:00 hour like the VolSync job it replaces; kopiur
+    # picks the minute from the name (H).
+    cron: "H 2 * * *"
+    # Back up once when this schedule is first created, so the volume has a
+    # kopiur backup from the moment VolSync stops.
+    runOnCreate: true

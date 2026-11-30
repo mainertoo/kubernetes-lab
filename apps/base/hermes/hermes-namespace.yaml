@@ -5,3 +5,6 @@ metadata:
   name: hermes
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run its backup and restore jobs for this namespace as
+    # root (hermes-kopiur.yaml explains why hermes needs that).
+    kopiur.home-operations.com/privileged-movers: "true"
