@@ -4,7 +4,7 @@ namespace: scrypted
 resources:
   - scrypted-namespace.yaml
   - scrypted-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - scrypted-kopiur.yaml
   - scrypted-secret.sops.yaml
   - scrypted-release.yaml
