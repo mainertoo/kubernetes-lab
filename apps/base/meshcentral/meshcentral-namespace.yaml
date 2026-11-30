@@ -4,3 +4,6 @@ metadata:
   name: meshcentral
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run its backup and restore jobs for this namespace as
+    # root (meshcentral-kopiur.yaml explains why meshcentral needs that).
+    kopiur.home-operations.com/privileged-movers: "true"

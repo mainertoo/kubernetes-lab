@@ -4,7 +4,11 @@ metadata:
   name: layerling-projects
   namespace: layerling
   labels:
-    backup: daily
+    # `backup: daily` was removed when kopiur took over this volume's
+    # backups (layerling-kopiur.yaml); Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:

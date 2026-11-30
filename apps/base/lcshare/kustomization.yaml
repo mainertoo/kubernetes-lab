@@ -3,7 +3,8 @@ kind: Kustomization
 namespace: lcshare
 resources:
   - lcshare-namespace.yaml
-  # PVC owned by volsync-v2 (bootstrap on first deploy, plain after settle)
   - lcshare-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - lcshare-kopiur.yaml
   - lcshare-release.yaml
   - lcshare-ingressroute.yaml

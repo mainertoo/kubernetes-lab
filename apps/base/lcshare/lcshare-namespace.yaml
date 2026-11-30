@@ -4,3 +4,6 @@ metadata:
   name: lcshare
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run its backup and restore jobs for this namespace as
+    # root (lcshare-kopiur.yaml explains why lcshare needs that).
+    kopiur.home-operations.com/privileged-movers: "true"

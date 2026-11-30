@@ -54,10 +54,22 @@ spec:
     list:
       - kopiur-system
       - actual-budget
+      - airtrail
+      - donetick
+      - dumbassets
       - dumbdo
       - excalidash
+      - expense-owl
+      - grocy
+      - homebox
       - kitchenowl
+      - layerling
+      - lcshare
+      - mealie
       - memos
+      - meshcentral
+      - spoolman
+      - tracefinity
       - ui-toolkit
       - wallos
   # The operator copies the credentials Secret into an app namespace for the

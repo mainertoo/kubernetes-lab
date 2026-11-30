@@ -3,10 +3,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: donetick
   labels:
-    # Phase 5b of the volsync label-driven restore project. ClusterPolicy
-    # `volsync-pvc-backup-objects` matches this label and generates the
-    # per-PVC `volsync-donetick` Secret + `donetick-backup` RS + RD.
-    backup: daily
+    # `backup: daily` was removed when kopiur took over this volume's
+    # backups (donetick-kopiur.yaml); Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   storageClassName: ceph-rbd
