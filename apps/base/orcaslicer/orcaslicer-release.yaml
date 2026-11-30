@@ -259,6 +259,15 @@ spec:
         existingClaim: orcaslicer-config
         globalMounts:
           - path: /config
+      # OrcaSlicer encrypts its saved OrcaCloud sign-in with /etc/machine-id. The image bakes
+      # in a new one on every rebuild, so each upgrade signed the app out (HMAC mismatch).
+      # Keep a fixed id on the config PVC instead.
+      machine-id:
+        existingClaim: orcaslicer-config
+        globalMounts:
+          - path: /etc/machine-id
+            subPath: .machine-id
+            readOnly: true
       # LinuxServer's KasmVNC base requires ~1G of shared memory or the embedded
       # browser/GL surface crashes. This is the k8s equivalent of --shm-size=1gb.
       dshm:
