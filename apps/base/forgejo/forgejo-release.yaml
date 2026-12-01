@@ -55,12 +55,22 @@ spec:
                 value: https://git.lab.mainertoo.com/
               - name: FORGEJO__server__HTTP_PORT
                 value: "3000"
-              # Git over HTTPS only for now. SSH would need its own Traefik TCP
-              # entrypoint or a LoadBalancer Service.
+              # Git over SSH: the rootless image's built-in SSH server listens
+              # on 2222 and is published on port 22 by the forgejo-ssh
+              # LoadBalancer Service (forgejo-ssh-lb-service.yaml). Host keys
+              # live on the PVC. SSH_DOMAIN/SSH_PORT only shape the clone URLs
+              # shown in the UI; clients map this name to the LB address in
+              # ~/.ssh/config because git.lab resolves to Traefik.
               - name: FORGEJO__server__DISABLE_SSH
-                value: "true"
-              - name: FORGEJO__server__START_SSH_SERVER
                 value: "false"
+              - name: FORGEJO__server__START_SSH_SERVER
+                value: "true"
+              - name: FORGEJO__server__SSH_LISTEN_PORT
+                value: "2222"
+              - name: FORGEJO__server__SSH_PORT
+                value: "22"
+              - name: FORGEJO__server__SSH_DOMAIN
+                value: git.lab.mainertoo.com
               - name: FORGEJO__server__LFS_START_SERVER
                 value: "true"
               # --- database: CNPG cluster forgejo-db -------------------------
