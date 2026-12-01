@@ -41,8 +41,9 @@ spec:
             # FORGEJO__<section>__<KEY> variables below, so these are the
             # source of truth. SECRET_KEY, INTERNAL_TOKEN and the OAuth2 JWT
             # secret are generated on first boot and persist in app.ini on the
-            # PVC, so no SOPS secret is needed here.
-            env:
+            # PVC. The only SOPS secret is the Authentik OIDC client
+            # (forgejo-secret), consumed by the init-oidc container below.
+            env: &env
               - name: TZ
                 value: America/Los_Angeles
               - name: FORGEJO__DEFAULT__APP_NAME
@@ -153,6 +154,49 @@ spec:
                 memory: 256Mi
               limits:
                 memory: 1Gi
+        initContainers:
+          # Registers (or updates) the Authentik OIDC login source on every
+          # start, from forgejo-secret. Auth sources live in the database and
+          # have no app.ini / env equivalent, so this is the declarative path:
+          # rotate the client secret in SOPS and the next rollout applies it.
+          init-oidc:
+            image:
+              repository: codeberg.org/forgejo/forgejo
+              tag: 17.0.2-rootless
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                set -eu
+                # Same bootstrap the main container runs: write app.ini from
+                # the FORGEJO__* environment, then bring the schema up to date.
+                /usr/local/bin/docker-setup.sh
+                CONF=/var/lib/gitea/custom/conf/app.ini
+                forgejo --config "$CONF" migrate
+                ID=$(forgejo --config "$CONF" admin auth list | awk '$2 == "authentik" {print $1}')
+                if [ -n "$ID" ]; then
+                  echo "updating OIDC auth source id=$ID"
+                  set -- update-oauth --id "$ID"
+                else
+                  echo "creating OIDC auth source"
+                  set -- add-oauth
+                fi
+                forgejo --config "$CONF" admin auth "$@" \
+                  --name authentik \
+                  --provider openidConnect \
+                  --key "$OIDC_CLIENT_ID" \
+                  --secret "$OIDC_CLIENT_SECRET" \
+                  --auto-discover-url https://authentik.lab.mainertoo.com/application/o/forgejo/.well-known/openid-configuration \
+                  --scopes openid --scopes profile --scopes email
+            env: *env
+            envFrom:
+              - secretRef:
+                  name: forgejo-secret
+            resources:
+              requests:
+                cpu: 20m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
         pod:
           # Rootless image runs as git (1000:1000); fsGroup makes the
           # root-owned ceph-rbd volume writable.
