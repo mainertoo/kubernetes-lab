@@ -4,6 +4,7 @@ namespace: forgejo
 resources:
   # Namespace is created by the DB layer (apps/base/forgejo/db-cnpg) so it
   # exists before the CNPG cluster targets it; this layer dependsOn that.
+  - forgejo-secret.sops.yaml
   - forgejo-pvc.yaml
   - forgejo-release.yaml
   - forgejo-ingressroute.yaml
