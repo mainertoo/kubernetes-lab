@@ -1,0 +1,20 @@
+# Git-over-SSH endpoint. Traefik only carries HTTP(S), so SSH gets its own
+# MetalLB address, pinned so client ~/.ssh/config entries stay valid.
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo-ssh
+  namespace: forgejo
+  annotations:
+    metallb.universe.tf/loadBalancerIPs: "192.168.90.189"
+spec:
+  type: LoadBalancer
+  ports:
+    - name: ssh
+      port: 22
+      targetPort: 2222
+      protocol: TCP
+  selector:
+    app.kubernetes.io/controller: forgejo
+    app.kubernetes.io/instance: forgejo
+    app.kubernetes.io/name: forgejo

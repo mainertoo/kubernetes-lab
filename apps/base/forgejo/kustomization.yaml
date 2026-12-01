@@ -8,3 +8,4 @@ resources:
   - forgejo-pvc.yaml
   - forgejo-release.yaml
   - forgejo-ingressroute.yaml
+  - forgejo-ssh-lb-service.yaml
