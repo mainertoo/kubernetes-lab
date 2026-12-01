@@ -1,0 +1,179 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forgejo
+  namespace: forgejo
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  maxHistory: 2
+
+  install:
+    createNamespace: false
+    remediation:
+      retries: 3
+
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+
+  uninstall:
+    keepHistory: false
+
+  values:
+    controllers:
+      forgejo:
+        # Single replica on an RWO volume: never run old and new pods together.
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: codeberg.org/forgejo/forgejo
+              tag: 17.0.2-rootless
+            # The rootless image keeps app.ini, repositories, LFS, avatars and
+            # the code-search index under /var/lib/gitea (the PVC). On every
+            # start, environment-to-ini rewrites app.ini from the
+            # FORGEJO__<section>__<KEY> variables below, so these are the
+            # source of truth. SECRET_KEY, INTERNAL_TOKEN and the OAuth2 JWT
+            # secret are generated on first boot and persist in app.ini on the
+            # PVC, so no SOPS secret is needed here.
+            env:
+              - name: TZ
+                value: America/Los_Angeles
+              - name: FORGEJO__DEFAULT__APP_NAME
+                value: Forgejo
+              # --- server: internal-only, HTTPS via Traefik -------------------
+              - name: FORGEJO__server__DOMAIN
+                value: git.lab.mainertoo.com
+              - name: FORGEJO__server__ROOT_URL
+                value: https://git.lab.mainertoo.com/
+              - name: FORGEJO__server__HTTP_PORT
+                value: "3000"
+              # Git over HTTPS only for now. SSH would need its own Traefik TCP
+              # entrypoint or a LoadBalancer Service.
+              - name: FORGEJO__server__DISABLE_SSH
+                value: "true"
+              - name: FORGEJO__server__START_SSH_SERVER
+                value: "false"
+              - name: FORGEJO__server__LFS_START_SERVER
+                value: "true"
+              # --- database: CNPG cluster forgejo-db -------------------------
+              - name: FORGEJO__database__DB_TYPE
+                value: postgres
+              - name: FORGEJO__database__HOST
+                value: forgejo-db-rw.forgejo.svc.cluster.local:5432
+              - name: FORGEJO__database__SSL_MODE
+                value: require
+              - name: FORGEJO__database__NAME
+                valueFrom:
+                  secretKeyRef:
+                    name: forgejo-db-app
+                    key: dbname
+              - name: FORGEJO__database__USER
+                valueFrom:
+                  secretKeyRef:
+                    name: forgejo-db-app
+                    key: username
+              - name: FORGEJO__database__PASSWD
+                valueFrom:
+                  secretKeyRef:
+                    name: forgejo-db-app
+                    key: password
+              # --- lock-down: private by default, SSO-only accounts ----------
+              # Skip the web installer (the config is declared here).
+              - name: FORGEJO__security__INSTALL_LOCK
+                value: "true"
+              # No local sign-up form; accounts are created only by a login
+              # through an external auth source (Authentik OIDC, added after
+              # first deploy — see the PR description).
+              - name: FORGEJO__service__ALLOW_ONLY_EXTERNAL_REGISTRATION
+                value: "true"
+              - name: FORGEJO__service__REQUIRE_SIGNIN_VIEW
+                value: "true"
+              - name: FORGEJO__service__DEFAULT_ALLOW_CREATE_ORGANIZATION
+                value: "true"
+              - name: FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION
+                value: "true"
+              - name: FORGEJO__oauth2_client__USERNAME
+                value: nickname
+              - name: FORGEJO__oauth2_client__ACCOUNT_LINKING
+                value: auto
+              # Legacy OpenID 2.0 sign-in (not OIDC) — off.
+              - name: FORGEJO__openid__ENABLE_OPENID_SIGNIN
+                value: "false"
+              - name: FORGEJO__openid__ENABLE_OPENID_SIGNUP
+                value: "false"
+              # Every repository is private and cannot be made public.
+              - name: FORGEJO__repository__DEFAULT_PRIVATE
+                value: private
+              - name: FORGEJO__repository__FORCE_PRIVATE
+                value: "true"
+              # No outbound calls to third parties.
+              - name: FORGEJO__picture__DISABLE_GRAVATAR
+                value: "true"
+              - name: FORGEJO__picture__ENABLE_FEDERATED_AVATAR
+                value: "false"
+              - name: FORGEJO__federation__ENABLED
+                value: "false"
+              - name: FORGEJO__session__PROVIDER
+                value: db
+              - name: FORGEJO__session__COOKIE_SECURE
+                value: "true"
+              - name: FORGEJO__log__LEVEL
+                value: Info
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/healthz
+                    port: 3000
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 3
+              readiness: *probe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/healthz
+                    port: 3000
+                  periodSeconds: 5
+                  failureThreshold: 60
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+        pod:
+          # Rootless image runs as git (1000:1000); fsGroup makes the
+          # root-owned ceph-rbd volume writable.
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+            fsGroup: 1000
+            fsGroupChangePolicy: OnRootMismatch
+
+    service:
+      # Key == release name ⇒ Service renders as bare `forgejo`, matching the
+      # IngressRoute and the Gatus internal check.
+      forgejo:
+        controller: forgejo
+        ports:
+          http:
+            port: 3000
+
+    persistence:
+      data:
+        existingClaim: forgejo-data
+        globalMounts:
+          - path: /var/lib/gitea

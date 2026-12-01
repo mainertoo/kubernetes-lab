@@ -1,0 +1,25 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: forgejo-ingressroute
+  namespace: forgejo
+  annotations:
+    gethomepage.dev/href: "https://git.lab.mainertoo.com"
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Forgejo"
+    gethomepage.dev/description: "Private git forge"
+    gethomepage.dev/app: forgejo
+    gethomepage.dev/group: "Apps"
+    gethomepage.dev/icon: "sh-forgejo.png"
+spec:
+  entryPoints:
+    - websecure
+    - web
+  routes:
+    - match: Host(`git.lab.mainertoo.com`)
+      kind: Rule
+      services:
+        - name: forgejo
+          port: 3000
+          scheme: http
+  tls: {}

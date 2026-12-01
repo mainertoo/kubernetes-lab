@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: forgejo
+# The forgejo Namespace is created HERE (the DB layer), not in the app layer,
+# so it exists before the cnpg-cluster Components (referenced from
+# apps/production/forgejo/db-cnpg.yaml) render the Cluster into it.
+# Same bootstrap pattern as apps/base/reactive-resume/db-cnpg.
+resources:
+  - forgejo-namespace.yaml
