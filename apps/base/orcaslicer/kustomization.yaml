@@ -4,5 +4,7 @@ namespace: orcaslicer
 resources:
   - orcaslicer-namespace.yaml
   - orcaslicer-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - orcaslicer-kopiur.yaml
   - orcaslicer-release.yaml
   - orcaslicer-ingressroute.yaml

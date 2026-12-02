@@ -4,5 +4,7 @@ namespace: qidistudio
 resources:
   - qidistudio-namespace.yaml
   - qidistudio-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - qidistudio-kopiur.yaml
   - qidistudio-release.yaml
   - qidistudio-ingressroute.yaml

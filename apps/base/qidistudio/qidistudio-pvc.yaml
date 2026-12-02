@@ -4,7 +4,11 @@ metadata:
   name: qidistudio-config
   namespace: qidistudio
   labels:
-    backup: daily
+    # kopiur took over this volume's backups (qidistudio-kopiur.yaml), so
+    # `backup: daily` was removed; Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:

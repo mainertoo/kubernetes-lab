@@ -5,6 +5,8 @@ resources:
   - karakeep-namespace.yaml
   - karakeep-secret.sops.yaml
   - karakeep-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - karakeep-kopiur.yaml
   - karakeep-meilisearch-pvc.yaml
   - karakeep-release.yaml
   - karakeep-ingressroute.yaml

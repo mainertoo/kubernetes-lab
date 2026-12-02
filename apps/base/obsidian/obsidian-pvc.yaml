@@ -6,7 +6,11 @@ metadata:
   name: obsidian-config
   namespace: obsidian
   labels:
-    backup: daily
+    # kopiur took over this volume's backups (obsidian-kopiur.yaml), so
+    # `backup: daily` was removed; Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:
@@ -24,7 +28,11 @@ metadata:
   name: obsidian-vault
   namespace: obsidian
   labels:
-    backup: daily
+    # kopiur took over this volume's backups (obsidian-kopiur.yaml), so
+    # `backup: daily` was removed; Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:
@@ -42,7 +50,11 @@ metadata:
   name: obsidian-syncthing
   namespace: obsidian
   labels:
-    backup: daily
+    # kopiur took over this volume's backups (obsidian-kopiur.yaml), so
+    # `backup: daily` was removed; Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:

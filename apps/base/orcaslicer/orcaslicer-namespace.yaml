@@ -4,3 +4,6 @@ metadata:
   name: orcaslicer
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run its backup and restore jobs for this namespace as
+    # root (orcaslicer-kopiur.yaml explains why orcaslicer needs that).
+    kopiur.home-operations.com/privileged-movers: "true"

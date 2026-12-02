@@ -4,5 +4,7 @@ namespace: open-webui
 resources:
   - open-webui-namespace.yaml
   - open-webui-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - open-webui-kopiur.yaml
   - open-webui-release.yaml
   - open-webui-ingressroute.yaml
