@@ -88,7 +88,7 @@ spec:
                 memory: 4Gi
             image:
               repository: ghcr.io/linuxserver/plex
-              tag: 1.43.5.11079-b3b13e506-ls334
+              tag: 1.43.6.11212-fa660d0cd-ls336
               pullPolicy: Always
             env:
               - name: TZ
