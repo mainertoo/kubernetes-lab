@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tang
+resources:
+  - tang-namespace.yaml
+  - tang-pvc.yaml
+  - tang-release.yaml
+  - tang-ingressroute.yaml

@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tang-db
+  namespace: tang
+  # Deliberately NOT labelled for backup. These are Tang's private keys: a
+  # copy of them plus the Spark's disk is enough to unlock the Spark's
+  # encrypted volume, so they stay out of backup storage. If they are lost,
+  # automatic unlock stops until the Spark is re-bound to the new keys; the
+  # recovery key in the Mac keychain still opens the volume.
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ceph-rbd
+  resources:
+    requests:
+      storage: 1Gi

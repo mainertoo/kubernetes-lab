@@ -1,0 +1,20 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: tang-ingressroute
+  namespace: tang
+  # No Authentik in front: Tang clients (clevis on the DGX Spark) cannot do an
+  # SSO login, and the protocol is built to be served on a trusted network.
+  # Tang answers key-exchange requests only; it holds no client secrets.
+  # Internal only (lab.mainertoo.com resolves to the LAN Traefik address).
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`tang.lab.mainertoo.com`)
+      kind: Rule
+      services:
+        - name: tang
+          port: 8080
+          scheme: http
+  tls: {}
