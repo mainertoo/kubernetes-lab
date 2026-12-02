@@ -5,7 +5,7 @@ resources:
   - tandoor-namespace.yaml
   # Renamed from tandoor-data → tandoor during Phase 1c migration.
   - tandoor-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - tandoor-kopiur.yaml
   - tandoor-sso-secret.sops.yaml
   - tandoor-release.yaml

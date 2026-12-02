@@ -1,6 +1,7 @@
-# Backups of the 3 obsidian volumes by kopiur (stage 6, batch 3; wiki:
-# backup-and-recovery/kopiur-migration). Replaces the VolSync objects that
-# Kyverno generated while the PVCs carried the `backup` label.
+# Backups and restore-on-create of the 3 obsidian volumes by kopiur
+# (stage 6, batch 3; wiki: backup-and-recovery/kopiur-migration). Replaces
+# the VolSync objects that Kyverno generated while the PVCs carried the
+# `backup` label.
 ---
 apiVersion: kopiur.home-operations.com/v1alpha1
 kind: SnapshotPolicy
@@ -163,3 +164,87 @@ spec:
     # Back up once when this schedule is first created, so the volume has a
     # kopiur backup from the moment VolSync stops.
     runOnCreate: true
+---
+# Fills the PVC from the newest backup when the PVC is created (it is named
+# as the PVC's dataSourceRef). It does nothing while the PVC exists.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Restore
+metadata:
+  name: obsidian-config
+spec:
+  # Root, with the capabilities to set file ownership, so every file comes
+  # back with the owner and mode the backup recorded.
+  mover:
+    privilegedMode: true
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      runAsNonRoot: false
+  credentialProjection:
+    enabled: true
+  source:
+    fromPolicy:
+      name: obsidian-config
+  target:
+    populator: {}
+  policy:
+    # This volume has backups, so "no backup found" means something is
+    # wrong. Leave the PVC Pending; an empty volume would hide it.
+    onMissingSnapshot: Fail
+    waitTimeout: 10m
+---
+# Fills the PVC from the newest backup when the PVC is created (it is named
+# as the PVC's dataSourceRef). It does nothing while the PVC exists.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Restore
+metadata:
+  name: obsidian-vault
+spec:
+  # Root, with the capabilities to set file ownership, so every file comes
+  # back with the owner and mode the backup recorded.
+  mover:
+    privilegedMode: true
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      runAsNonRoot: false
+  credentialProjection:
+    enabled: true
+  source:
+    fromPolicy:
+      name: obsidian-vault
+  target:
+    populator: {}
+  policy:
+    # This volume has backups, so "no backup found" means something is
+    # wrong. Leave the PVC Pending; an empty volume would hide it.
+    onMissingSnapshot: Fail
+    waitTimeout: 10m
+---
+# Fills the PVC from the newest backup when the PVC is created (it is named
+# as the PVC's dataSourceRef). It does nothing while the PVC exists.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Restore
+metadata:
+  name: obsidian-syncthing
+spec:
+  # Root, with the capabilities to set file ownership, so every file comes
+  # back with the owner and mode the backup recorded.
+  mover:
+    privilegedMode: true
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      runAsNonRoot: false
+  credentialProjection:
+    enabled: true
+  source:
+    fromPolicy:
+      name: obsidian-syncthing
+  target:
+    populator: {}
+  policy:
+    # This volume has backups, so "no backup found" means something is
+    # wrong. Leave the PVC Pending; an empty volume would hide it.
+    onMissingSnapshot: Fail
+    waitTimeout: 10m

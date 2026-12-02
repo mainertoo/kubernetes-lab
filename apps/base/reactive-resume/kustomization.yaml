@@ -6,7 +6,7 @@ resources:
   # it exists before the CNPG cluster targets it; this layer dependsOn that.
   - reactive-resume-secret.sops.yaml
   - reactive-resume-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - reactive-resume-kopiur.yaml
   - reactive-resume-release.yaml
   - reactive-resume-ingressroute.yaml

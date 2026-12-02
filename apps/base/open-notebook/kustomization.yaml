@@ -8,5 +8,5 @@ resources:
   - open-notebook-ingressroute.yaml
   - open-notebook-tailscale-ingress.yaml
   - open-notebook-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - open-notebook-kopiur.yaml

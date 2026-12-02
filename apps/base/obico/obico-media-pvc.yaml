@@ -5,17 +5,26 @@ kind: PersistentVolumeClaim
 metadata:
   name: obico-media
   namespace: obico
-  labels:
-    # kopiur took over this volume's backups (obico-kopiur.yaml), so
-    # `backup: daily` was removed; Kyverno then deletes the VolSync objects
-    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
-    # policy volsync-pvc-engine-required rejects an update that drops both
-    # labels at once. It goes with the next change to this file.
-    backup-engine: kopia
+  annotations:
+    # Create-only: Flux creates this PVC when it is missing and never
+    # updates it, because dataSourceRef cannot change on a bound PVC (a PVC
+    # created before kopiur took over still carries its old value). To
+    # change anything else here later (the size, for example), patch the
+    # live PVC by hand as well; Flux will not carry the edit over.
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
 spec:
   accessModes:
     - ReadWriteOnce
   storageClassName: ceph-rbd
+  # Restore-on-create: when this PVC is created (cluster rebuild, or after
+  # the volume was deleted), kopiur fills it from the newest backup before
+  # the app can mount it, through the Restore of the same name in
+  # obico-kopiur.yaml. With no backup the PVC stays Pending instead of
+  # starting empty.
+  dataSourceRef:
+    apiGroup: kopiur.home-operations.com
+    kind: Restore
+    name: obico-media
   resources:
     requests:
       storage: 10Gi
