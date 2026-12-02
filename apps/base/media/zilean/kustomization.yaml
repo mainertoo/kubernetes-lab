@@ -4,7 +4,7 @@ resources:
   - zilean-data-pvc.yaml
   - zilean-tmp-pvc.yaml
   - zilean-pgadmin-data-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - zilean-kopiur.yaml
   - zilean-release.yaml
   - zilean-ingressroute.yaml

@@ -3,7 +3,7 @@ kind: Kustomization
 namespace: media
 resources:
   - calibre-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - calibre-kopiur.yaml
   - calibre-library-cephfs-pvc.yaml
   - calibre-secret.sops.yaml

@@ -3,7 +3,7 @@ kind: Kustomization
 namespace: media
 resources:
   - achew-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - achew-kopiur.yaml
   - achew-cache-pvc.yaml
   - achew-release.yaml

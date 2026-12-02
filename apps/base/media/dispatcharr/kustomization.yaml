@@ -5,5 +5,5 @@ resources:
   - dispatcharr-release.yaml
   - dispatcharr-ingressroute.yaml
   - dispatcharr-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - dispatcharr-kopiur.yaml

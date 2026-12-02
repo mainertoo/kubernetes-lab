@@ -5,5 +5,5 @@ resources:
   - radarr4k-release.yaml
   - radarr4k-ingressroute.yaml
   - radarr4k-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - radarr4k-kopiur.yaml

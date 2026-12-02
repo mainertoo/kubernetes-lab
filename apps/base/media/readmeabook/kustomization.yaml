@@ -5,5 +5,5 @@ resources:
   - readmeabook-release.yaml
   - readmeabook-ingressroute.yaml
   - readmeabook-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - readmeabook-kopiur.yaml

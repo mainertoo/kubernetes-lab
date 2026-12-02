@@ -3,7 +3,7 @@ kind: Kustomization
 namespace: media
 resources:
   - ytptube-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - ytptube-kopiur.yaml
   - ytptube-release.yaml
   - ytptube-ingressroute.yaml

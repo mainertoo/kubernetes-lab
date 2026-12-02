@@ -6,7 +6,7 @@ resources:
   # exists before the CNPG cluster targets it; this layer dependsOn that.
   - forgejo-secret.sops.yaml
   - forgejo-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - forgejo-kopiur.yaml
   - forgejo-release.yaml
   - forgejo-ingressroute.yaml
