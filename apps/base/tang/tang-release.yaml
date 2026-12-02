@@ -1,0 +1,83 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tang
+  namespace: tang
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  maxHistory: 2
+
+  install:
+    createNamespace: false
+    remediation:
+      retries: 3
+
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+
+  uninstall:
+    keepHistory: false
+
+  values:
+    controllers:
+      tang:
+        # Single writer on a ReadWriteOnce volume.
+        strategy: Recreate
+        containers:
+          tang:
+            image:
+              repository: padhihomelab/tang
+              tag: git.97cffa4e_git.41176df0
+            env:
+              - name: TZ
+                value: America/Los_Angeles
+            probes:
+              # /adv returns the signed key advertisement; it is what clients
+              # fetch first, so it is the real health signal.
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /adv
+                    port: 8080
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness: *probe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /adv
+                    port: 8080
+                  periodSeconds: 5
+                  failureThreshold: 24
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
+
+    service:
+      tang:
+        controller: tang
+        ports:
+          http:
+            port: 8080
+
+    persistence:
+      # Tang's signing and exchange keys, generated on first start.
+      db:
+        existingClaim: tang-db
+        globalMounts:
+          - path: /db
