@@ -1,14 +1,9 @@
+# The app's /tmp (sockets and named pipes, no files). Not backed up, and a new
+# volume starts empty.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: zilean-tmp
-  labels:
-    # Not backed up any more: this is the app's /tmp (sockets and named
-    # pipes, no files), so `backup: daily` was removed and Kyverno deletes
-    # the VolSync objects it generated. `backup-engine` stays for now: the
-    # Kyverno policy volsync-pvc-engine-required rejects an update that
-    # drops both labels at once. It goes with the next change to this file.
-    backup-engine: kopia
 spec:
   accessModes:
     - ReadWriteOnce

@@ -1,6 +1,6 @@
-# Backups of the radarr4k volume by kopiur (stage 6, batch 4; wiki:
-# backup-and-recovery/kopiur-migration). Replaces the VolSync objects that
-# Kyverno generated while the PVC carried the `backup` label.
+# Backups and restore-on-create of the radarr4k volume by kopiur (stage 6, batch
+# 4; wiki: backup-and-recovery/kopiur-migration). Replaces the VolSync objects
+# that Kyverno generated while the PVC carried the `backup` label.
 ---
 apiVersion: kopiur.home-operations.com/v1alpha1
 kind: SnapshotPolicy
@@ -49,3 +49,32 @@ spec:
     # Back up once when this schedule is first created, so the volume has a
     # kopiur backup from the moment VolSync stops.
     runOnCreate: true
+---
+# Fills the PVC from the newest backup when the PVC is created (it is named
+# as the PVC's dataSourceRef). It does nothing while the PVC exists.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Restore
+metadata:
+  name: radarr4k
+spec:
+  # Runs as the app's user, 1000:1000 (pinned on the pod). While the volume is
+  # being created there is no pod to inherit the user from, so it is written
+  # out here. Everything the app writes to this volume belongs to 1000:1000.
+  mover:
+    securityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+    podSecurityContext:
+      fsGroup: 1000
+  credentialProjection:
+    enabled: true
+  source:
+    fromPolicy:
+      name: radarr4k
+  target:
+    populator: {}
+  policy:
+    # This volume has backups, so "no backup found" means something is
+    # wrong. Leave the PVC Pending; an empty volume would hide it.
+    onMissingSnapshot: Fail
+    waitTimeout: 10m

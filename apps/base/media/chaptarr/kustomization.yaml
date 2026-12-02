@@ -10,7 +10,7 @@ resources:
   - chaptarr-release.yaml
   - chaptarr-ingressroute.yaml
   - chaptarr-sync-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - chaptarr-kopiur.yaml
   - chaptarr-sync-cronjob.yaml
 

@@ -5,5 +5,5 @@ resources:
   - tautulli-release.yaml
   - tautulli-ingressroute.yaml
   - tautulli-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - tautulli-kopiur.yaml
