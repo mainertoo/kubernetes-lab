@@ -5,3 +5,5 @@ resources:
   - bazarr-release.yaml
   - bazarr-ingressroute.yaml
   - bazarr-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - bazarr-kopiur.yaml

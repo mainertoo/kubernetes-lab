@@ -6,3 +6,7 @@ metadata:
     # Holds every media app (Plex, Jellyfin, the arrs, ...). Never let Flux
     # garbage-collect it, whichever Kustomization owns it.
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run backup and restore jobs in this namespace as root. The
+    # policies that ask for it (privilegedMode in the apps' *-kopiur.yaml
+    # files) say why. It applies to every kopiur policy in `media`.
+    kopiur.home-operations.com/privileged-movers: "true"

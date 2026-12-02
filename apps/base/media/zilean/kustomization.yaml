@@ -4,6 +4,8 @@ resources:
   - zilean-data-pvc.yaml
   - zilean-tmp-pvc.yaml
   - zilean-pgadmin-data-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - zilean-kopiur.yaml
   - zilean-release.yaml
   - zilean-ingressroute.yaml
   # pgAdmin still in place but its target (zilean-postgres Service) is gone

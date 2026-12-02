@@ -10,6 +10,8 @@ resources:
   - chaptarr-release.yaml
   - chaptarr-ingressroute.yaml
   - chaptarr-sync-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - chaptarr-kopiur.yaml
   - chaptarr-sync-cronjob.yaml
 
 # Init script that writes the native-OIDC settings into /config/config.xml

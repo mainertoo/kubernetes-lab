@@ -5,3 +5,5 @@ resources:
   - sonarr-release.yaml
   - sonarr-ingressroute.yaml
   - sonarr-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - sonarr-kopiur.yaml
