@@ -3,6 +3,8 @@ kind: Kustomization
 namespace: media
 resources:
   - notifiarr-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - notifiarr-kopiur.yaml
   - notifiarr-shared-pvc.yaml
   - notifiarr-release.yaml
   - notifiarr-ingressroute.yaml

@@ -1,0 +1,56 @@
+# Backups of the tracearr-redis volume by kopiur (stage 6, batch 4; wiki:
+# backup-and-recovery/kopiur-migration). Replaces the VolSync objects that
+# Kyverno generated while the PVC carried the `backup` label.
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: tracearr-redis
+spec:
+  # The pod pins no user and Redis runs as root in it; the files belong to
+  # root. A root mover reads the files whoever owns them and records their
+  # real owner and mode. Needs the privileged-movers annotation on the
+  # namespace.
+  mover:
+    privilegedMode: true
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      runAsNonRoot: false
+  credentialProjection:
+    enabled: true
+  repository:
+    kind: ClusterRepository
+    name: volsync
+  # The identity VolSync wrote this volume under. Pinned, with the path
+  # below, so kopiur adopts the existing snapshots and new backups continue
+  # the same history instead of starting a second full copy. Do not change.
+  identity:
+    username: tracearr-redis-backup
+    hostname: media
+  copyMethod: Snapshot
+  volumeSnapshotClassName: ceph-rbd-snapclass
+  sources:
+    - pvc:
+        name: tracearr-redis
+      sourcePathOverride: /data
+  # Adoption puts the existing history under this retention at once.
+  retention:
+    keepDaily: 7
+    keepWeekly: 4
+    keepMonthly: 12
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: tracearr-redis
+spec:
+  policyRef:
+    name: tracearr-redis
+  schedule:
+    # Daily, in the 02:00 hour like the VolSync job it replaces; kopiur
+    # picks the minute from the name (H).
+    cron: "H 2 * * *"
+    # Back up once when this schedule is first created, so the volume has a
+    # kopiur backup from the moment VolSync stops.
+    runOnCreate: true

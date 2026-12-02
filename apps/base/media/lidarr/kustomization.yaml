@@ -5,3 +5,5 @@ resources:
   - lidarr-release.yaml
   - lidarr-ingressroute.yaml
   - lidarr-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - lidarr-kopiur.yaml

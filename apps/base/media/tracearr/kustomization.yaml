@@ -3,6 +3,8 @@ kind: Kustomization
 namespace: media
 resources:
   - tracearr-redis-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - tracearr-kopiur.yaml
   - tracearr-secret.sops.yaml
   - tracearr-release.yaml
   - tracearr-ingressroute.yaml

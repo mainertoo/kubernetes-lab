@@ -1,13 +1,16 @@
+# The sync ledger (which books were baseline/imported/exported) is what
+# keeps the two-way sync loop-free, so this volume is backed up.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: chaptarr-sync
   namespace: media
   labels:
-    # The sync ledger (which books were baseline/imported/exported) is what
-    # keeps the two-way sync loop-free, so back it up. Fresh PVC: no
-    # dataSourceRef (Kyverno adds the restore ref on a future rebuild).
-    backup: daily
+    # kopiur took over this volume's backups (chaptarr-kopiur.yaml), so
+    # `backup: daily` was removed; Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:

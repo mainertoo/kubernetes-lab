@@ -60,6 +60,7 @@ spec:
       - dumbdo
       - excalidash
       - expense-owl
+      - forgejo
       - grocy
       - hermes
       - homebox
@@ -68,6 +69,7 @@ spec:
       - layerling
       - lcshare
       - mealie
+      - media
       - memos
       - meshcentral
       - obico

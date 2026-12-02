@@ -3,6 +3,8 @@ kind: Kustomization
 namespace: media
 resources:
   - shelfmark-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - shelfmark-kopiur.yaml
   - shelfmark-secret.sops.yaml
   - shelfmark-release.yaml
   - shelfmark-ingressroute.yaml
