@@ -3,12 +3,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: dumb-rbd
   labels:
-    # Label-driven Kyverno backup. On a ceph-rbd source the policy
-    # auto-selects copyMethod=Snapshot + ceph-rbd-snapclass (RBD CSI
-    # clone), not the cephfs `backingsnapshot` shallow-mount path. See:
-    #   docs/label-driven-backups.md
-    #   infrastructure/controllers/kyverno/policies-cel/volsync-pvc-backup-objects.yaml
-    backup: daily
+    # kopiur took over this volume's backups (dumb-kopiur.yaml), so `backup:
+    # daily` was removed; Kyverno then deletes the VolSync objects it
+    # generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
   annotations:
     # Override the policy's default 5Gi cache. Shared-repo cache demand
