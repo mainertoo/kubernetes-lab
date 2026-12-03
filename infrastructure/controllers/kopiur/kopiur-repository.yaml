@@ -12,7 +12,7 @@ spec:
     # kopiur is alpha (API kopiur.home-operations.com/v1alpha1). Read
     # https://kopiur.home-operations.com/upgrade/ before taking a bump:
     # 0.5 -> 0.6 was a breaking CRD change.
-    tag: 0.11.2
+    tag: 0.11.3
   url: oci://ghcr.io/home-operations/charts/kopiur
   # The published chart is cosign-signed (keyless) and pins the controller,
   # webhook and mover images by digest.
