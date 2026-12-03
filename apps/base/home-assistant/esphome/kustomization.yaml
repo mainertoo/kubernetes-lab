@@ -5,3 +5,5 @@ resources:
   - esphome-release.yaml
   - esphome-ingressroute.yaml
   - esphome-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - esphome-kopiur.yaml
