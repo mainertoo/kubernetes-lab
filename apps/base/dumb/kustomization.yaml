@@ -10,7 +10,7 @@ resources:
   - dumb-lb-service.yaml
   - dumb-service-ingressroutes.yaml
   - dumb-rbd-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - dumb-kopiur.yaml
   - dumb-library-pvc.yaml
 # DUMB 2.23.x setgid workaround (see setgid-shim/sitecustomize.py). Fixed name:

@@ -5,7 +5,7 @@ resources:
   - mosquitto-secret.sops.yaml
   - mosquitto-release.yaml
   - mosquitto-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - mosquitto-kopiur.yaml
 
 configMapGenerator:
