@@ -136,6 +136,11 @@
       "enabled": false
     },
     {
+      "description": "The Authentik LDAP outpost must run the same version as the Authentik server (the goauthentik chart). A newer outpost crash-loops against an older server (2026.11.0 vs 2026.8.7: 'no value given for required property cache_timeout_brands', PR #2582 reverted 2026-12-03). Bump apps/base/authentik/ldap-outpost.yaml by hand in the same PR as the chart.",
+      "matchPackageNames": ["ghcr.io/goauthentik/ldap"],
+      "enabled": false
+    },
+    {
       "description": "Never auto-propose PostgreSQL major bumps for CNPG clusters. Each CNPG_IMAGE is deliberately pinned to its app's major, and on CNPG >= 1.26 a major imageName change triggers an offline, irreversible in-place pg_upgrade. Do majors by hand, one cluster at a time, with a fresh backup. Minor/patch updates still flow.",
       "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
       "matchUpdateTypes": ["major"],
