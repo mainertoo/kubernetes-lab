@@ -11,6 +11,7 @@ a recommendation for each.
 
 Repo: `mainertoo/kubernetes-lab`, trunk `master`, merge style `--merge` (merge
 commits, not squash). Helper: `~/.claude/skills/update-gh/renovate-inventory.sh`.
+Home Assistant pre/post check: `~/.claude/skills/update-gh/ha-preflight.py` (read-only).
 
 ## 1. Inventory
 
@@ -34,7 +35,7 @@ A PR is **low risk** only if CI is green AND it is one of:
 - an app image patch bump, or a `-lsNNN` / build-number bump (Plex, linuxserver, home-operations *arr)
 - a minor bump of a stateless or self-migrating app with a history of clean bumps
   (`git log --oneline -5 -- apps/base/<app>/`: earlier Renovate bumps of it merged without follow-up fixes)
-- Home Assistant patch (`2026.11.x`), Traefik or cloudflared patch
+- Home Assistant **patch** (`2026.11.x` → `2026.11.y`), Traefik or cloudflared patch. A Home Assistant monthly `.0` (`2026.MM.0`) is higher risk, see the table
 - Meilisearch for karakeep (dumpless upgrade is configured in the release)
 - Redis server minor (and the matching pocket-bridge `requirements.txt` client bump)
 
@@ -47,6 +48,7 @@ Everything else is **higher risk**. Do the matching check before asking:
 | Apps with DB migrations (wiki, CNPG apps, Prisma apps such as excalidash) | Read the upstream notes and compare the migration files between the two tags (`gh api repos/<o>/<r>/compare/<old>...<new> --jq '.files[].filename'`). For CNPG, confirm a `Backup` from the last ~24h has `completed`. Multi-image apps (excalidash frontend+backend) merge **together**. |
 | **bazarr** `:development` digest | Mandatory migration diff, see memory `project_bazarr_dev_digest_migration_crashloops`. Run `renovate-inventory.sh --bazarr <new-sha256>`. Identical file set + hashes = safe. A new revision file = warn the user and be ready to repair forward. |
 | **DUMB** `:dev` digest | `crane config ghcr.io/i-am-puid-0/dumb@sha256:<d> \| jq -r '.config.Env[]\|select(test("VERSION"))'` for old and new, plus `gh api 'repos/I-am-PUID-0/DUMB/commits?sha=dev&per_page=20'`. Summarize the churn. The restart briefly drops Plex/Jellyfin media mounts, so flag it. Check the setgid-shim memory (`project_dumb_2_23_setgid_archive_workspace_bug`). |
+| **Home Assistant monthly `.0`** (`2026.MM.0`, any jump to a new month) | HA has custom integrations on its config volume (not in git) that a `.0` can break while the pod stays Ready and HTTP 200 (2026.12.0 vs meross_lan, wiki `operations/common-incidents/2026-12-02-ha-2026-12-meross-lan-undefined`). Run `ha-preflight.py --issues <2026.MM>`: it searches every custom integration's issue tracker for that HA version. Read the hits and the release's "Backward-incompatible changes" (`https://www.home-assistant.io/blog/`, the `2026.MM` release post). An open issue about entities or setup failing = recommend waiting for the integration's fix. `tplink` is a local override with no tracker: check memory `ha-tplink-tpap-override`. Then save the baseline **before merging**: `ha-preflight.py --save <scratchpad>/ha-before.json`. Tell the user which integrations have open issues. The merge restarts HA (about 2 min). |
 | Major version bumps, chart majors, Flux/K3s/CRD sources | Read the breaking changes. Never merge without the user. Anything under `clusters/production/` or a Flux `GitRepository`/`Kustomization` source change needs explicit confirmation (CLAUDE.md). |
 
 ## 3. Merge low risk
@@ -79,6 +81,7 @@ kubectl get pods -A --no-headers | awk '($4!="Running" && $4!="Completed") || ($
 - CSI: `kubectl rollout status` on every csi deploy/ds, then check the sig-storage image tags.
 - Ceph: `kubectl get --raw "/api/v1/namespaces/kube-prometheus-stack/services/http:prometheus-operated:9090/proxy/api/v1/query?query=ceph_health_status" | jq -r '.data.result[0].value[1]'` should print `0`.
 - Migrating apps: grep the new pod's logs for `migrat|error`, and `curl -s -o /dev/null -w '%{http_code}' https://<app>.lab.mainertoo.com` should return 200.
+- Home Assistant (every HA bump, patch or `.0`): wait about 3 minutes after the pod is Ready, because integrations load after HTTP answers, then run `ha-preflight.py --compare <scratchpad>/ha-before.json` (for a patch with no baseline, a plain `ha-preflight.py`). Exit 1 means the HA log has `Error adding entity` / `Error setting up entry` lines, or an integration lost entities or gained unavailable ones. Report it at once with the traceback (`kubectl -n home-assistant logs deploy/home-assistant -c app | grep -A30 -m1 'Error adding entity'`), then ask: patch the integration on the config volume, update it in HACS, or revert the PR.
 - bazarr: 1/1, and `kubectl -n media logs deploy/bazarr | grep -iE 'alembic|already exists|locate revision'` is empty.
 - DUMB: poll until Plex's rclone sidecar reaches `dumb-external.dumb.svc.cluster.local:8282`. "Connection refused" during preinstall is expected for about a minute.
 - Use `kubectl wait` or `rollout status` (they block). Bare `sleep` chains are refused. `timeout` is not installed on macOS.
