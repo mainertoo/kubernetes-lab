@@ -136,7 +136,7 @@
       "enabled": false
     },
     {
-      "description": "The Authentik LDAP outpost must run the same version as the Authentik server (the goauthentik chart). A newer outpost crash-loops against an older server (2026.11.0 vs 2026.8.7: 'no value given for required property cache_timeout_brands', PR #2582 reverted 2026-12-03). Group the outpost image with the chart so both arrive in one PR. The image is published a few hours before the chart, so a group PR can briefly hold only the outpost bump: merge it only once it also bumps apps/base/authentik/authentik-release.yaml.",
+      "description": "The Authentik LDAP outpost must run the same version as the Authentik server (the goauthentik chart). A newer outpost crash-loops against an older server (2026.11.0 vs 2026.8.7: 'no value given for required property cache_timeout_brands', PR #2582 reverted 2026-12-03). Group the outpost image with the chart so both arrive in one PR. The image is published a few hours before the chart, so a group PR can briefly hold only the outpost bump: lint rule AK01 (scripts/lint/check_conventions.py) fails CI until the PR also bumps apps/base/authentik/authentik-release.yaml.",
       "matchPackageNames": ["authentik", "ghcr.io/goauthentik/ldap"],
       "groupName": "authentik",
       "groupSlug": "authentik"

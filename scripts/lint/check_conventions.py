@@ -21,6 +21,8 @@ Rules (see CLAUDE.md "Apps pattern" and the wiki page gitops/apps-pattern):
   SOPS03 values in an encrypted Secret are strings (a bare number in stringData
          is rejected by the API server once decrypted)
   REF01 every YAML file in an apps/base directory is listed in its kustomization.yaml
+  AK01  the Authentik LDAP outpost image tag equals the goauthentik chart version
+        (a newer outpost crash-loops against an older server, PR #2582/#2586)
 
 Exceptions live in ALLOW below, each with a reason.
 """
@@ -174,12 +176,31 @@ def check_references():
                 err("REF01", p, "not referenced by its kustomization.yaml (delete it or list it)")
 
 
+def check_authentik_outpost():
+    release = "apps/base/authentik/authentik-release.yaml"
+    outpost = "apps/base/authentik/ldap-outpost.yaml"
+    if not (os.path.isfile(release) and os.path.isfile(outpost)):
+        return
+    chart = None
+    for d in docs(release):
+        if d.get("kind") == "HelmRelease":
+            chart = str(((d.get("spec") or {}).get("chart") or {}).get("spec", {}).get("version", ""))
+    tags = re.findall(r"^\s*image:\s*ghcr\.io/goauthentik/ldap:([^\s@\"']+)", open(outpost).read(), re.M)
+    if not chart or not tags:
+        err("AK01", outpost, "cannot read the chart version or the outpost image tag; update check_authentik_outpost")
+        return
+    for tag in tags:
+        if tag != chart:
+            err("AK01", outpost, f"outpost image {tag} != authentik chart {chart} in {release}; bump both in one PR")
+
+
 def main():
     check_helmreleases()
     check_overlays()
     check_namespaces()
     check_sops()
     check_references()
+    check_authentik_outpost()
     if errors:
         print(f"{len(errors)} convention error(s):\n")
         print("\n".join(errors))
