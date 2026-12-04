@@ -62,6 +62,7 @@ spec:
       - excalidash
       - expense-owl
       - forgejo
+      - grafana
       - grocy
       - hermes
       - home-assistant
@@ -86,6 +87,7 @@ spec:
       - tandoor
       - tracefinity
       - ui-toolkit
+      - vaultwarden
       - wallos
   # The operator copies the credentials Secret into an app namespace for the
   # length of a backup or restore and removes it afterwards. Also needs

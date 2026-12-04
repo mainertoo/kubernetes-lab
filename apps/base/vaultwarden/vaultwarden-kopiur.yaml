@@ -1,0 +1,59 @@
+# Backups of the vaultwarden volume by kopiur (stage 6, batch 6; wiki:
+# backup-and-recovery/kopiur-migration). Replaces the VolSync objects that
+# Kyverno generated while the PVC carried the `backup` label.
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: vaultwarden
+spec:
+  # The pod pins no user and Vaultwarden runs as root; the files belong to
+  # root and to uid 1000. A root mover reads the files whoever owns them and
+  # records their real owner and mode. Needs the privileged-movers annotation
+  # on the namespace.
+  mover:
+    privilegedMode: true
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      runAsNonRoot: false
+  credentialProjection:
+    enabled: true
+  repository:
+    kind: ClusterRepository
+    name: volsync
+  # The identity VolSync wrote this volume under. Pinned, with the path
+  # below, so kopiur adopts the existing snapshots and new backups continue
+  # the same history instead of starting a second full copy. Do not change.
+  identity:
+    username: vaultwarden-backup
+    hostname: vaultwarden
+  copyMethod: Snapshot
+  volumeSnapshotClassName: ceph-rbd-snapclass
+  sources:
+    - pvc:
+        name: vaultwarden
+      sourcePathOverride: /data
+  # Adoption puts the existing history under this retention at once.
+  # keepHourly matches the hourly schedule: a day of hourly restore points,
+  # then the same daily, weekly and monthly ones as every other volume.
+  retention:
+    keepHourly: 24
+    keepDaily: 7
+    keepWeekly: 4
+    keepMonthly: 12
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: vaultwarden
+spec:
+  policyRef:
+    name: vaultwarden
+  schedule:
+    # Hourly, like the VolSync job it replaces (`backup: hourly`); kopiur
+    # picks the minute from the name (H).
+    cron: "H * * * *"
+    # Back up once when this schedule is first created, so the volume has a
+    # kopiur backup from the moment VolSync stops.
+    runOnCreate: true

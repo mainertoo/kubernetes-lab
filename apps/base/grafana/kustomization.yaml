@@ -6,3 +6,5 @@ resources:
   - grafana-ingressroute.yaml
   - grafana-release.yaml
   - grafana-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - grafana-kopiur.yaml

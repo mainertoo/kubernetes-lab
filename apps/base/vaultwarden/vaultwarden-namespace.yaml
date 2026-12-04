@@ -4,3 +4,7 @@ metadata:
   name: vaultwarden
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run backup and restore jobs in this namespace as root. The
+    # policies that ask for it (privilegedMode in the *-kopiur.yaml files)
+    # say why. It applies to every kopiur policy in `vaultwarden`.
+    kopiur.home-operations.com/privileged-movers: "true"
