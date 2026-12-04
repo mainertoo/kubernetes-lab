@@ -1,6 +1,12 @@
 apiVersion: v1
 kind: Namespace
 metadata:
+  # The matter-server Flux Kustomization sets targetNamespace: home-assistant,
+  # so this object is applied as Namespace/home-assistant, the same object that
+  # apps/base/home-assistant/home-assistant-namespace.yaml defines. Both
+  # Kustomizations apply it in turn, so the annotations here must match that
+  # file or each reconcile removes what the other one set.
   name: matter-server
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    kopiur.home-operations.com/privileged-movers: "true"
