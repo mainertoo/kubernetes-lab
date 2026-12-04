@@ -61,7 +61,7 @@ spec:
           main:
             image:
               repository: ghcr.io/linuxserver/calibre
-              tag: 9.19.0
+              tag: 9.20.0
               pullPolicy: IfNotPresent
 
             env:
