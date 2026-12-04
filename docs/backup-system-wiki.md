@@ -243,7 +243,7 @@ For each image:
 [local ZFS at /zbackup/rbd-backup/]   ← Kopia source /mnt/rbd-backup (mp6 bind, RW) snapshots this at 02:45
 ```
 
-Pattern is intentional: the staging dir holds only the latest export, Kopia provides historical retention. The `rbd export` still **reads** Ceph (k3s-rbd pool) but now **writes** to local ZFS, so the heavy nightly write no longer traverses pve-ugreen's kernel CephFS mount (the 2026-06-02 wedge path). See [§6 source](#6a-rbd-nightly-backupsh) for the full script.
+Pattern is intentional: the staging dir holds only the latest export, Kopia provides historical retention. Since 2026-12-04 the script lists the pool **before** clearing the prior run and aborts with the previous export intact if Ceph is unreachable or lists nothing. The `rbd export` still **reads** Ceph (k3s-rbd pool) but now **writes** to local ZFS, so the heavy nightly write no longer traverses pve-ugreen's kernel CephFS mount (the 2026-06-02 wedge path). See [§6 source](#6a-rbd-nightly-backupsh) for the full script.
 
 ### Layer 4 — CephFS Kopia snapshots
 
@@ -444,16 +444,24 @@ fi
 
 mkdir -p "${BACKUP_ROOT}"
 
+# --- List all RBD images BEFORE touching the previous export (2026-12-04) ---
+# Until 2026-12-04 this script cleared ${BACKUP_ROOT} first and listed second.
+# When pve-ugreen lost its Ceph network (USB NIC fell off vmbr9, 2026-11-24)
+# `rbd ls` timed out every night AFTER the wipe, leaving an empty directory
+# that Kopia then snapshotted "successfully" for nine days. Now: if Ceph cannot
+# be listed, or lists nothing, keep the previous export and exit non-zero.
+if ! IMAGES=$(timeout 120 rbd ls "${POOL}"); then
+  echo "[RBD BACKUP] ERROR: 'rbd ls ${POOL}' failed or timed out. Keeping previous export. Aborting." >&2
+  exit 1
+fi
+if [[ -z "${IMAGES}" ]]; then
+  echo "[RBD BACKUP] ERROR: no RBD images listed in pool ${POOL}. Keeping previous export. Aborting." >&2
+  exit 1
+fi
+
 # --- Clear previous backup contents (only keep latest run on pve-ugreen) ---
 echo "[RBD BACKUP] Clearing previous contents of ${BACKUP_ROOT}"
 find "${BACKUP_ROOT}" -mindepth 1 -maxdepth 1 -exec rm -rf {} + || true
-
-# --- List all RBD images ---
-IMAGES=$(rbd ls "${POOL}" || true)
-if [[ -z "${IMAGES}" ]]; then
-  echo "[RBD BACKUP] No RBD images found in pool ${POOL}. Exiting."
-  exit 0
-fi
 
 # --- Fetch PV list once for efficiency ---
 echo "[RBD BACKUP] Fetching PV list via kubectl..."
@@ -753,6 +761,273 @@ echo "  - ${COMBINED_FILE}"
 echo "[k3s-pv-index] Node UUID: ${NODE_UUID}"
 ```
 
+### 6c. `kopia-snapshot-notify.sh`
+
+**Lives at**: `/usr/local/sbin/kopia-snapshot-notify.sh` inside the `kopia` LXC (CT 111 on `pve-ugreen`)
+**Cron**: every Kopia source in the LXC crontab runs through it (see [§7](#7-cron-entries-verbatim-by-host))
+**Dependencies**: `kopia`, `jq`, `curl`, `flock`, `timeout`, `find`
+**Required state in the LXC**:
+
+- `/etc/kopia-notify/discord-webhook.url` (mode 0600): Discord webhook URL
+- `/etc/kopia-notify/healthchecks.map` (mode 0600): one `<source path>=<ping URL>` line per source
+- `/root/.config/kopia/repository.config` connected to the filesystem repo at `/mnt/zbackup/kopia-repo`
+
+Two guards wrap the snapshot:
+
+- **Overlap guard (2026-09-01)**: a per-source `flock`. If the previous run of the same source is still going, this run is skipped without pinging Healthchecks.
+- **Empty / unreadable source guard (2026-12-04)**: if the source cannot be listed within 60 s or has no entries, no snapshot is taken and the run fails with exit 3 (red Discord embed, Healthchecks `/fail`).
+
+```bash
+#!/bin/bash
+# Wraps `kopia snapshot create` with a Discord webhook notification + Healthchecks.io heartbeat.
+#
+# Usage:
+#   kopia-snapshot-notify.sh <source_path> [extra-kopia-args...]
+#
+# Files:
+#   /etc/kopia-notify/discord-webhook.url   — Discord webhook URL (mode 0600)
+#   /etc/kopia-notify/healthchecks.map      — source-path → ping-URL mapping (mode 0600)
+#
+# Behavior:
+#   - Original kopia output preserved on stdout (cron's >> /var/log/...log captures it)
+#   - On success: green Discord embed + healthchecks ping
+#   - On error within snapshot but exit=0: amber Discord embed + healthchecks ping (success)
+#   - On failure: red Discord embed + healthchecks /fail ping
+#   - Exits with kopia's exit code
+
+set -uo pipefail
+
+WEBHOOK_FILE=/etc/kopia-notify/discord-webhook.url
+HC_MAP_FILE=/etc/kopia-notify/healthchecks.map
+KOPIA=/usr/bin/kopia
+
+if [ $# -lt 1 ]; then
+    echo "Usage: $0 <source_path> [extra-kopia-args...]" >&2
+    exit 2
+fi
+
+SOURCE_PATH="$1"; shift
+HOSTNAME_VAL=$(hostname)
+
+# --- Overlap guard (added 2026-09-01) ---------------------------------------
+# Without this, a snapshot that overruns its window lets the next night's cron
+# start a SECOND snapshot of the same source. On 2026-08-30 a /mnt/cephfs-k3s
+# run overran; by 2026-09-01 seven snapshots were running concurrently on this
+# 2-core/4GB LXC, none completed, the host hit load 24 with 51% iowait, and
+# every Healthchecks.io heartbeat went DOWN.
+#
+# Take a per-source non-blocking lock. If it is already held, skip this run and
+# exit 0 WITHOUT pinging Healthchecks — a genuinely stuck source then shows up
+# as a missed heartbeat, which is the correct signal.
+LOCK_FILE="/var/lock/kopia-snap$(printf '%s' "$SOURCE_PATH" | tr '/' '-').lock"
+exec 9>"$LOCK_FILE" || { echo "ERROR: cannot open lock file $LOCK_FILE" >&2; exit 2; }
+if ! flock -n 9; then
+    echo "SKIPPED $(date -Is): a snapshot of $SOURCE_PATH is already running (lock $LOCK_FILE held)." >&2
+    exit 0
+fi
+# ---------------------------------------------------------------------------
+
+if [ ! -r "$WEBHOOK_FILE" ]; then
+    echo "ERROR: cannot read $WEBHOOK_FILE" >&2
+    exit 2
+fi
+WEBHOOK=$(cat "$WEBHOOK_FILE")
+
+LOG_FILE=$(mktemp /tmp/kopia-snap.XXXXXX.log)
+trap 'rm -f "$LOG_FILE"' EXIT
+
+START=$(date +%s)
+
+# --- Empty / unreadable source guard (added 2026-12-04) ----------------------
+# From 2026-11-26 to 2026-12-04 /mnt/rbd-backup was an empty directory (the RBD
+# export upstream was failing) and kopia happily created nine 0-byte snapshots,
+# reported OK to Discord + Healthchecks, and let retention roll real snapshots
+# off. A source that cannot be listed within 60 s, or that has no entries, is
+# now a FAILURE (exit 3): no snapshot is taken, Discord goes red and
+# Healthchecks gets a /fail ping.
+FIRST_ENTRY=$(timeout 60 find "$SOURCE_PATH" -mindepth 1 -maxdepth 1 -print -quit 2>"$LOG_FILE")
+LS_RC=$?
+if [ "$LS_RC" != "0" ]; then
+    echo "ERROR: cannot list $SOURCE_PATH (find rc=$LS_RC; 124 = timed out, mount probably hung). Snapshot NOT taken." >> "$LOG_FILE"
+    EXIT_CODE=3
+elif [ -z "$FIRST_ENTRY" ]; then
+    echo "ERROR: $SOURCE_PATH is empty. Refusing to snapshot an empty source. Snapshot NOT taken." >> "$LOG_FILE"
+    EXIT_CODE=3
+else
+    "$KOPIA" snapshot create "$SOURCE_PATH" "$@" > "$LOG_FILE" 2>&1
+    EXIT_CODE=$?
+fi
+# -----------------------------------------------------------------------------
+
+END=$(date +%s)
+DURATION=$((END - START))
+DURATION_HMS=$(printf '%dh%02dm%02ds' $((DURATION/3600)) $((DURATION%3600/60)) $((DURATION%60)))
+
+cat "$LOG_FILE"
+
+CREATED_LINE=$(grep -E "^Created snapshot" "$LOG_FILE" | tail -1 || true)
+SNAP_ID=$(echo "$CREATED_LINE" | sed -nE 's/.*and ID ([a-f0-9]+).*/\1/p')
+
+SNAP_SIZE="(n/a)"; SNAP_FILES="(n/a)"; SNAP_DIRS="(n/a)"; SNAP_ERRORS="0"
+if [ "$EXIT_CODE" = "0" ]; then
+    LATEST=$("$KOPIA" snapshot list "$SOURCE_PATH" 2>/dev/null | grep -E "^  " | tail -1 || true)
+    if [ -n "$LATEST" ]; then
+        S=$(echo "$LATEST" | grep -oE '[0-9.]+ [KMGT]?B' | head -1)
+        F=$(echo "$LATEST" | grep -oE 'files:[0-9]+' | sed 's/files://')
+        D=$(echo "$LATEST" | grep -oE 'dirs:[0-9]+'  | sed 's/dirs://')
+        E=$(echo "$LATEST" | grep -oE 'errors:[0-9]+' | sed 's/errors://')
+        [ -n "$S" ] && SNAP_SIZE="$S"
+        [ -n "$F" ] && SNAP_FILES="$F"
+        [ -n "$D" ] && SNAP_DIRS="$D"
+        [ -n "$E" ] && SNAP_ERRORS="$E"
+    fi
+fi
+
+# Choose color/emoji
+if [ "$EXIT_CODE" != "0" ]; then
+    COLOR=15548997; EMOJI="❌"; STATUS="FAILED"
+elif [ "$SNAP_ERRORS" != "0" ]; then
+    COLOR=16763904; EMOJI="⚠️"; STATUS="OK with errors"
+else
+    COLOR=5763719;  EMOJI="✅"; STATUS="OK"
+fi
+
+# ===== Discord embed =====
+LAST_LINES=""
+if [ "$EXIT_CODE" != "0" ]; then
+    LAST_LINES=$(tail -10 "$LOG_FILE" | tr '\r' '\n' | tail -10 | head -c 800)
+fi
+
+PAYLOAD=$(jq -nc \
+    --arg title "$EMOJI Kopia $STATUS — $SOURCE_PATH" \
+    --argjson color "$COLOR" \
+    --arg source "$SOURCE_PATH" \
+    --arg duration "$DURATION_HMS" \
+    --arg host "$HOSTNAME_VAL" \
+    --arg size "$SNAP_SIZE" \
+    --arg files "$SNAP_FILES" \
+    --arg dirs "$SNAP_DIRS" \
+    --arg errors "$SNAP_ERRORS" \
+    --arg snapid "${SNAP_ID:-(none)}" \
+    --arg lastlines "$LAST_LINES" \
+    --arg exitcode "$EXIT_CODE" \
+    '{embeds:[{title:$title, color:$color,
+        fields: ([
+            {name:"Host", value:$host, inline:true},
+            {name:"Source", value:$source, inline:true},
+            {name:"Duration", value:$duration, inline:true}
+        ] + (if $exitcode == "0" then [
+            {name:"Size", value:$size, inline:true},
+            {name:"Files", value:$files, inline:true},
+            {name:"Dirs", value:$dirs, inline:true},
+            {name:"Errors", value:$errors, inline:true},
+            {name:"Snapshot ID", value:("`" + $snapid + "`"), inline:false}
+        ] else [
+            {name:"Exit code", value:$exitcode, inline:true},
+            {name:"Last log lines", value:("```\n" + $lastlines + "\n```"), inline:false}
+        ] end)),
+        timestamp:(now|todate)}]}')
+
+curl -fsS -m 10 -H "Content-Type: application/json" -X POST -d "$PAYLOAD" "$WEBHOOK" >/dev/null \
+    || echo "WARN: discord notification failed" >&2
+
+# ===== Healthchecks.io ping =====
+if [ -r "$HC_MAP_FILE" ]; then
+    HC_URL=$(grep "^${SOURCE_PATH}=" "$HC_MAP_FILE" | head -1 | cut -d= -f2-)
+    if [ -n "$HC_URL" ]; then
+        if [ "$EXIT_CODE" = "0" ]; then
+            curl -fsS -m 10 "$HC_URL" >/dev/null \
+                || echo "WARN: healthcheck ping failed" >&2
+        else
+            curl -fsS -m 10 -X POST --data "exit_code=$EXIT_CODE" "$HC_URL/fail" >/dev/null \
+                || echo "WARN: healthcheck fail-ping failed" >&2
+        fi
+    fi
+fi
+
+exit $EXIT_CODE
+```
+
+### 6d. USB Ceph NIC re-attach on `pve-ugreen`
+
+`pve-ugreen` reaches the Ceph public network (`192.168.99.0/24`) through a USB 5GbE NIC (`enx803f5dd27d1f`, Realtek `0bda:8157`) that is the only port of `vmbr9`. ifupdown2 does not react to hotplug, so a USB re-enumeration leaves the new netdev down and outside the bridge. A udev rule now starts a oneshot service that puts it back. Verified 2026-12-04 by de-authorizing and re-authorizing the USB device: `vmbr9` had carrier again after 17 s.
+
+**`/etc/udev/rules.d/99-usb-ceph-nic-reattach.rules`**
+
+```
+# When the USB Ceph NIC (re)appears, start the service that puts it back in vmbr9.
+# Matched by MAC, not KERNEL name: at "add" time the kernel name is still eth0.
+# vmbr9 inherits the same MAC, hence the KERNEL exclusion.
+ACTION=="add|move", SUBSYSTEM=="net", KERNEL!="vmbr*", ATTR{address}=="80:3f:5d:d2:7d:1f", RUN+="/usr/bin/systemctl --no-block start ceph-nic-reattach.service"
+```
+
+**`/etc/systemd/system/ceph-nic-reattach.service`** (no `[Install]` section: it is only ever started by udev or by hand)
+
+```ini
+[Unit]
+Description=Re-attach USB Ceph NIC to vmbr9 after a USB re-enumeration
+After=networking.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ceph-nic-reattach.sh
+```
+
+**`/usr/local/sbin/ceph-nic-reattach.sh`** (logs to the journal under the tag `ceph-nic-reattach`)
+
+```bash
+#!/bin/bash
+# Re-attach the USB 5GbE Ceph NIC to its bridge after a USB re-enumeration.
+#
+# pve-ugreen reaches the Ceph public network (192.168.99.0/24) through a USB
+# NIC that is the only port of vmbr9. ifupdown2 does not react to hotplug: when
+# the NIC drops off the bus and comes back (2026-11-24, "Tx status -71") the new
+# netdev stays admin-DOWN and outside the bridge, and the host silently loses
+# Ceph until someone runs `ifreload -a`. That outage lasted nine days.
+#
+# Started by udev (99-usb-ceph-nic-reattach.rules) through
+# ceph-nic-reattach.service every time the NIC appears. Safe to run by hand.
+set -u
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+NIC="${CEPH_NIC:-enx803f5dd27d1f}"
+BRIDGE="${CEPH_BRIDGE:-vmbr9}"
+log() { logger -t ceph-nic-reattach -- "$*"; echo "$*"; }
+
+attached() {
+    [ "$(basename "$(readlink "/sys/class/net/${NIC}/master" 2>/dev/null)" 2>/dev/null)" = "${BRIDGE}" ] \
+        && [ "$(cat "/sys/class/net/${BRIDGE}/carrier" 2>/dev/null)" = "1" ]
+}
+
+# The adapter enumerates twice within ~10 s (cdc_ncm first, then r8152), so let
+# it settle, then keep checking for a minute in case it bounces again.
+for attempt in 1 2 3 4 5 6; do
+    sleep 10
+    if [ ! -e "/sys/class/net/${NIC}" ]; then
+        log "attempt ${attempt}: ${NIC} not present yet"
+        continue
+    fi
+    if attached; then
+        log "attempt ${attempt}: ${NIC} is in ${BRIDGE} with carrier, nothing to do"
+        exit 0
+    fi
+    log "attempt ${attempt}: ${NIC} not attached to ${BRIDGE}, bringing it up and running ifreload -a"
+    ip link set "${NIC}" up
+    sleep 3
+    ifreload -a
+    sleep 3
+    if attached; then
+        log "attempt ${attempt}: ${NIC} re-attached to ${BRIDGE}"
+        exit 0
+    fi
+done
+
+log "FAILED: ${NIC} is still not attached to ${BRIDGE} after 6 attempts"
+exit 1
+```
+
+After editing: `systemctl daemon-reload && udevadm control --reload`. Manual run: `systemctl start ceph-nic-reattach.service`.
+
 ---
 
 ## 7. Cron entries (verbatim, by host)
@@ -769,21 +1044,23 @@ echo "[k3s-pv-index] Node UUID: ${NODE_UUID}"
 
 ```cron
 # Layer 3: RBD nightly exports (renamed from /mnt/cephfs to /mnt/rbd-backup on 2026-05-08)
-45 2 * * * /usr/bin/kopia snapshot create /mnt/rbd-backup --parallel=4 >> /var/log/kopia-rbd-backup.log 2>&1
+45 2 * * * /usr/local/sbin/kopia-snapshot-notify.sh /mnt/rbd-backup --parallel=4 >> /var/log/kopia-rbd-backup.log 2>&1
 # Layer 4: Live CephFS PVCs
-10 3 * * * /usr/bin/kopia snapshot create /mnt/cephfs-k3s --parallel=4 >> /var/log/kopia-cephfs-k3s.log 2>&1
+10 3 * * * /usr/local/sbin/kopia-snapshot-notify.sh /mnt/cephfs-k3s --parallel=4 >> /var/log/kopia-cephfs-k3s.log 2>&1
 # Layer 5: QNAP /QNAS subtree (with .kopiaignore excluding media/torrents/usenet)
-30 3 * * * /usr/bin/kopia snapshot create /mnt/qnap_alldata --parallel=8 >> /var/log/kopia-qnap.log 2>&1
+30 3 * * * /usr/local/sbin/kopia-snapshot-notify.sh /mnt/qnap_alldata --parallel=8 >> /var/log/kopia-qnap.log 2>&1
 # Layer 6: PBS datastore mirror (F1, added 2026-05-08)
-45 4 * * * /usr/bin/kopia snapshot create /mnt/qnap_pbs --parallel=4 >> /var/log/kopia-pbs.log 2>&1
+45 4 * * * /usr/local/sbin/kopia-snapshot-notify.sh /mnt/qnap_pbs --parallel=4 >> /var/log/kopia-pbs.log 2>&1
 # Layer 7: Garage S3 backend mirror (F2, added 2026-05-08)
-30 5 * * * /usr/bin/kopia snapshot create /mnt/qnap_garage --parallel=4 >> /var/log/kopia-garage.log 2>&1
+30 5 * * * /usr/local/sbin/kopia-snapshot-notify.sh /mnt/qnap_garage --parallel=4 >> /var/log/kopia-garage.log 2>&1
 # Layer 8: QNAP Container Station data (added 2026-05-08; covers Garage container image+config)
-0 6 * * * /usr/bin/kopia snapshot create /mnt/qnap_container --parallel=4 >> /var/log/kopia-container.log 2>&1
+0 6 * * * /usr/local/sbin/kopia-snapshot-notify.sh /mnt/qnap_container --parallel=4 >> /var/log/kopia-container.log 2>&1
 # Layer 9: QNAP appdata (added 2026-05-08)
-15 6 * * * /usr/bin/kopia snapshot create /mnt/qnap_appdata --parallel=4 >> /var/log/kopia-appdata.log 2>&1
+15 6 * * * /usr/local/sbin/kopia-snapshot-notify.sh /mnt/qnap_appdata --parallel=4 >> /var/log/kopia-appdata.log 2>&1
 ```
 
+> Every source runs through the [`kopia-snapshot-notify.sh`](#6c-kopia-snapshot-notifysh) wrapper (Discord + Healthchecks, overlap guard, empty-source guard). Times are **UTC** inside the LXC.
+>
 > The old `/mnt/cephfs` cron line was removed when the source was renamed to `/mnt/rbd-backup` on 2026-05-08. Existing `/mnt/cephfs` snapshots in the repo remain (aging out per retention).
 
 ### k3s masters (root crontab on each — staggered minutes)
@@ -1419,6 +1696,8 @@ The CSV path survives if Ceph is gone; the `.meta.txt` path survives if PBS is g
 - **Editing the `volsync-pvc-backup-restore-kopia` policy's `generate.data` in place** — Kyverno rejects the update. The change requires `kustomize.toolkit.fluxcd.io/force: "Enabled"` to delete+recreate the policy (which cold-starts ~140 movers fleet-wide — widen the jitter first).
 - **Restoring an RBD image into the wrong pool** — `k3s-rbd` is the live pool for production PVCs (`staging-rbd` for staging). The legacy `kube-rbd` pool was removed on 2026-09-15.
 - **PBS file-level extract requires the encryption keyfile** if the backup was encrypted. PBS backups here are unencrypted today.
+- **`kopia-lxc` (CT 111) stuck with `lock: backup`** is a symptom, not the fault. On 2026-11-24 the USB Ceph NIC on `pve-ugreen` dropped off `vmbr9`; the next vzdump hung in `rsync` on the dead CephFS bind mounts and held the lock for nine days, the RBD export wiped its staging dir and then failed every night, and Kopia snapshotted the empty dir as a success. Check `ip -br link show vmbr9` and `dmesg | grep libceph` before `pct unlock`. The NIC now re-attaches itself and both scripts refuse to proceed ([§6a](#6a-rbd-nightly-backupsh), [§6c](#6c-kopia-snapshot-notifysh), [§6d](#6d-usb-ceph-nic-re-attach-on-pve-ugreen)).
+- **A kernel CephFS client that was offline for days does not come back when the link does**, even with `recover_session=clean`: the mons refuse the old session (`cephx ... authentication failed: -13`). `umount -f` the mount so hung processes fail with EIO, `umount -l` and `mount` it again on the host, then restart CT 111, whose bind mounts keep the dead superblock until it restarts.
 - **Kopia mount on a privileged LXC** is fine; on an unprivileged LXC, FUSE may not work — use `kopia restore` to a target dir instead.
 - **`rbd export` from a busy pool can take a long time** — schedule restores during quiet hours, or `rbd snap create` first and export the snap.
 - **The k3s-pv-index CSV files only survive in PBS** — if PBS is also gone, you have to fall back to the `.meta.txt` files in Kopia's cephfs snapshots. Both should always be present in normal operation.
