@@ -3,13 +3,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: homepage
   labels:
-    # Phase 5b of the volsync label-driven restore project. The label
-    # is consumed by GeneratingPolicy `volsync-pvc-backup-objects` which
-    # generates `volsync-homepage` Secret + `homepage-backup` RS + RD
-    # in this namespace. Was previously a kubectl-patched out-of-band
-    # label (PR #353 patch attempt didn't survive Flux's pre-postBuild
-    # patch timing) — now baked into the static manifest.
-    backup: daily
+    # kopiur took over this volume's backups (homepage-kopiur.yaml), so
+    # `backup: daily` was removed; Kyverno then deletes the VolSync objects
+    # it generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:
@@ -18,9 +16,8 @@ spec:
   # `homepage-bootstrap` ref left over from the original volsync-v2/
   # bootstrap variant's one-time populator (the bootstrap RD itself
   # is long gone). The field can't be removed, so we mirror it here
-  # to keep Flux's dry-run happy. On a fresh cluster rebuild,
-  # Kyverno's mutate rule will replace this with `homepage-backup`
-  # at admission time before the PVC binds.
+  # to keep Flux's dry-run happy. It goes when this manifest is
+  # replaced by the kopiur restore-on-create one (the next change).
   dataSourceRef:
     apiGroup: volsync.backube
     kind: ReplicationDestination
