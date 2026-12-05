@@ -61,7 +61,7 @@ spec:
             # Real Bazarr image (not the home-operations sandbox)
             image:
               repository: lscr.io/linuxserver/bazarr
-              tag: 1.6.3-development@sha256:bef358dcf2325c2ba91442d4878212f056cb65b5162b4815f2ce8d1c79f511d1
+              tag: 1.6.3-development@sha256:686e081646e0b546740623c3f825b1db70d2aafaf1ecc6c8541f501ae536a024
               pullPolicy: IfNotPresent
             env:
               TZ: America/Los_Angeles
