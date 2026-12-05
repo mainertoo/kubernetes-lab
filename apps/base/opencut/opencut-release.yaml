@@ -39,7 +39,7 @@ spec:
           main:
             image:
               repository: redis
-              tag: "8.12.0-alpine"
+              tag: "8.12.1-alpine"
             env:
               TZ: America/Los_Angeles
 
