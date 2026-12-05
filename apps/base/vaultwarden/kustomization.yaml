@@ -4,6 +4,8 @@ namespace: vaultwarden
 resources:
   - vaultwarden-namespace.yaml
   - vaultwarden-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - vaultwarden-kopiur.yaml
   - vaultwarden-sso-secret.sops.yaml
   - vaultwarden-admin-secret.sops.yaml
   - vaultwarden-release.yaml

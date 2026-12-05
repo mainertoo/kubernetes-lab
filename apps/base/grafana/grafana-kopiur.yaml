@@ -1,0 +1,54 @@
+# Backups of the grafana volume by kopiur (stage 6, batch 6; wiki:
+# backup-and-recovery/kopiur-migration). Replaces the VolSync objects that
+# Kyverno generated while the PVC carried the `backup` label.
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: grafana
+spec:
+  # The mover runs as the user of the pod that mounts the volume (472:472,
+  # pinned on the pod), so it reads what the app can read.
+  mover:
+    inheritSecurityContextFrom:
+      pvcConsumer: {}
+  credentialProjection:
+    enabled: true
+  repository:
+    kind: ClusterRepository
+    name: volsync
+  # The identity VolSync wrote this volume under. Pinned, with the path
+  # below, so kopiur adopts the existing snapshots and new backups continue
+  # the same history instead of starting a second full copy. Do not change.
+  identity:
+    username: grafana-backup
+    hostname: grafana
+  copyMethod: Snapshot
+  volumeSnapshotClassName: ceph-rbd-snapclass
+  sources:
+    - pvc:
+        name: grafana
+      sourcePathOverride: /data
+  # Adoption puts the existing history under this retention at once.
+  # keepHourly matches the hourly schedule: a day of hourly restore points,
+  # then the same daily, weekly and monthly ones as every other volume.
+  retention:
+    keepHourly: 24
+    keepDaily: 7
+    keepWeekly: 4
+    keepMonthly: 12
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: grafana
+spec:
+  policyRef:
+    name: grafana
+  schedule:
+    # Hourly, like the VolSync job it replaces (`backup: hourly`); kopiur
+    # picks the minute from the name (H).
+    cron: "H * * * *"
+    # Back up once when this schedule is first created, so the volume has a
+    # kopiur backup from the moment VolSync stops.
+    runOnCreate: true
