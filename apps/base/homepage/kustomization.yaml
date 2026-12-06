@@ -5,7 +5,7 @@ resources:
   - homepage-namespace.yaml
   - homepage-default-configmap.yaml
   - homepage-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - homepage-kopiur.yaml
   - homepage-rbac.yaml
   - homepage-release.yaml
