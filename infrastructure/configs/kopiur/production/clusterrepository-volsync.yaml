@@ -67,6 +67,7 @@ spec:
       - hermes
       - home-assistant
       - homebox
+      - homepage
       - karakeep
       - kitchenowl
       - layerling

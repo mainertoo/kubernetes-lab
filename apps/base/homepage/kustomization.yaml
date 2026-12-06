@@ -4,10 +4,9 @@ namespace: homepage
 resources:
   - homepage-namespace.yaml
   - homepage-default-configmap.yaml
-  # Phase 5b: PVC ownership transferred from components/volsync-v2 to a
-  # static manifest carrying `backup: daily`. ClusterPolicy
-  # `volsync-pvc-backup-objects` generates the volsync trio off the label.
   - homepage-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - homepage-kopiur.yaml
   - homepage-rbac.yaml
   - homepage-release.yaml
   - homepage-ingressroute.yaml
