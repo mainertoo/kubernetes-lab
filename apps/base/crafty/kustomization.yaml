@@ -3,8 +3,9 @@ kind: Kustomization
 namespace: crafty
 resources:
   - crafty-namespace.yaml
-  # Phase 5b: PVC owned by static manifest with backup: daily label.
   - crafty-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - crafty-kopiur.yaml
   # - crafty-secret.sops.yaml # no secret files or need for implementation yet
   - crafty-release.yaml
   - crafty-ingressroute.yaml

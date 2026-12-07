@@ -4,5 +4,9 @@ metadata:
   name: authentik
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+    # Lets kopiur run backup and restore jobs in this namespace as root. The
+    # policies that ask for it (privilegedMode in the *-kopiur.yaml files)
+    # say why. It applies to every kopiur policy in `authentik`.
+    kopiur.home-operations.com/privileged-movers: "true"
   labels:
     kubernetes.io/metadata.name: authentik
