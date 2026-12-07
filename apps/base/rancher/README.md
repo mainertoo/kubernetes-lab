@@ -28,6 +28,8 @@ sops --decrypt apps/base/rancher/rancher-adfsconfig-spkey.sops.yaml | kubectl ap
 
 ### When Authentik rotates its signing certificate
 
+The Rancher SAML provider signs with a dedicated Authentik keypair, `rancher-saml-signing` (expires 2036-12-04), not the shared `authentik Self-signed Certificate`. An expired signing cert shows up as a silent SSO login loop: Authentik logs `authorize_application`, Rancher logs nothing and bounces back to the login page (this happened when the previous cert expired on 2026-11-27).
+
 The SAML metadata XML inside `rancher-authconfig.yaml` contains Authentik's public signing certificate (the `idpMetadataContent` block). When Authentik rotates its cert, update the file:
 
 ```bash
