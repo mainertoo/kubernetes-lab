@@ -4,7 +4,7 @@ namespace: sparky-fitness
 resources:
   - sparky-fitness-namespace.yaml
   - sparky-fitness-media-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - sparky-fitness-media-kopiur.yaml
   - sparky-fitness-secret.sops.yaml
   - sparky-fitness-release.yaml

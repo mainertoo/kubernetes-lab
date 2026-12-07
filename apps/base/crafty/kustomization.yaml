@@ -4,7 +4,7 @@ namespace: crafty
 resources:
   - crafty-namespace.yaml
   - crafty-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - crafty-kopiur.yaml
   # - crafty-secret.sops.yaml # no secret files or need for implementation yet
   - crafty-release.yaml

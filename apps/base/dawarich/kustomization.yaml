@@ -4,7 +4,7 @@ namespace: dawarich
 resources:
   - dawarich-namespace.yaml
   - dawarich-media-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - dawarich-media-kopiur.yaml
   - dawarich-secret.sops.yaml
   - dawarich-release.yaml
