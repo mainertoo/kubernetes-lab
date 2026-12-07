@@ -3,7 +3,7 @@ kind: Kustomization
 namespace: code-server
 resources:
   - code-server-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - code-server-kopiur.yaml
   - code-server-release.yaml
   - code-server-ingressroute.yaml

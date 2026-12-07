@@ -5,7 +5,7 @@ namespace: authentik
 resources:
   - authentik-namespace.yaml
   - authentik-media-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - authentik-media-kopiur.yaml
   - authentik-ingressroute.yaml
   - authentik-release.yaml

@@ -5,7 +5,7 @@ resources:
   - paperless-ngx-namespace.yaml
   - paperless-ngx-ingressroute.yaml
   - paperless-ngx-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - paperless-ngx-kopiur.yaml
   - paperless-ngx-release.yaml
   - paperless-ngx-secret-oidc.sops.yaml
