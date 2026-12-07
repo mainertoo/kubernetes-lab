@@ -55,6 +55,10 @@ spec:
       - kopiur-system
       - actual-budget
       - airtrail
+      - authentik
+      - code-server
+      - crafty
+      - dawarich
       - donetick
       - dumb
       - dumbassets
@@ -81,9 +85,11 @@ spec:
       - open-notebook
       - open-webui
       - orcaslicer
+      - paperless-ngx
       - qidistudio
       - reactive-resume
       - scrypted
+      - sparky-fitness
       - spoolman
       - tandoor
       - tracefinity
