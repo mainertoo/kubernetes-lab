@@ -3,5 +3,7 @@ kind: Kustomization
 namespace: media
 resources:
   - audiobookshelf-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - audiobookshelf-kopiur.yaml
   - audiobookshelf-release.yaml
   - audiobookshelf-ingressroute.yaml
