@@ -6,6 +6,8 @@ resources:
   # Backups and restore-on-create by kopiur.
   - calibre-kopiur.yaml
   - calibre-library-cephfs-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - calibre-library-cephfs-kopiur.yaml
   - calibre-secret.sops.yaml
   - calibre-release.yaml
   - calibre-ingressroute.yaml

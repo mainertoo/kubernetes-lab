@@ -3,10 +3,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: seerr
   labels:
-    # Phase 5b of the volsync label-driven restore project.
-    # GeneratingPolicy volsync-pvc-backup-objects matches this label and
-    # generates volsync-seerr Secret + seerr-backup RS + RD in this ns.
-    backup: daily
+    # kopiur took over this volume's backups (seerr-kopiur.yaml), so `backup:
+    # daily` was removed; Kyverno then deletes the VolSync objects it
+    # generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:

@@ -6,6 +6,8 @@ resources:
   # Backups and restore-on-create by kopiur.
   - notifiarr-kopiur.yaml
   - notifiarr-shared-pvc.yaml
+  # Backups by kopiur (policy and schedule).
+  - notifiarr-shared-kopiur.yaml
   - notifiarr-release.yaml
   - notifiarr-ingressroute.yaml
   - notifiarr-secret.sops.yaml

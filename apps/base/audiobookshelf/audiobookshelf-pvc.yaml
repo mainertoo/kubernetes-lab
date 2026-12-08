@@ -3,10 +3,11 @@ kind: PersistentVolumeClaim
 metadata:
   name: audiobookshelf
   labels:
-    # Phase 5b of the volsync label-driven restore project.
-    # GeneratingPolicy volsync-pvc-backup-objects matches this label and
-    # generates volsync-audiobookshelf Secret + audiobookshelf-backup RS + RD in this ns.
-    backup: daily
+    # kopiur took over this volume's backups (audiobookshelf-kopiur.yaml), so
+    # `backup: daily` was removed; Kyverno then deletes the VolSync objects it
+    # generated for this PVC. `backup-engine` stays for now: the Kyverno
+    # policy volsync-pvc-engine-required rejects an update that drops both
+    # labels at once. It goes with the next change to this file.
     backup-engine: kopia
 spec:
   accessModes:
@@ -15,9 +16,8 @@ spec:
   # Stale ref left over from the volsync-v2/bootstrap variant's
   # one-time populator (the bootstrap RD itself is long gone).
   # dataSourceRef is immutable on a bound PVC, so we mirror it here
-  # to keep Flux's dry-run happy. On a fresh cluster rebuild,
-  # Kyverno's mutate rule (CREATE-only) swaps it for audiobookshelf-backup
-  # at admission before bind.
+  # to keep Flux's dry-run happy. It goes when this manifest is
+  # replaced by the kopiur restore-on-create one (the next change).
   dataSourceRef:
     apiGroup: volsync.backube
     kind: ReplicationDestination
