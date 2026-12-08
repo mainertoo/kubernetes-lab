@@ -1,0 +1,14 @@
+# airupnp <= 1.12.4 keeps its volume echo timestamps as epoch-ms in a uint32, which wraps every
+# 49.7 days (2026-11-21, 2027-01-10, ...). After a wrap it silently drops every AirPlay volume
+# change until the process restarts. Fixed upstream in 25ebe507 (#599) but not released yet:
+# remove this timer and its service once airconnect_version is bumped past 1.12.4.
+[Unit]
+Description=Weekly restart of airupnp
+
+[Timer]
+# The CT runs on UTC: Monday 11:30 UTC = 03:30 PST / 04:30 PDT.
+OnCalendar=Mon *-*-* 11:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
