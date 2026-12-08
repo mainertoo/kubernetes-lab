@@ -9,5 +9,5 @@ resources:
   - plex-lb-service.yaml
   # - plex-config-pvc-restore.yaml
   - plex-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - plex-kopiur.yaml
