@@ -1,0 +1,6 @@
+[Unit]
+Description=Weekly restart of airupnp (works around the 1.12.4 volume timestamp wrap)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl try-restart airupnp.service

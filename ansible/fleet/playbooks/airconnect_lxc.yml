@@ -106,6 +106,22 @@
         state: started
         daemon_reload: true
 
+    # Workaround for the airupnp <= 1.12.4 volume timestamp wrap (see airupnp-restart.timer).
+    # Remove with the two unit files once airconnect_version is bumped past 1.12.4.
+    - name: airupnp weekly restart units
+      ansible.builtin.copy:
+        src: ../files/airconnect/{{ item }}
+        dest: /etc/systemd/system/{{ item }}
+        mode: "0644"
+      loop: [airupnp-restart.service, airupnp-restart.timer]
+
+    - name: airupnp weekly restart timer enabled
+      ansible.builtin.systemd:
+        name: airupnp-restart.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+
   handlers:
     - name: Reload nftables
       ansible.builtin.systemd:
