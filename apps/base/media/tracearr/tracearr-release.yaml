@@ -113,7 +113,7 @@ spec:
           main:
             image:
               repository: redis
-              tag: 8.12.1-alpine
+              tag: 8.12.2-alpine
               pullPolicy: IfNotPresent
             command:
               - redis-server
