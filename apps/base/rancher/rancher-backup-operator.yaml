@@ -7,14 +7,10 @@ spec:
   interval: 30m
   timeout: 10m
   releaseName: rancher-backup
-  chart:
-    spec:
-      chart: rancher-backup
-      version: 111.0.0+up12.0.0
-      sourceRef:
-        kind: HelmRepository
-        name: rancher-charts-oci
-        namespace: flux-system
+  chartRef:
+    kind: OCIRepository
+    name: rancher-backup
+    namespace: flux-system
   dependsOn:
     - name: rancher-backup-crd
   targetNamespace: cattle-resources-system
