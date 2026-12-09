@@ -44,7 +44,7 @@ Everything in here runs in production on my own hardware, against my own data, w
 | External access | [Pangolin](https://github.com/fosrl/pangolin) + [newt](https://github.com/fosrl/newt) tunnels, [Cloudflared](https://github.com/cloudflare/cloudflared), [Tailscale Operator](https://tailscale.com/kb/1236/kubernetes-operator) |
 | Observability | [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts), [Grafana](https://grafana.com/), [Loki](https://grafana.com/oss/loki/) + [Alloy](https://grafana.com/docs/alloy/) |
 | Dependency management | [Renovate](https://github.com/renovatebot/renovate) |
-| CI | GitHub Actions running [flux-local](https://github.com/allenporter/flux-local) for render + diff on every PR |
+| CI | GitHub Actions running [flate](https://github.com/home-operations/flate) for render + diff on every PR |
 
 ---
 
