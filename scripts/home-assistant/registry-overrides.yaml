@@ -224,8 +224,10 @@ entities:
   # Inovelli VZM36 canopy module (Zigbee2MQTT device "Office Fan") — replaced the dead
   # Hunter SIMPLEconnect HomeKit entities 2026-12-08. The fan takes the device name;
   # the light needs its own or both show as "Office Fan".
+  # ⚠️ HA prefixes the device name here: "Light" renders as "Office Fan Light", while
+  # "Office Fan Light" rendered as "Office Fan Office Fan Light" (and went to HomeKit so).
   light.office_fan:
-    name: Office Fan Light
+    name: Light
   lock.studio_smart_door_lock:
     name: Studio Door Lock
   vacuum.dreamebot_l30_ultra:
