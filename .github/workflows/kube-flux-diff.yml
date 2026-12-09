@@ -65,15 +65,22 @@ jobs:
       - name: Run flate diff
         id: diff
         run: |
-          flate diff --kube-version "1.35" --no-progress -p clusters/${{ matrix.cluster }} -o github > diff.md
-          # A GitHub comment holds 65536 characters.
-          if [ "$(wc -c < diff.md)" -gt 60000 ]; then
-            head -c 60000 diff.md > diff.cut && mv diff.cut diff.md
-            printf '\n\n_Diff truncated. The full diff is in the job summary._\n' >> diff.md
-          fi
+          flate diff --kube-version "1.35" --no-progress -p clusters/${{ matrix.cluster }} -o github > diff.patch
+          echo "--- diff.patch ($(wc -c < diff.patch) bytes)"; cat diff.patch
+          if [ ! -s diff.patch ]; then exit 0; fi
+          # flate emits bare diff text, so fence it. A GitHub comment holds 65536 characters.
+          {
+            echo '```diff'
+            head -c 60000 diff.patch
+            echo
+            echo '```'
+            if [ "$(wc -c < diff.patch)" -gt 60000 ]; then
+              echo
+              echo '_Diff truncated at 60,000 characters. The full diff is in the job log._'
+            fi
+          } > diff.md
           cat diff.md >> "$GITHUB_STEP_SUMMARY"
-          echo "--- diff.md ($(wc -c < diff.md) bytes)"; cat diff.md
-          if [ -s diff.md ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
+          echo "present=true" >> "$GITHUB_OUTPUT"
 
       - if: ${{ steps.diff.outputs.present == 'true' }}
         name: Add Comment
