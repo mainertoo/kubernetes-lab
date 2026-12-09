@@ -5,5 +5,5 @@ resources:
   - jellyfin-release.yaml
   - jellyfin-ingressroute.yaml
   - jellyfin-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - jellyfin-kopiur.yaml

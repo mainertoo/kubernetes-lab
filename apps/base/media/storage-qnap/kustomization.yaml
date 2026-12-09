@@ -8,7 +8,7 @@ resources:
   # garbage-collect the namespace with every media app in it.
   - media-namespace.yaml
   - shared-media-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - shared-media-pvc-kopiur.yaml
   - qnap-media-pv.yaml
   - qnap-media-pvc.yaml

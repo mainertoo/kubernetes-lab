@@ -1,6 +1,6 @@
-# Backups of the jellyfin volume by kopiur (stage 6, batch 9; wiki:
-# backup-and-recovery/kopiur-migration). Replaces the VolSync objects that
-# Kyverno generated while the PVC carried the `backup` label.
+# Backups and restore-on-create of the jellyfin volume by kopiur (stage 6,
+# batch 9; wiki: backup-and-recovery/kopiur-migration). Replaces the VolSync
+# objects that Kyverno generated while the PVC carried the `backup` label.
 ---
 apiVersion: kopiur.home-operations.com/v1alpha1
 kind: SnapshotPolicy
@@ -60,3 +60,31 @@ spec:
     # Back up once when this schedule is first created, so the volume has a
     # kopiur backup from the moment VolSync stops.
     runOnCreate: true
+---
+# Fills the PVC from the newest backup when the PVC is created (it is named
+# as the PVC's dataSourceRef). It does nothing while the PVC exists.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Restore
+metadata:
+  name: jellyfin
+spec:
+  # Runs as 1000:1000, the user pinned on the pods that mount this volume;
+  # everything they write to it belongs to 1000:1000.
+  mover:
+    securityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+    podSecurityContext:
+      fsGroup: 1000
+  credentialProjection:
+    enabled: true
+  source:
+    fromPolicy:
+      name: jellyfin
+  target:
+    populator: {}
+  policy:
+    # This volume has backups, so "no backup found" means something is
+    # wrong. Leave the PVC Pending; an empty volume would hide it.
+    onMissingSnapshot: Fail
+    waitTimeout: 10m

@@ -3,7 +3,7 @@ kind: Kustomization
 namespace: seerr
 resources:
   - seerr-pvc.yaml
-  # Backups by kopiur (policy and schedule).
+  # Backups and restore-on-create by kopiur.
   - seerr-kopiur.yaml
   - seerr-release.yaml
   - seerr-ingressroute.yaml
