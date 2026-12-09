@@ -1,9 +1,17 @@
-name: Flux Local
+name: Flux Render
+
+# Renders the Flux tree offline with flate (https://github.com/home-operations/flate), the
+# successor to flux-local. No job here has access to a cluster.
 
 on:
   pull_request:
     branches: ["master"]
-    paths: ["apps/**", "infrastructure/**", "components/**", "clusters/**"]
+    paths:
+      - "apps/**"
+      - "infrastructure/**"
+      - "components/**"
+      - "clusters/**"
+      - ".github/workflows/kube-flux-diff.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
@@ -11,8 +19,10 @@ concurrency:
 
 jobs:
   test:
-    name: Flux Local Test (${{ matrix.cluster }})
+    name: Flate Test (${{ matrix.cluster }})
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     strategy:
       matrix:
         cluster: ["production", "staging"]
@@ -21,19 +31,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Run flux-local test
-        uses: docker://ghcr.io/allenporter/flux-local:v8.4.0
+      - name: Install flate
+        uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
         with:
-          args: >-
-            test
-            --all-namespaces
-            --enable-helm
-            --kube-version "1.35"
-            --path /github/workspace/clusters/${{ matrix.cluster }}
-            --verbose
+          version: 0.8.2
+
+      # --base= renders the whole tree, not only what the PR touches.
+      - name: Run flate test
+        run: flate test --base= --kube-version "1.35" --no-progress -p clusters/${{ matrix.cluster }}
 
   diff:
-    name: Flux Local Diff (${{ matrix.cluster }}/${{ matrix.resources }})
+    name: Flate Diff (${{ matrix.cluster }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -41,50 +49,45 @@ jobs:
     strategy:
       matrix:
         cluster: ["production", "staging"]
-        resources: ["helmrelease", "kustomization"]
       fail-fast: false
     steps:
-      - name: Checkout Pull Request Branch
+      - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: pull
+          fetch-depth: 0
 
-      - name: Checkout Default Branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install flate
+        uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
         with:
-          ref: "${{ github.event.repository.default_branch }}"
-          path: default
+          version: 0.8.2
+          base: origin/${{ github.event.repository.default_branch }}
 
-      - name: Run flux-local diff
-        uses: docker://ghcr.io/allenporter/flux-local:v8.4.0
-        with:
-          args: >-
-            diff ${{ matrix.resources }}
-            --unified 6
-            --path /github/workspace/pull/clusters/${{ matrix.cluster }}
-            --path-orig /github/workspace/default/clusters/${{ matrix.cluster }}
-            --strip-attrs "helm.sh/chart,checksum/config,app.kubernetes.io/version,chart"
-            --limit-bytes 10000
-            --all-namespaces
-            --sources "flux-system"
-            --output-file diff.patch
-
-      - name: Generate Diff
+      - name: Run flate diff
         id: diff
         run: |
-          echo 'diff<<EOF' >> $GITHUB_OUTPUT
-          cat diff.patch >> $GITHUB_OUTPUT
-          echo 'EOF' >> $GITHUB_OUTPUT
+          flate diff --kube-version "1.35" --no-progress -p clusters/${{ matrix.cluster }} -o github > diff.patch
+          echo "--- diff.patch ($(wc -c < diff.patch) bytes)"; cat diff.patch
+          if [ ! -s diff.patch ]; then exit 0; fi
+          # flate emits bare diff text, so fence it. A GitHub comment holds 65536 characters.
+          {
+            echo '```diff'
+            head -c 60000 diff.patch
+            echo
+            echo '```'
+            if [ "$(wc -c < diff.patch)" -gt 60000 ]; then
+              echo
+              echo '_Diff truncated at 60,000 characters. The full diff is in the job log._'
+            fi
+          } > diff.md
+          cat diff.md >> "$GITHUB_STEP_SUMMARY"
+          echo "present=true" >> "$GITHUB_OUTPUT"
 
-      - if: ${{ steps.diff.outputs.diff != '' }}
+      - if: ${{ steps.diff.outputs.present == 'true' }}
         name: Add Comment
         continue-on-error: true
         uses: mshick/add-pr-comment@ec328af66588ab8f77cdeb2c264f14aba45bbf59 # v3.12
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
-          message-id: ${{ github.event.pull_request.number }}/kubernetes/${{ matrix.cluster }}/${{ matrix.resources }}
+          message-id: ${{ github.event.pull_request.number }}/flate/${{ matrix.cluster }}
           message-failure: Diff was not successful
-          message: |
-            ```diff
-            ${{ steps.diff.outputs.diff }}
-            ```
+          message-path: diff.md

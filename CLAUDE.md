@@ -182,9 +182,9 @@ K3s is installed with embedded etcd HA, with `servicelb` and `traefik` disabled 
 
 ## CI / GitHub Actions
 
-`.github/workflows/kube-flux-diff.yml` runs on PRs targeting `master` that touch `apps/`, `infrastructure/`, or `components/`. It uses `flux-local` to:
+`.github/workflows/kube-flux-diff.yml` runs on PRs targeting `master` that touch `apps/`, `infrastructure/`, or `components/`. It uses [`flate`](https://github.com/home-operations/flate) (the successor to flux-local) to:
 1. **Test** — validate all Kustomizations and HelmReleases render cleanly against `clusters/production`
-2. **Diff** — post a comment showing what HelmReleases and Kustomizations would change
+2. **Diff** — post a comment per cluster showing what the rendered resources would change
 
 PRs must pass this check before merge.
 
