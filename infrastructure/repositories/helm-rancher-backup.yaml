@@ -1,11 +1,35 @@
+# Rancher publishes its charts only as OCI artifacts (charts.rancher.io lists oci:// URLs).
+# The chart version 111.0.0+up12.0.0 is stored under the tag 111.0.0_up12.0.0, because an
+# OCI tag cannot hold a plus sign. The digest is pinned next to the tag so that PR render
+# tools pull by digest: Helm prints a notice for a tag with an underscore, which flux-local
+# cannot parse. Bump tag and digest together.
+---
 apiVersion: source.toolkit.fluxcd.io/v1
-kind: HelmRepository
+kind: OCIRepository
 metadata:
-  name: rancher-charts-oci
+  name: rancher-backup-crd
   namespace: flux-system
 spec:
-  # charts.rancher.io now lists every chart with an oci:// download URL, which an
-  # HTTP HelmRepository cannot fetch, so the charts are pulled from the registry.
-  type: oci
-  interval: 30m
-  url: oci://registry.suse.com/rancher/catalog
+  interval: 1h
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    tag: 111.0.0_up12.0.0
+    digest: sha256:9f5cd70066e159e6c664210688cbd650a729b4540f2685e4edfb865df4b4ab72
+  url: oci://registry.suse.com/rancher/catalog/rancher-backup-crd
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: rancher-backup
+  namespace: flux-system
+spec:
+  interval: 1h
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    tag: 111.0.0_up12.0.0
+    digest: sha256:f00c508d66548281c0d9336230898077f427f4d0eb383a099e4ab61bf51125f6
+  url: oci://registry.suse.com/rancher/catalog/rancher-backup
