@@ -53,6 +53,7 @@ components/
 docker/                                 # Build contexts for self-built images (beam, cnpg-timescaledb, qidistudio)
 scripts/                                # Operational tooling (dispatcharr, home-assistant, homebox, immich, portainer, proxmox, unifi, …)
   new-app/, wiki/, portainer/, proxmox/, update-gh/, home-assistant/ha-automation/   # Claude Code skills (SKILL.md + helper), symlinked into ~/.claude/skills
+  desktop-mcp/homelab_mcp.py            # Local MCP server giving Claude Desktop chat/Cowork the wiki, Obsidian vault and Claude Code memory
   lint/check_conventions.py             # Manifest convention checks, run in CI on every PR
   archive/                              # Finished one-off migration scripts, kept for reference
 docs/                                   # Architecture, recovery runbooks, plans
