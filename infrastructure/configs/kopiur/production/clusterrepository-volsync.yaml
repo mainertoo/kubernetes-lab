@@ -1,17 +1,15 @@
-# Production's VolSync Kopia repository (Garage bucket volsync-kopia), shared
-# by VolSync and kopiur while apps move from one to the other (stage 6).
+# Production's Kopia repository (Garage bucket volsync-kopia). VolSync created
+# it and kopiur took it over volume by volume (stage 6, finished 2026-12-09);
+# kopiur is now its only writer.
 #
-# kopiur backs up only the namespaces listed under allowedNamespaces; VolSync
-# still backs up everything else. An app moves by getting a SnapshotPolicy
-# whose identity is pinned to the one VolSync used (<pvc>-backup@<namespace>,
-# path /data), so kopiur continues that volume's history; its namespace is
-# added to the list in the same change.
+# kopiur backs up only the namespaces listed under allowedNamespaces. Each
+# SnapshotPolicy pins the identity VolSync used (<pvc>-backup@<namespace>,
+# path /data), so the volume's history continues.
 #
-# Rules while both systems write here:
-#   - maintenance.enabled stays false. VolSync's KopiaMaintenance
-#     (volsync-system/volsync-kopia-shared) owns maintenance; with both on,
-#     the two took ownership from each other on staging. Turn kopiur's on
-#     only after that object is deleted.
+# Rules:
+#   - Only one system may run maintenance. kopiur does, since VolSync's
+#     KopiaMaintenance (volsync-system/volsync-kopia-shared) was deleted;
+#     with both on, the two took ownership from each other on staging.
 #   - create.enabled stays false: kopiur may connect, never initialise.
 #
 # Named `volsync`, as on staging, so app manifests are the same on both
@@ -47,7 +45,21 @@ spec:
   create:
     enabled: false
   maintenance:
-    enabled: false
+    namespace: kopiur-system
+    enabled: true
+    # The recorded owner is still maintenance@volsync. On staging kopiur
+    # claimed a stale owner with Never, so Force is not needed.
+    takeoverPolicy: Never
+    # Full run at 08:00 UTC, the slot VolSync's job used: after the nightly
+    # backups (02:00 to 03:00 UTC) and the CNPG band. Quick runs are the
+    # chart default.
+    schedule:
+      timezone: UTC
+      full:
+        cron: "0 8 * * *"
+      quick:
+        cron: "0 */6 * * *"
+        jitter: 30m
   # Namespaces whose apps have moved to kopiur. Nothing else may reference
   # the repository.
   allowedNamespaces:
