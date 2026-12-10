@@ -4,5 +4,3 @@ resources:
   - cloudflare.sops.yaml
   - alertmanager-secret.sops.yaml
   - volsync-garage.sops.yaml
-  - volsync-kopia-shared-base.sops.yaml
-  - pvc-plumber-kopia.sops.yaml
