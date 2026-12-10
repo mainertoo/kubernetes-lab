@@ -23,16 +23,6 @@ kind: Kustomization
 #                      and points at the dedicated, quota'd `staging-rbd`
 #                      pool through a cephx user scoped to that pool only —
 #                      isolated from production's k3s-rbd.
-#   - kyverno        — shared with production (../controllers/kyverno), same
-#                      chart and version; patched below to 1 replica per
-#                      controller, no PDBs, no ServiceMonitors. Controller
-#                      only, no policies: it stays as the upgrade canary for
-#                      production's Kyverno until production retires it with
-#                      the VolSync backup policies. (Until 2026-11-27 staging
-#                      also ran VolSync, the backup policies and a
-#                      pvc-plumber stub, first for the Kyverno CEL rehearsal
-#                      and then for the VolSync -> kopiur adoption test; see
-#                      the wiki page backup-and-recovery/kopiur-migration.)
 #   - snapshot-controller — shared with production
 #                      (../controllers/snapshot-controller), patched below
 #                      to 1 replica, no PDB. Production's two
@@ -56,8 +46,10 @@ kind: Kustomization
 #                      *.staging.mainertoo.com. Needs a fresh pangolin
 #                      client registration; follow-up PR once you have
 #                      the secret.
-#   - volsync / pvc-plumber / the Kyverno backup policies: replaced by
-#     kopiur on staging.
+#   - volsync / pvc-plumber / Kyverno: replaced by kopiur. Staging ran
+#     them until 2026-11-27 for the adoption test, and the Kyverno
+#     controller alone until 2026-12 as production's upgrade canary (wiki
+#     page backup-and-recovery/kopiur-migration).
 #   - cnpg / cloudflared / tailscale-operator / intel-gpu /
 #     kube-prometheus-stack / etc.
 resources:
@@ -73,8 +65,6 @@ resources:
   # CSI snapshots + the kopiur backup operator (staging first).
   - ../controllers/snapshot-controller
   - ../controllers/kopiur
-  # Kyverno controller only (upgrade canary for production).
-  - ../controllers/kyverno
 
 patches:
   # The shared cert-manager release enables a ServiceMonitor (#600) for
@@ -145,41 +135,3 @@ patches:
       kind: VolumeSnapshotClass
       metadata:
         name: cephfs-snapclass
-  # Kyverno on staging: same chart/version as production, sized down.
-  # Staging has no Prometheus Operator CRDs (ServiceMonitors would fail the
-  # Helm render) and a single replica can't satisfy a minAvailable:1 PDB
-  # during drains.
-  - target:
-      kind: HelmRelease
-      name: kyverno
-    patch: |
-      apiVersion: helm.toolkit.fluxcd.io/v2
-      kind: HelmRelease
-      metadata:
-        name: kyverno
-      spec:
-        values:
-          admissionController:
-            replicas: 1
-            podDisruptionBudget:
-              enabled: false
-            serviceMonitor:
-              enabled: false
-          backgroundController:
-            replicas: 1
-            podDisruptionBudget:
-              enabled: false
-            serviceMonitor:
-              enabled: false
-          cleanupController:
-            replicas: 1
-            podDisruptionBudget:
-              enabled: false
-            serviceMonitor:
-              enabled: false
-          reportsController:
-            replicas: 1
-            podDisruptionBudget:
-              enabled: false
-            serviceMonitor:
-              enabled: false
