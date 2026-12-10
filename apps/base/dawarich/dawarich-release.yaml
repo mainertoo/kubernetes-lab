@@ -308,6 +308,10 @@ spec:
 
               APPLICATION_HOSTS: "dawarich.lab.mainertoo.com,dawarich.mainertoo.com,192.168.90.186,dawarich,dawarich.dawarich.svc.cluster.local"
               APPLICATION_PROTOCOL: "https"
+              # Must match the app container. Unset, Rails in this worker
+              # defaults to Europe/Berlin and per-user jobs fall back to UTC,
+              # so background stats bucket points into the wrong day.
+              TIME_ZONE: America/Los_Angeles
 
               # Same public SSO hostnames as the app container.
               OIDC_ISSUER: "https://authentik.mainertoo.com/application/o/dawarich/"
