@@ -34,7 +34,6 @@ type: kubernetes.io/service-account-token
 # Things `view` leaves out that the script and runbooks read:
 #   persistentvolumes - `kubectl get pv -o json` (PV -> PVC mapping, core of the metadata)
 #   nodes             - `kubectl get nodes` health checks
-#   volsync.backube   - `kubectl get replicationsources -A` (backup-system runbook)
 # Flux Kustomizations/HelmReleases are already in `view` via flux-view-flux-system.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -43,9 +42,6 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["persistentvolumes", "nodes"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: ["volsync.backube"]
-    resources: ["*"]
     verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -6,6 +6,6 @@ resources:
   - snapshot-controller-release.yaml
   - snapshot-controller-pdb.yaml
 
-  # Snapshot classes (required for VolumeSnapshots + VolSync Snapshot copyMethod)
+  # Snapshot classes (required for VolumeSnapshots, which kopiur backups use)
   - volumesnapshotclass-ceph-rbd.yaml
   - volumesnapshotclass-cephfs.yaml
