@@ -1,0 +1,45 @@
+---
+# Alert when the DUMB container's CPU never drops below a floor for 6 hours.
+#
+# Why a floor and not an average: DUMB's own Plex transcodes are bursty (5m
+# rate up to ~4.7 cores, 3h average up to ~2.6), so any average threshold
+# either fires on movie night or misses a real fault. A stuck in-pod service
+# raises the FLOOR instead: the 2026-09-16 nzbdav (InfiniDysk 1.3/1.4)
+# health-check + PAR2 storm took nzbdav from ~0.2 to ~1.2-1.9 cores, 24/7.
+#
+# Baseline when written (2026-12-10, 15 days of data, 15m rate, min over 6h):
+# p50 0.15, p95 0.17, p99 0.72, max 1.13 cores. Threshold 1.25 sits above the
+# worst normal case and below the September regression (~1.35-2.0).
+#
+# Substitution is disabled because the dumb Flux Kustomization runs postBuild
+# substitute, which would mangle the {{ $value }} templating below.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: dumb
+  labels:
+    app.kubernetes.io/name: dumb
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  groups:
+    - name: dumb
+      rules:
+        - alert: DumbSustainedHighCPU
+          expr: |
+            min_over_time(
+              sum(rate(container_cpu_usage_seconds_total{namespace="dumb", container="app"}[15m]))[6h:5m]
+            ) > 1.25
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "DUMB container CPU has not dropped below 1.25 cores for 6h"
+            description: >-
+              The DUMB container's lowest 15m CPU rate over the last 6h is
+              {{ $value | printf "%.2f" }} cores (normal floor ~0.15). Something
+              inside the pod is spinning, not a Plex transcode. Last time this was
+              nzbdav background health checks / PAR2 repair after an auto-update.
+              Check per-process CPU with `kubectl -n dumb exec deploy/dumb -- top -b -n1`.
+              Restart the pod rather than killing a process; DUMB does not respawn
+              killed services. See wiki apps/media/dumb.
