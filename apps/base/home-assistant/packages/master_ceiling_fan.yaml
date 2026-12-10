@@ -1,0 +1,209 @@
+# master_ceiling_fan.yaml — HA package: button actions for the Govee H1310 master bedroom ceiling fan.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# The Govee H1310 (Matter over Wi-Fi) replaced the Bond-controlled fan on 2026-12-10.
+# It is hard-wired to constant power (line and load tied together at the ZEN35), so the
+# ZEN35 is a scene controller only; its output does nothing.
+#
+# These scripts are called by the ZEN35 blueprint automation
+# `automation.zooz_zen35_master_bedroom` (UI editor, rwalker777/ZEN32-control-track):
+#   Paddle    tap → light toggle   2x → 50 %   3x → warm/cool   hold/release → dim
+#   Button 1  tap → fan toggle     2x → faster  3x → slower
+#   Button 2  tap → next colour    2x → colour loop on/off
+#
+# What Matter exposes (checked 2026-12-10): ONE extended-colour light (endpoint 1) and
+# a fan (endpoint 2) with presets off/low/medium/high/auto only — no multispeed steps,
+# no direction. The top and bottom lights are only separable in the Govee app. The light's
+# ColorControl does support a native colour loop, but HA has no way to send it, so the
+# colour loop here is a script stepping the hue.
+# ─────────────────────────────────────────────────────────────────────────────
+
+script:
+  master_ceiling_light_toggle:
+    alias: "Master ceiling light — toggle"
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.master_ceiling_light_color_loop
+      - action: light.toggle
+        target:
+          entity_id: light.master_ceiling_light
+
+  master_ceiling_light_warm_cool:
+    alias: "Master ceiling light — swap warm/cool white"
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.master_ceiling_light_color_loop
+      # Warm (2700 K) → cool (5000 K); anything else (cool, a colour, off) → warm.
+      - variables:
+          kelvin: >-
+            {% set k = state_attr('light.master_ceiling_light', 'color_temp_kelvin') %}
+            {{ 5000 if is_state('light.master_ceiling_light', 'on')
+                       and state_attr('light.master_ceiling_light', 'color_mode') == 'color_temp'
+                       and k is number and k < 4000
+               else 2700 }}
+      - action: light.turn_on
+        target:
+          entity_id: light.master_ceiling_light
+        data:
+          color_temp_kelvin: "{{ kelvin }}"
+
+  # Hold on the paddle: brighten if the light is off or below half, else dim. The
+  # blueprint's release action stops it with script.turn_off; the repeat count is only a
+  # backstop (25 × 0.4 s ≈ 10 s) in case the release event is missed.
+  master_ceiling_light_dim:
+    alias: "Master ceiling light — hold to dim"
+    mode: restart
+    sequence:
+      - variables:
+          step: >-
+            {{ 10 if is_state('light.master_ceiling_light', 'off')
+                     or (state_attr('light.master_ceiling_light', 'brightness') or 0) < 128
+               else -10 }}
+      - repeat:
+          count: 25
+          sequence:
+            # Never step down to 0: brightness_step_pct to 0 turns the light off.
+            - if:
+                - condition: template
+                  value_template: >-
+                    {{ step < 0 and (state_attr('light.master_ceiling_light', 'brightness') or 0) <= 26 }}
+              then:
+                - stop: "At minimum brightness."
+            - action: light.turn_on
+              target:
+                entity_id: light.master_ceiling_light
+              data:
+                brightness_step_pct: "{{ step }}"
+                transition: 0.4
+            - delay:
+                milliseconds: 400
+
+  master_ceiling_light_dim_stop:
+    alias: "Master ceiling light — stop dimming"
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.master_ceiling_light_dim
+
+  master_ceiling_light_next_color:
+    alias: "Master ceiling light — next colour"
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.master_ceiling_light_color_loop
+      # Steps 45° round the wheel from the current hue; from white or off it starts at red.
+      - variables:
+          hue: >-
+            {% set hs = state_attr('light.master_ceiling_light', 'hs_color') %}
+            {% if is_state('light.master_ceiling_light', 'on')
+                  and state_attr('light.master_ceiling_light', 'color_mode') in ['hs', 'xy']
+                  and hs %}
+              {{ ((hs[0] | float(0)) + 45) % 360 }}
+            {% else %}0{% endif %}
+      - action: light.turn_on
+        target:
+          entity_id: light.master_ceiling_light
+        data:
+          hs_color: ["{{ hue }}", 100]
+
+  # Colour loop: double press on button 2 starts it, a second double press stops it.
+  # Any other light button (toggle, warm/cool, next colour) stops it too.
+  master_ceiling_light_color_loop_toggle:
+    alias: "Master ceiling light — colour loop on/off"
+    mode: queued
+    sequence:
+      - if:
+          - condition: state
+            entity_id: script.master_ceiling_light_color_loop
+            state: "on"
+        then:
+          - action: script.turn_off
+            target:
+              entity_id: script.master_ceiling_light_color_loop
+        else:
+          - action: script.turn_on
+            target:
+              entity_id: script.master_ceiling_light_color_loop
+
+  master_ceiling_light_color_loop:
+    alias: "Master ceiling light — colour loop"
+    mode: single
+    sequence:
+      - variables:
+          start: >-
+            {% set hs = state_attr('light.master_ceiling_light', 'hs_color') %}
+            {{ (hs[0] | float(0)) if hs else 0 }}
+      - action: light.turn_on
+        target:
+          entity_id: light.master_ceiling_light
+        data:
+          hs_color: ["{{ start }}", 100]
+      # One Matter command every 3 s with a matching fade. Stops when the light goes off
+      # (from anywhere), or after 12 h as a backstop.
+      - repeat:
+          while:
+            - condition: state
+              entity_id: light.master_ceiling_light
+              state: "on"
+            - condition: template
+              value_template: "{{ repeat.index < 14400 }}"
+          sequence:
+            - action: light.turn_on
+              target:
+                entity_id: light.master_ceiling_light
+              data:
+                hs_color: ["{{ (start + repeat.index * 15) % 360 }}", 100]
+                transition: 3
+            - delay:
+                seconds: 3
+
+  master_ceiling_fan_toggle:
+    alias: "Master ceiling fan — toggle"
+    mode: queued
+    sequence:
+      - action: fan.toggle
+        target:
+          entity_id: fan.master_ceiling_fan
+
+  # Speed steps use the fan's presets: Matter exposes no multispeed feature, and
+  # fan.increase_speed would move it by 1 % (percentage_step is 1).
+  master_ceiling_fan_faster:
+    alias: "Master ceiling fan — faster"
+    mode: queued
+    sequence:
+      - variables:
+          preset: >-
+            {% set p = state_attr('fan.master_ceiling_fan', 'preset_mode') %}
+            {% if is_state('fan.master_ceiling_fan', 'off') %}low
+            {% elif p == 'low' %}medium
+            {% else %}high{% endif %}
+      - action: fan.set_preset_mode
+        target:
+          entity_id: fan.master_ceiling_fan
+        data:
+          preset_mode: "{{ preset }}"
+
+  master_ceiling_fan_slower:
+    alias: "Master ceiling fan — slower"
+    mode: queued
+    sequence:
+      - variables:
+          preset: >-
+            {% set p = state_attr('fan.master_ceiling_fan', 'preset_mode') %}
+            {% if is_state('fan.master_ceiling_fan', 'off') or p in ['low', 'medium', 'auto'] %}low
+            {% else %}medium{% endif %}
+      - action: fan.set_preset_mode
+        target:
+          entity_id: fan.master_ceiling_fan
+        data:
+          preset_mode: "{{ preset }}"

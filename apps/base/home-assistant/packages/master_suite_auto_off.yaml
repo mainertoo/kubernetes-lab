@@ -10,13 +10,11 @@
 #
 # Turns off the bedside, bathroom and closet lights plus the bathroom exhaust fan.
 # Deliberately NOT touched:
-# - fan.master_ceiling_fan — keeps running until someone turns it off.
-# - light.master_ceiling_fan — Bond RF light with no discrete "off". The bridge's only light
-#   command for this fan is "Light -> ToggleLight" (checked on the bridge 2026-11-25), so HA's
-#   "off" is that same toggle and HA's state is a guess. Filtering on `is_state 'on'` was not
-#   enough: with the guess inverted, this automation turned the light ON twice overnight
-#   (01:02 and 01:49 on 2026-11-25; also 2026-10-22). Do not add it back unless the light
-#   gets a real off command or a real state sensor.
+# - fan.master_ceiling_fan — keeps running until someone turns it off (Govee H1310, Matter).
+# - light.master_ceiling_light — the Govee ceiling fan light (replaced the Bond fan
+#   2026-12-10). Left alone as before; it now has a real on/off and state over Matter, so
+#   it could be added to the list below. (The Bond light this replaced only had an RF
+#   toggle and was turned ON twice overnight by this automation on 2026-11-25.)
 # - light.0xb40ecfd7ce8c0000 — the night light itself is the house-status light.
 # - light.outdoor_light — outdoor, owned by the sunset/sunrise automations.
 #

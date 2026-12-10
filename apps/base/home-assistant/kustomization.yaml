@@ -22,6 +22,7 @@ configMapGenerator:
       - printer_costs.yaml=./packages/printer_costs.yaml
       - master_suite_auto_off.yaml=./packages/master_suite_auto_off.yaml
       - upstairs_bathroom_fan.yaml=./packages/upstairs_bathroom_fan.yaml
+      - master_ceiling_fan.yaml=./packages/master_ceiling_fan.yaml
 
 # Hash suffix ON so a template edit produces a new ConfigMap name, which
 # kustomizeconfig.yaml propagates into the HelmRelease and rolls the pod.
