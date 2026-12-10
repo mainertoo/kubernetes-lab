@@ -9,6 +9,7 @@ resources:
   - dumb-api-ingressroute.yaml
   - dumb-lb-service.yaml
   - dumb-service-ingressroutes.yaml
+  - dumb-gatus-inpod.yaml
   - dumb-rbd-pvc.yaml
   # Backups and restore-on-create by kopiur.
   - dumb-kopiur.yaml
