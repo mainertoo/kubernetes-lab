@@ -11,21 +11,26 @@
 #
 # These scripts are called by the ZEN35 blueprint automation
 # `automation.zooz_zen35_master_bedroom` (UI editor, rwalker777/ZEN32-control-track):
-#   Paddle    tap → light toggle   2x → 50 % ↔ 100 %   3x → warm/cool   hold/release → dim
+#   Paddle    tap → light toggle   2x → 50 % ↔ 100 %   hold/release → dim
 #   Button 1  tap → fan toggle     2x → faster          3x → slower
-#   Button 2  tap → next colour    2x → colour loop on/off
+#   Button 2  tap → next colour    2x → colour loop on/off   3x → warm/cool
+# Paddle 3x is deliberately unused: three quick paddle taps also put the ZEN35 into its
+# Z-Wave learn mode (LED flashes blue), and the 3x scene only reaches HA ~30 s later.
 #
 # ⚠️ GOVEE MATTER QUIRKS (found 2026-12-10) — why nothing here uses a bare on/toggle:
 # - Light: a plain OnOff "on" (light.toggle / light.turn_on without brightness) comes up
 #   at the Govee's own default level and REPORTS CurrentLevel 1, not the previous
 #   brightness. So the last real brightness is remembered in
 #   input_number.master_ceiling_light_last_brightness and every "on" sends it explicitly.
-# - Fan: a plain fan.turn_on / fan.toggle is accepted and silently ignored; only a
-#   preset/percentage starts it. The last preset is remembered in
-#   input_select.master_ceiling_fan_last_preset.
+# - Fan: a plain fan.turn_on / fan.toggle starts the motor but the Govee keeps reporting
+#   FanMode Off, so HA's state is wrong; a preset/percentage starts it and reports it.
+#   The last preset is remembered in input_select.master_ceiling_fan_last_preset.
 # - After a power cycle the light reports no level/colour until the first command.
 # - After ~15 min on 2026-12-10 the fan's Wi-Fi hung (no ARP/ping while UniFi still
-#   showed it associated); only a power cycle (breaker) brought it back.
+#   showed it associated); only a power cycle (breaker) brought it back. Cause: it shared
+#   192.168.20.186 with the studio TV; it now has a UniFi fixed IP, 192.168.20.40.
+# - Matter pairing is only offered before the Govee app finishes the fan's Wi-Fi setup.
+#   Once it has, a power cycle does not reopen it; factory-reset and pair in HA first.
 #
 # What Matter exposes (checked 2026-12-10): ONE extended-colour light (endpoint 1) and
 # a fan (endpoint 2) with presets off/low/medium/high/auto only — no multispeed steps,
@@ -265,7 +270,8 @@ script:
             {{ state_attr('light.master_ceiling_light', 'brightness')
                if is_state('light.master_ceiling_light', 'on') and (state_attr('light.master_ceiling_light', 'brightness') or 0) > 3
                else (b if b > 3 else 255) }}
-      # One Matter command every 3 s with a matching fade. Stops when the light goes off
+      # One Matter command every 2 s (45° with a matching fade, ~16 s per full loop; 15°/3 s
+      # was too slow to notice). Stops when the light goes off
       # (from anywhere), or after 12 h as a backstop.
       - repeat:
           while:
@@ -273,16 +279,16 @@ script:
               entity_id: light.master_ceiling_light
               state: "on"
             - condition: template
-              value_template: "{{ repeat.index < 14400 }}"
+              value_template: "{{ repeat.index < 21600 }}"
           sequence:
             - action: light.turn_on
               target:
                 entity_id: light.master_ceiling_light
               data:
-                hs_color: ["{{ (start + repeat.index * 15) % 360 }}", 100]
-                transition: 3
+                hs_color: ["{{ (start + repeat.index * 45) % 360 }}", 100]
+                transition: 2
             - delay:
-                seconds: 3
+                seconds: 2
 
   master_ceiling_fan_toggle:
     alias: "Master ceiling fan — toggle"
@@ -297,7 +303,7 @@ script:
             target:
               entity_id: fan.master_ceiling_fan
         else:
-          # A bare fan.turn_on is ignored by the Govee; a preset starts it.
+          # A bare fan.turn_on leaves the Govee reporting Off; a preset starts it properly.
           - action: fan.set_preset_mode
             target:
               entity_id: fan.master_ceiling_fan
