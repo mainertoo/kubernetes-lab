@@ -154,12 +154,6 @@
       "enabled": false
     },
     {
-      "description": "Hold pvc-plumber on v3.x. v4 collapses Kyverno-admission + oracle into a single operator and drops the HTTP-only /exists endpoint our Kopia ClusterPolicy depends on. See memory project_pvc_plumber_v4_planned_upgrade.md for the migration scope before flipping this off.",
-      "matchPackageNames": ["ghcr.io/mitchross/pvc-plumber"],
-      "matchUpdateTypes": ["major"],
-      "enabled": false
-    },
-    {
       "description": "Hold Firecrawl at 2.11.864. From 2.11.865 the self-hosted /v2/scrape rejects the maxAge and storeInCache body keys (400 unrecognized_keys). The official firecrawl-py SDK (4.17.0, used by Hermes) sends both on every scrape, so Hermes web_extract fails on every call; still broken on 2.11.872 (tested 2026-11-26). Remove this hold once an upstream release accepts those keys again: POST /v2/scrape with maxAge and storeInCache must return 200.",
       "matchPackageNames": ["ghcr.io/firecrawl/firecrawl"],
       "allowedVersions": "<=2.11.864"

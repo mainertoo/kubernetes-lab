@@ -36,7 +36,8 @@ resources:
   # Building it from both made flux-local race on volsync/app/kustomization.yaml
   # and left two Kustomizations claiming the same objects.
 
-  # Kyverno policy engine (manages volsync mover jitter + future policies)
+  # Kyverno policy engine. No policy is left since the VolSync backup
+  # policies were removed; Kyverno itself is removed in a later step.
   - kyverno
 
   # CloudNativePG operator — manages postgres Clusters with WAL streaming to S3
@@ -46,12 +47,6 @@ resources:
   # spec.backup.barmanObjectStore (removed in CNPG 1.30). Additive on install;
   # Cluster spec migration to spec.plugins[] is a separate PR.
   - cnpg-barman-plugin
-
-  # pvc-plumber (Kopia oracle) — HTTP-only mode, mitchross/pvc-plumber:3.1.0.
-  # Phase 2 of docs/volsync-kopia-transition.md. The restic-side oracle
-  # (pvc-plumber-restic) was decommissioned in Phase 7.2 (2026-05-19)
-  # once all 70 PVCs migrated to backup-engine=kopia.
-  - pvc-plumber
 
   # Kubernetes Descheduler — CronJob that rebalances pod count across
   # workers every 15 min. Fixes the post-drain imbalance that the default
@@ -66,9 +61,9 @@ resources:
 
   # kopiur - Kopia backup operator that replaces VolSync, pvc-plumber and
   # the Kyverno backup policies (stage 6 of the migration; wiki:
-  # backup-and-recovery/kopiur-migration). Operator only for now: no
-  # repository, policy or schedule exists on production, so it backs nothing
-  # up and VolSync keeps doing every backup.
+  # backup-and-recovery/kopiur-migration). It does every volume backup on
+  # production since 2026-12-09; the repository is in
+  # infrastructure/configs/kopiur/production.
   - kopiur
 
 patches:
