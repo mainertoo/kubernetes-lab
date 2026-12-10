@@ -1,0 +1,52 @@
+---
+# Gatus checks for services running INSIDE the DUMB container.
+#
+# DUMB runs ~15 services in one container, and the pod stays 1/1 Running when
+# one of them dies (DUMB does not respawn a dead subprocess). The front-door
+# check from components/gatus (dumb-frontend:3005) stayed green through the
+# 2026-09 decypharr outage (2.5 days) while 23% of the Plex library was
+# unplayable. These probe the in-pod services directly through the
+# dumb-external Service, using paths that answer without auth.
+#
+# failure-threshold 10 (10 min at 1m): DUMB's nightly 04:00 auto-update
+# rebuilds and restarts services, and the decypharr Go build takes minutes.
+#
+# This file goes through Flux postBuild substitution (the dumb Kustomization
+# substitutes APP etc.), so do not use dollar-brace syntax here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dumb-gatus-inpod-endpoints
+  labels:
+    gatus.io/enabled: "true"
+data:
+  config.yaml: |
+    endpoints:
+      - name: dumb-decypharr
+        group: internal
+        url: http://dumb-external.dumb.svc.cluster.local:8282/version
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+        alerts:
+          - type: discord
+            failure-threshold: 10
+      - name: dumb-nzbdav
+        group: internal
+        url: http://dumb-external.dumb.svc.cluster.local:8080/health
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY] == Healthy"
+        alerts:
+          - type: discord
+            failure-threshold: 10
+      - name: dumb-plex
+        group: internal
+        url: http://dumb-external.dumb.svc.cluster.local:32400/identity
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+        alerts:
+          - type: discord
+            failure-threshold: 10
