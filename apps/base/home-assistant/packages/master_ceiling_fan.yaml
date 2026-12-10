@@ -37,6 +37,13 @@
 # no direction. The top and bottom lights are only separable in the Govee app. The light's
 # ColorControl does support a native colour loop, but HA has no way to send it, so the
 # colour loop here is a script stepping the hue.
+#
+# Apple Home: the Matter fan is NOT on the HomeKit bridge. HA's HomeKit turns every
+# preset into its own switch tile next to the fan (low/medium/high/auto), and a bare
+# "on" from Home hits the turn_on quirk above. HomeKit gets fan.master_ceiling_fan_homekit
+# instead, a template fan wrapping this one: on/off plus a 3-step speed slider
+# (33/67/100 % = low/medium/high), no presets. It is hidden in HA and not exposed to
+# Assist (registry-overrides.yaml) so HA and voice keep using the Matter fan.
 # ─────────────────────────────────────────────────────────────────────────────
 
 # Internal state (hidden in scripts/home-assistant/registry-overrides.yaml). No `initial:`
@@ -56,6 +63,34 @@ input_select:
       - low
       - medium
       - high
+
+template:
+  - fan:
+      - name: "Master Ceiling Fan"
+        unique_id: master_ceiling_fan_homekit
+        default_entity_id: fan.master_ceiling_fan_homekit
+        state: "{{ is_state('fan.master_ceiling_fan', 'on') }}"
+        availability: "{{ has_value('fan.master_ceiling_fan') }}"
+        speed_count: 3
+        # auto has no fixed speed; show it as medium.
+        percentage: >-
+          {% set p = state_attr('fan.master_ceiling_fan', 'preset_mode') %}
+          {% if not is_state('fan.master_ceiling_fan', 'on') %}0
+          {% elif p == 'low' %}33
+          {% elif p == 'high' %}100
+          {% else %}67{% endif %}
+        turn_on:
+          - action: script.master_ceiling_fan_set_speed
+            data:
+              percentage: "{{ percentage if percentage is defined and percentage is not none else -1 }}"
+        turn_off:
+          - action: fan.turn_off
+            target:
+              entity_id: fan.master_ceiling_fan
+        set_percentage:
+          - action: script.master_ceiling_fan_set_speed
+            data:
+              percentage: "{{ percentage }}"
 
 automation:
   - id: master_ceiling_fan_remember_settings
@@ -311,6 +346,41 @@ script:
               preset_mode: >-
                 {% set p = states('input_select.master_ceiling_fan_last_preset') %}
                 {{ p if p in ['low', 'medium', 'high'] else 'medium' }}
+
+  # Used by the HomeKit template fan. 0 = off, 1–34 low, 35–67 medium, 68+ high;
+  # -1 (a bare "on") = the last speed. Always a preset, never a bare fan.turn_on.
+  master_ceiling_fan_set_speed:
+    alias: "Master ceiling fan — set speed"
+    mode: queued
+    fields:
+      percentage:
+        description: "0–100, or -1 for the last speed"
+        selector:
+          number:
+            min: -1
+            max: 100
+    sequence:
+      - variables:
+          pct: "{{ percentage | int(-1) }}"
+      - if:
+          - condition: template
+            value_template: "{{ pct == 0 }}"
+        then:
+          - action: fan.turn_off
+            target:
+              entity_id: fan.master_ceiling_fan
+          - stop: "Off."
+      - action: fan.set_preset_mode
+        target:
+          entity_id: fan.master_ceiling_fan
+        data:
+          preset_mode: >-
+            {% if pct < 0 %}
+              {% set p = states('input_select.master_ceiling_fan_last_preset') %}
+              {{ p if p in ['low', 'medium', 'high'] else 'medium' }}
+            {% elif pct <= 34 %}low
+            {% elif pct <= 67 %}medium
+            {% else %}high{% endif %}
 
   # Speed steps use the fan's presets: Matter exposes no multispeed feature, and
   # fan.increase_speed would move it by 1 % (percentage_step is 1).
