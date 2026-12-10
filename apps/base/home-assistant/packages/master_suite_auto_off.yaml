@@ -8,13 +8,14 @@
 # Sensor: the Third Reality night light's PIR in the master bedroom ("Master Bedroom
 # Motion"; device_class overridden to motion in scripts/home-assistant/registry-overrides.yaml).
 #
-# Turns off the bedside, bathroom and closet lights plus the bathroom exhaust fan.
+# Turns off the ceiling, bedside, bathroom and closet lights plus the bathroom exhaust fan.
+# The ceiling light (light.master_ceiling_light, Govee H1310 over Matter) joined 2026-12-10:
+# it has a real on/off and state. The Bond light it replaced only had an RF toggle, and
+# this automation turned that ON twice overnight on 2026-11-25 — keep any future
+# toggle-only (Bond/assumed-state) light out of this list. Turning it off also ends the
+# colour loop script in master_ceiling_fan.yaml (its loop runs only while the light is on).
 # Deliberately NOT touched:
 # - fan.master_ceiling_fan — keeps running until someone turns it off (Govee H1310, Matter).
-# - light.master_ceiling_light — the Govee ceiling fan light (replaced the Bond fan
-#   2026-12-10). Left alone as before; it now has a real on/off and state over Matter, so
-#   it could be added to the list below. (The Bond light this replaced only had an RF
-#   toggle and was turned ON twice overnight by this automation on 2026-11-25.)
 # - light.0xb40ecfd7ce8c0000 — the night light itself is the house-status light.
 # - light.outdoor_light — outdoor, owned by the sunset/sunrise automations.
 #
@@ -29,7 +30,7 @@ automation:
     alias: "Master suite — lights off after 30 min without motion"
     description: >-
       No motion in the master bedroom for 30 min: bedside, bathroom and closet lights and
-      the bathroom exhaust fan off. The ceiling fan and its light are left alone.
+      the bathroom exhaust fan off. The ceiling light goes off too; the ceiling fan keeps running.
     # restart: a 'vacant' trigger during the post-startup wait supersedes it.
     mode: restart
     triggers:
@@ -65,7 +66,8 @@ automation:
               - stop: "Motion since startup — the normal 30 min trigger takes over."
       - variables:
           lights_on: >-
-            {{ ['light.master_bedroom_darcy_bedside_light',
+            {{ ['light.master_ceiling_light',
+                'light.master_bedroom_darcy_bedside_light',
                 'light.master_bedroom_preya_bedside_light',
                 'light.master_bathroom_fan_light',
                 'light.master_bathroom_mirror_light_outlet',
