@@ -11,9 +11,21 @@
 #
 # These scripts are called by the ZEN35 blueprint automation
 # `automation.zooz_zen35_master_bedroom` (UI editor, rwalker777/ZEN32-control-track):
-#   Paddle    tap → light toggle   2x → 50 %   3x → warm/cool   hold/release → dim
-#   Button 1  tap → fan toggle     2x → faster  3x → slower
+#   Paddle    tap → light toggle   2x → 50 % ↔ 100 %   3x → warm/cool   hold/release → dim
+#   Button 1  tap → fan toggle     2x → faster          3x → slower
 #   Button 2  tap → next colour    2x → colour loop on/off
+#
+# ⚠️ GOVEE MATTER QUIRKS (found 2026-12-10) — why nothing here uses a bare on/toggle:
+# - Light: a plain OnOff "on" (light.toggle / light.turn_on without brightness) comes up
+#   at the Govee's own default level and REPORTS CurrentLevel 1, not the previous
+#   brightness. So the last real brightness is remembered in
+#   input_number.master_ceiling_light_last_brightness and every "on" sends it explicitly.
+# - Fan: a plain fan.turn_on / fan.toggle is accepted and silently ignored; only a
+#   preset/percentage starts it. The last preset is remembered in
+#   input_select.master_ceiling_fan_last_preset.
+# - After a power cycle the light reports no level/colour until the first command.
+# - After ~15 min on 2026-12-10 the fan's Wi-Fi hung (no ARP/ping while UniFi still
+#   showed it associated); only a power cycle (breaker) brought it back.
 #
 # What Matter exposes (checked 2026-12-10): ONE extended-colour light (endpoint 1) and
 # a fan (endpoint 2) with presets off/low/medium/high/auto only — no multispeed steps,
@@ -21,6 +33,66 @@
 # ColorControl does support a native colour loop, but HA has no way to send it, so the
 # colour loop here is a script stepping the hue.
 # ─────────────────────────────────────────────────────────────────────────────
+
+# Internal state (hidden in scripts/home-assistant/registry-overrides.yaml). No `initial:`
+# so HA restores the last value across restarts.
+input_number:
+  master_ceiling_light_last_brightness:
+    name: Master ceiling light last brightness
+    min: 1
+    max: 255
+    step: 1
+    mode: box
+
+input_select:
+  master_ceiling_fan_last_preset:
+    name: Master ceiling fan last speed
+    options:
+      - low
+      - medium
+      - high
+
+automation:
+  - id: master_ceiling_fan_remember_settings
+    alias: "Master ceiling fan — remember last brightness and speed"
+    description: >-
+      Records the light's last real brightness and the fan's last speed so the button
+      scripts can turn them back on explicitly (the Govee ignores / mis-reports a bare on).
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: light.master_ceiling_light
+        attribute: brightness
+        id: light
+      - trigger: state
+        entity_id: fan.master_ceiling_fan
+        attribute: preset_mode
+        id: fan
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: light
+              # Ignore the bogus level 1 the Govee reports after a bare "on".
+              - condition: template
+                value_template: "{{ (trigger.to_state.attributes.brightness or 0) > 3 }}"
+            sequence:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.master_ceiling_light_last_brightness
+                data:
+                  value: "{{ trigger.to_state.attributes.brightness }}"
+          - conditions:
+              - condition: trigger
+                id: fan
+              - condition: template
+                value_template: "{{ trigger.to_state.attributes.preset_mode in ['low', 'medium', 'high'] }}"
+            sequence:
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.master_ceiling_fan_last_preset
+                data:
+                  option: "{{ trigger.to_state.attributes.preset_mode }}"
 
 script:
   master_ceiling_light_toggle:
@@ -30,9 +102,39 @@ script:
       - action: script.turn_off
         target:
           entity_id: script.master_ceiling_light_color_loop
-      - action: light.toggle
+      - if:
+          - condition: state
+            entity_id: light.master_ceiling_light
+            state: "on"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: light.master_ceiling_light
+        else:
+          # Explicit brightness: a bare "on" comes up at the Govee's default level.
+          - action: light.turn_on
+            target:
+              entity_id: light.master_ceiling_light
+            data:
+              brightness: >-
+                {% set b = states('input_number.master_ceiling_light_last_brightness') | int(0) %}
+                {{ b if b > 3 else 255 }}
+
+  # Double tap: 50 % ↔ 100 %. From off, or anything other than ~50 %, go to 50 %.
+  master_ceiling_light_half_full:
+    alias: "Master ceiling light — 50 % / 100 %"
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.master_ceiling_light_color_loop
+      - action: light.turn_on
         target:
           entity_id: light.master_ceiling_light
+        data:
+          brightness: >-
+            {% set b = state_attr('light.master_ceiling_light', 'brightness') or 0 %}
+            {{ 255 if is_state('light.master_ceiling_light', 'on') and 110 <= b <= 145 else 128 }}
 
   master_ceiling_light_warm_cool:
     alias: "Master ceiling light — swap warm/cool white"
@@ -54,6 +156,11 @@ script:
           entity_id: light.master_ceiling_light
         data:
           color_temp_kelvin: "{{ kelvin }}"
+          brightness: >-
+            {% set b = states('input_number.master_ceiling_light_last_brightness') | int(0) %}
+            {{ state_attr('light.master_ceiling_light', 'brightness')
+               if is_state('light.master_ceiling_light', 'on') and (state_attr('light.master_ceiling_light', 'brightness') or 0) > 3
+               else (b if b > 3 else 255) }}
 
   # Hold on the paddle: brighten if the light is off or below half, else dim. The
   # blueprint's release action stops it with script.turn_off; the repeat count is only a
@@ -115,6 +222,11 @@ script:
           entity_id: light.master_ceiling_light
         data:
           hs_color: ["{{ hue }}", 100]
+          brightness: >-
+            {% set b = states('input_number.master_ceiling_light_last_brightness') | int(0) %}
+            {{ state_attr('light.master_ceiling_light', 'brightness')
+               if is_state('light.master_ceiling_light', 'on') and (state_attr('light.master_ceiling_light', 'brightness') or 0) > 3
+               else (b if b > 3 else 255) }}
 
   # Colour loop: double press on button 2 starts it, a second double press stops it.
   # Any other light button (toggle, warm/cool, next colour) stops it too.
@@ -148,6 +260,11 @@ script:
           entity_id: light.master_ceiling_light
         data:
           hs_color: ["{{ start }}", 100]
+          brightness: >-
+            {% set b = states('input_number.master_ceiling_light_last_brightness') | int(0) %}
+            {{ state_attr('light.master_ceiling_light', 'brightness')
+               if is_state('light.master_ceiling_light', 'on') and (state_attr('light.master_ceiling_light', 'brightness') or 0) > 3
+               else (b if b > 3 else 255) }}
       # One Matter command every 3 s with a matching fade. Stops when the light goes off
       # (from anywhere), or after 12 h as a backstop.
       - repeat:
@@ -171,9 +288,23 @@ script:
     alias: "Master ceiling fan — toggle"
     mode: queued
     sequence:
-      - action: fan.toggle
-        target:
-          entity_id: fan.master_ceiling_fan
+      - if:
+          - condition: state
+            entity_id: fan.master_ceiling_fan
+            state: "on"
+        then:
+          - action: fan.turn_off
+            target:
+              entity_id: fan.master_ceiling_fan
+        else:
+          # A bare fan.turn_on is ignored by the Govee; a preset starts it.
+          - action: fan.set_preset_mode
+            target:
+              entity_id: fan.master_ceiling_fan
+            data:
+              preset_mode: >-
+                {% set p = states('input_select.master_ceiling_fan_last_preset') %}
+                {{ p if p in ['low', 'medium', 'high'] else 'medium' }}
 
   # Speed steps use the fan's presets: Matter exposes no multispeed feature, and
   # fan.increase_speed would move it by 1 % (percentage_step is 1).
