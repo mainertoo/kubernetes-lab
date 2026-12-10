@@ -283,3 +283,10 @@ entities:
   input_select.master_ceiling_fan_last_preset:
     area_id: master_bedroom
     hidden_by: user
+  # Template wrapper that exists only for the HomeKit Master Bedroom bridge (no preset
+  # switch tiles in Apple Home). Hidden, and kept out of Assist: it shares the name
+  # "Master Ceiling Fan" with the Matter fan, which stays the one voice controls.
+  fan.master_ceiling_fan_homekit:
+    area_id: master_bedroom
+    hidden_by: user
+    expose: false
