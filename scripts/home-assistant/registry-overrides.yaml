@@ -241,3 +241,11 @@ entities:
   input_boolean.upstairs_bathroom_fan_running:
     area_id: upstairs_bathroom
     hidden_by: user
+  # Internal state for the Govee master ceiling fan button scripts
+  # (apps/base/home-assistant/packages/master_ceiling_fan.yaml) — not controls.
+  input_number.master_ceiling_light_last_brightness:
+    area_id: master_bedroom
+    hidden_by: user
+  input_select.master_ceiling_fan_last_preset:
+    area_id: master_bedroom
+    hidden_by: user
