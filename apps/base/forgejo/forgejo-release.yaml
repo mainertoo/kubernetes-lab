@@ -34,7 +34,7 @@ spec:
           app:
             image:
               repository: codeberg.org/forgejo/forgejo
-              tag: 17.0.2-rootless
+              tag: 17.0.3-rootless
             # The rootless image keeps app.ini, repositories, LFS, avatars and
             # the code-search index under /var/lib/gitea (the PVC). On every
             # start, environment-to-ini rewrites app.ini from the
@@ -172,7 +172,7 @@ spec:
           init-oidc:
             image:
               repository: codeberg.org/forgejo/forgejo
-              tag: 17.0.2-rootless
+              tag: 17.0.3-rootless
             command: ["/bin/sh", "-c"]
             args:
               - |
