@@ -31,11 +31,6 @@ resources:
   # Snapshot Controller
   - snapshot-controller
 
-  # VolSync is NOT built here: the standalone Flux Kustomization `volsync`
-  # (clusters/production/volsync.yaml, path volsync/app) is its single owner.
-  # Building it from both made flux-local race on volsync/app/kustomization.yaml
-  # and left two Kustomizations claiming the same objects.
-
   # Kyverno policy engine. No policy is left since the VolSync backup
   # policies were removed; Kyverno itself is removed in a later step.
   - kyverno

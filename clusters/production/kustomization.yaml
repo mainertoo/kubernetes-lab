@@ -6,4 +6,3 @@ resources:
   - infra-repositories.yaml
   - infra-secrets-prod.yaml
   - apps-production.yaml
-  - volsync.yaml
