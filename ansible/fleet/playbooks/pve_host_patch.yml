@@ -44,6 +44,19 @@
     ceph_mon_hosts: [pve-zermatt, pve-mammoth, pve-whistler]
     ceph_cli_host: "{{ ceph_mon_hosts | difference([inventory_hostname]) | first }}"
     ceph_mon_ips: [192.168.99.12, 192.168.99.13, 192.168.99.14]
+    # Every host that runs an MDS. Ceph stays HEALTH_OK when standby MDS daemons
+    # die, so they are checked by name: on 2026-12-09 the MDS on pve-mac and
+    # pve-s13 gave up (systemd start limit) while pve-mammoth rebooted, and the
+    # next MDS stop took k3s-fs offline.
+    ceph_mds_hosts: >-
+      {{ groups['pve'] | map('extract', hostvars) | selectattr('ceph_roles', 'defined')
+         | selectattr('ceph_roles', 'contains', 'mds') | map(attribute='inventory_hostname') | list }}
+    # Prints "ok", or the space-separated names of MDS daemons that are not registered.
+    ceph_mds_missing_cmd: >-
+      ceph fs dump -f json 2>/dev/null | EXPECT='{{ ceph_mds_hosts | join(",") }}' python3 -c
+      'import os,sys,json; d=json.load(sys.stdin); names={s["name"] for s in d.get("standbys",[])};
+      [names.update(i["name"] for i in f["mdsmap"]["info"].values()) for f in d.get("filesystems",[])];
+      miss=sorted(set(os.environ["EXPECT"].split(","))-names); print("ok" if not miss else " ".join(miss))'
     # Health-check code prefixes that must not block a rollout; empty = any check
     # blocks. AUTH_INSECURE_ was ignored here until the cephx aes256k migration
     # (CVE-2025-30156) finished on 2026-09-15 and Ceph returned to HEALTH_OK.
@@ -77,6 +90,13 @@
       register: ceph_health
       changed_when: false
       failed_when: ceph_health.stdout | trim != 'ok'
+
+    - name: Gate — every Ceph MDS registered (a missing standby does not show in ceph health)
+      ansible.builtin.shell: "{{ ceph_mds_missing_cmd }}"
+      delegate_to: "{{ ceph_cli_host }}"
+      register: mds_gate
+      changed_when: false
+      failed_when: mds_gate.stdout | trim != 'ok'
 
     - name: Gate — every PG active+clean
       ansible.builtin.shell: >-
@@ -385,6 +405,17 @@
       changed_when: false
       when: expect_cmdline is defined
 
+    # MSR 0x1AD holds the P-core turbo ratio limits; cpuinfo_max_freq does not
+    # reflect them. A BIOS reset or update would silently restore 54 (5.4 GHz).
+    - name: MS-01 — BIOS P-core turbo ratio limit still in place
+      ansible.builtin.shell: >-
+        modprobe msr && python3 -c 'import os,struct; fd=os.open("/dev/cpu/0/msr",os.O_RDONLY);
+        v=struct.unpack("<Q",os.pread(fd,8,0x1AD))[0]; print(max((v>>(8*i))&0xff for i in range(8)))'
+      register: turbo_ratio_max
+      changed_when: false
+      failed_when: turbo_ratio_max.stdout | trim | int > expect_turbo_ratio_max
+      when: expect_turbo_ratio_max is defined
+
     - name: s13 — Ceph public net reachable
       ansible.builtin.shell: >-
         for ip in {{ ceph_mon_ips | join(' ') }}; do
@@ -497,6 +528,31 @@
       retries: 40
       delay: 15
       when: "'mds' in ceph_roles"
+
+    # A mon-host reboot makes every MDS respawn; one that cannot read
+    # /etc/pve/ceph.conf at that moment exits, and after five tries systemd
+    # stops restarting it. Start those again before the next host is touched.
+    - name: Ceph MDS — daemons on other hosts that dropped out during the reboot
+      ansible.builtin.shell: "{{ ceph_mds_missing_cmd }}"
+      delegate_to: "{{ ceph_cli_host }}"
+      register: mds_missing
+      changed_when: false
+
+    - name: Ceph MDS — restart the ones systemd gave up on
+      ansible.builtin.shell: >-
+        systemctl is-active -q ceph-mds@{{ item }} ||
+        { systemctl reset-failed ceph-mds@{{ item }}; systemctl start ceph-mds@{{ item }}; }
+      delegate_to: "{{ item }}"
+      loop: "{{ mds_missing.stdout.split() if mds_missing.stdout | trim != 'ok' else [] }}"
+
+    - name: Ceph MDS — every daemon registered again
+      ansible.builtin.shell: "{{ ceph_mds_missing_cmd }}"
+      delegate_to: "{{ ceph_cli_host }}"
+      register: mds_all
+      changed_when: false
+      until: mds_all.stdout | trim == 'ok'
+      retries: 20
+      delay: 15
 
     - name: K3s VMs running again
       ansible.builtin.shell: qm status {{ item.vmid }} | grep -q running || qm start {{ item.vmid }}

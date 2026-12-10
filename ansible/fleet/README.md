@@ -98,7 +98,9 @@ Without either, the summary still prints and the playbook still succeeds.
 | all PVE | ZFS module present for the kernel that will boot | No module means no `zbackup` pool on ugreen, and ZFS storage fails anywhere else |
 | all PVE | Ceph commands run from *another* mon host | They keep working while this host reboots |
 | all PVE | `noout` + `norebalance` around every reboot | Keeps Ceph from rebalancing while a host is briefly down |
-| pve-whistler | `/etc/default/grub.d/cpu-debug.cfg` before reboot, `isolcpus=4,5` in `/proc/cmdline` after | CPU defect on P-core 2 |
+| all PVE | Every MDS in the inventory is registered: a gate before the host is touched, and again after its reboot (an MDS that systemd gave up on is started again) | Ceph stays `HEALTH_OK` when standby MDS daemons die. On 2026-12-09 two died during a host reboot and the next MDS stop took `k3s-fs` offline |
+| MS-01 ×3 | MSR `0x1AD` after boot: no P-core turbo ratio above `expect_turbo_ratio_max` (51) | The 5.1 GHz limit lives in BIOS since 2026-12-09; a BIOS reset would silently restore 5.4 GHz |
+| pve-whistler | `/etc/default/grub.d/cpu-debug.cfg` before reboot, `isolcpus=4,5` in `/proc/cmdline` after | Core isolation from before the BIOS limit; kept until the watch period ends |
 | pve-s13 | Ceph public net reachable after boot; otherwise `ip link set <usb-nic> up && ifreload -a` | A cold boot once brought the USB NIC up after networking, leaving `vmbr9` without a port |
 | pve-ugreen | Waits for `rbd-nightly-backup.sh` and kopia snapshots; afterwards `zpool status zbackup` and the CephFS mounts | Backup host; its clock is HDT |
 | all PVE | NFS storages mounted and answering `stat` after reboot | A QNAP firmware update wedges NFS clients until reboot |

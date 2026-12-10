@@ -38,10 +38,12 @@ module "cluster" {
   snippets_per_host    = true
 
   # VM disks go on Ceph (k3s-rbd), not on pve-mammoth's `local` storage.
-  # `local` there is the slow SPCC SSD that also holds the host's root
+  # `local` there was a slow SPCC SSD that also held the host's root
   # filesystem; a busy VM disk on it stalled the host and its Ceph monitor
-  # on 2026-11-25 (and production master-1 on 2026-06-20). RBD images are
-  # raw. The module ignores later datastore changes, so a worker's disk can
+  # on 2026-11-25 (and production master-1 on 2026-06-20). That drive was
+  # replaced by a Samsung 990 EVO Plus on 2026-12-09, so `local` is an
+  # option again; staging stays on Ceph until that is decided. RBD images
+  # are raw. The module ignores later datastore changes, so a worker's disk can
   # be moved to its new host's local NVMe when it is migrated.
   storage_pool     = "k3s-rbd"
   disk_file_format = "raw"
