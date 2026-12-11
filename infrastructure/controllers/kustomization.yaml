@@ -31,10 +31,6 @@ resources:
   # Snapshot Controller
   - snapshot-controller
 
-  # Kyverno policy engine. No policy is left since the VolSync backup
-  # policies were removed; Kyverno itself is removed in a later step.
-  - kyverno
-
   # CloudNativePG operator — manages postgres Clusters with WAL streaming to S3
   - cnpg
 
