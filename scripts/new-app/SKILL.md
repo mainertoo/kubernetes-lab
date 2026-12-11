@@ -1,6 +1,6 @@
 ---
 name: new-app
-description: Scaffold a convention-correct app deployment in the kubernetes-lab (Hephaestus) GitOps repo — the two-kustomization split (apps/base + apps/production Flux Kustomization), bjw-s app-template HelmRelease, Traefik IngressRoute, label-driven volsync backup PVCs, SOPS secret wiring, and Gatus internal+external health endpoints via components/gatus. Use whenever adding a NEW app to the cluster so the repo's patterns are applied correctly the first time instead of rediscovered per app.
+description: Scaffold a convention-correct app deployment in the kubernetes-lab (Hephaestus) GitOps repo — the two-kustomization split (apps/base + apps/production Flux Kustomization), bjw-s app-template HelmRelease, Traefik IngressRoute, kopiur-backed PVCs (backup + restore-on-create), SOPS secret wiring, and Gatus internal+external health endpoints via components/gatus. Use whenever adding a NEW app to the cluster so the repo's patterns are applied correctly the first time instead of rediscovered per app.
 ---
 
 # new-app — scaffold a kubernetes-lab app deployment
@@ -23,12 +23,15 @@ apps/base/<path>/<app>/
   <app>-namespace.yaml
   <app>-release.yaml        # bjw-s app-template HelmRelease (OCIRepository app-template)
   <app>-ingressroute.yaml   # Traefik IngressRoute (+ Homepage annotations, optional SSO)
-  <app>-pvc.yaml            # optional; backup: daily|hourly + backup-engine: kopia labels
+  <app>-pvc.yaml            # optional; with --backup it is create-only and names a kopiur Restore
+  <app>-kopiur.yaml         # with --backup: SnapshotPolicy, SnapshotSchedule, Restore
   <app>-secret.sops.yaml    # optional STUB (plaintext — you fill + encrypt)
   kustomization.yaml
 apps/production/<path>/<app>/
   kustomization.yaml        # Flux Kustomization CR: sops decryption + gatus components + postBuild
 apps/production/kustomization.yaml   # patched: new entry added
+infrastructure/configs/kopiur/production/clusterrepository-volsync.yaml
+                                     # with --backup: namespace added to allowedNamespaces
 ```
 
 The Flux Kustomization wraps `components/gatus/internal` + `components/gatus/external`
@@ -63,8 +66,10 @@ python3 $SKILL/scaffold.py --app navidrome --base-path media \
 - `--base-path media` — nest under `apps/base/media/`.
 - `--sso` (default) / `--no-sso` — Authentik forward-auth middleware on the IngressRoute.
 - `--pvc` `--pvc-size 5Gi` `--mount-path /config` `--backup daily|hourly` — config PVC;
-  `--backup` adds the label-driven volsync labels (see `docs/label-driven-backups.md`).
-  Omit `--backup` (or `none`) for stateless/reproducible data.
+  `--backup` (needs `--pvc`, class `ceph-rbd` or `cephfs`) writes the kopiur objects:
+  a root-mover policy, a schedule (daily at 02:xx UTC or hourly), a Restore the PVC
+  names as its `dataSourceRef`, the privileged-movers annotation on the Namespace and
+  the allow-list entry. Omit `--backup` (or `none`) for stateless/reproducible data.
 - `--secret` — emit a SOPS secret stub and wire `envFrom` into the container.
 - `--subdomain` `--gatus-domain` — external Gatus check target. Default domain is
   `lab.mainertoo.com` (internal-via-Traefik); use `mainertoo.com` for public/Pangolin apps.
@@ -76,9 +81,17 @@ python3 $SKILL/scaffold.py --app navidrome --base-path media \
    does NOT guarantee encryption.
 2. If public (`--gatus-domain mainertoo.com`): add the resource in the **Pangolin UI**
    on the VPS → `<subdomain>.mainertoo.com` → target `<app>.<ns>.svc.cluster.local:<port>`.
-3. Replace the disabled health probes in `<app>-release.yaml` with a real
+3. If `--backup`: on the first deploy the PVC binds empty after about two minutes
+   (`onMissingSnapshot: Continue`, no backup exists yet) and the first backup runs at
+   once. When `kubectl -n <ns> get snapshots.kopiur.home-operations.com` shows it
+   `Succeeded`, change the Restore to `onMissingSnapshot: Fail` and `waitTimeout: 10m`
+   in a follow-up PR, so a rebuild can never start the app on an empty volume. The
+   app's Flux Kustomization is refused once until the allow-list change is applied;
+   it retries by itself. If the app pins a non-root user, switch the mover as the
+   comment in `<app>-kopiur.yaml` describes (`apps/base/reactive-resume` is the example).
+4. Replace the disabled health probes in `<app>-release.yaml` with a real
    readiness/liveness check once you know the app's health path.
-4. Commit on a **fresh branch from master** and open a PR — `kube-flux-diff` CI
+5. Commit on a **fresh branch from master** and open a PR — `kube-flux-diff` CI
    validates the render + posts the diff. PRs target `master`.
 
 ## Extending for non-standard apps (script covers the ~80% case)

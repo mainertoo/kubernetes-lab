@@ -67,14 +67,13 @@ clusters/production/
   infrastructure.yaml      →  infra-controllers          →  infrastructure/controllers   (all controllers)
                            →  infra-secrets              →  infrastructure/secrets-shared
                            →  infra-cert-manager-config  →  infrastructure/configs/cert-manager/production  (dependsOn infra-controllers)
-                           →  kyverno-policies           →  infrastructure/controllers/kyverno/policies     (dependsOn infra-controllers)
-  volsync.yaml             →  volsync                    →  infrastructure/controllers/volsync/app  (sole owner of VolSync)
+                           →  infra-kopiur-config        →  infrastructure/configs/kopiur/production        (dependsOn infra-controllers; backup repository)
   apps-production.yaml     →  apps-production            →  apps/production/kustomization.yaml
                                   └── refs to apps/production/<app>/  (per-app Flux Kustomization CRDs)
                                           └── path: apps/base/<app>/  (the actual manifests)
 ```
 
-The middle column is the Flux Kustomization name. Staging mirrors this under `clusters/staging/` with `infrastructure/controllers-staging`, no `infra-secrets-prod` or `volsync`, and an apps Kustomization named `apps` (not `apps-staging`).
+The middle column is the Flux Kustomization name. Staging mirrors this under `clusters/staging/` with `infrastructure/controllers-staging`, no `infra-secrets-prod`, and an apps Kustomization named `apps` (not `apps-staging`).
 
 Shared media volumes and the `media` Namespace itself live in
 `apps/base/media/storage-qnap/` (Flux Kustomization `media-storage-qnap`).
@@ -90,7 +89,8 @@ Each app lives under `apps/base/<name>/` and typically contains:
 - `<name>-ingressroute.yaml` — Traefik `IngressRoute`
 - `<name>-namespace.yaml` — `Namespace` (if the app owns it), always annotated `kustomize.toolkit.fluxcd.io/prune: disabled` so no kustomization edit can delete the namespace; when decommissioning an app, delete its namespace by hand as the last step
 - `<name>-secret.sops.yaml` — SOPS-encrypted `Secret` (if needed)
-- `<name>-pvc.yaml` — `PersistentVolumeClaim` with a `backup: hourly|daily` label to opt into automatic volsync backups (Phase 5+ label-driven pattern)
+- `<name>-pvc.yaml` — `PersistentVolumeClaim`
+- `<name>-kopiur.yaml` — kopiur backup objects, if the volume is backed up (see below)
 
 To activate an app: create a Flux Kustomization overlay in `apps/production/<app>/` (pointing its `path:` at `apps/base/<app>`), then add that overlay to `apps/production/kustomization.yaml`. Commenting an app out there removes its Flux Kustomization, and with `prune: true` that **deletes everything the Kustomization owns, PVCs included** — it is a decommission, not a pause. To pause an app and keep its data, scale it to zero instead.
 
@@ -106,9 +106,15 @@ Apps with a CNPG database have two Flux Kustomizations and a three-file overlay:
 
 ### Backing up an app's PVC
 
-For any app whose data is worth restoring after a cluster nuke: add **both** `backup: daily` (or `backup: hourly` for high-churn data like databases/passwords) **and** `backup-engine: kopia` to the PVC's `metadata.labels`. The [`volsync-pvc-backup-objects` GeneratingPolicy](infrastructure/controllers/kyverno/policies-cel/volsync-pvc-backup-objects.yaml) auto-generates the per-PVC Kopia Secret + ReplicationSource + ReplicationDestination at admission time. See [`docs/label-driven-backups.md`](docs/label-driven-backups.md) for full semantics — including the cephfs `backingSnapshot` shallow-mount path — and [`infrastructure/controllers/kyverno/policies/README.md`](infrastructure/controllers/kyverno/policies/README.md) for the operator view of the policies.
+Volume backups are done by **kopiur** (Kopia) into one shared repository on Garage S3. Nothing is label-driven any more: each backed-up volume has its own objects in `apps/base/<app>/<app>-kopiur.yaml`, and `apps/base/memos/` is the reference.
 
-The legacy `components/volsync-v2/*` Components were removed in PR #558. The cluster is single-engine Kopia; the Restic policy and its per-app machinery are gone.
+- `SnapshotPolicy` + `SnapshotSchedule` (daily at `H 2 * * *`, or `H * * * *` for high-churn data such as passwords). The policy pins `identity` (`<pvc>-backup` @ namespace) and `sourcePathOverride: /data`; never change them once backups exist.
+- `Restore`, named as the PVC's `dataSourceRef`, so a PVC that is created (cluster rebuild, deleted volume) is filled from the newest backup before the app mounts it. `onMissingSnapshot: Fail` for every volume that has backups; `Continue` only until a brand-new app has its first one.
+- The PVC is create-only for Flux (`kustomize.toolkit.fluxcd.io/ssa: IfNotPresent`): a later edit such as a resize must also be patched on the live PVC by hand.
+- The namespace must be listed under `allowedNamespaces` in `infrastructure/configs/kopiur/production/clusterrepository-volsync.yaml`, or kopiur's webhook rejects the policy.
+- Mover user: the app's own user if its pod pins one (`inheritSecurityContextFrom: pvcConsumer`), otherwise a root mover plus the Namespace annotation `kopiur.home-operations.com/privileged-movers: "true"`.
+
+The `new-app` skill generates all of this with `--pvc --backup daily|hourly`. The repository is named `volsync` and the Secret `flux-system/volsync-garage-base` still feeds every CNPG database; both names are historical and must stay. VolSync, pvc-plumber and Kyverno were removed in December 2026; history and test results are on the wiki page `backup-and-recovery/kopiur-migration`. The files under `docs/` that describe label-driven or VolSync backups are out of date.
 
 ## Secrets management (SOPS)
 
@@ -131,7 +137,7 @@ Flux decrypts secrets using the `sops-age` Kubernetes Secret in `flux-system`, w
 - **ceph-rbd** — default `ReadWriteOnce` storage class for stateful apps
 - **cephfs** — `ReadWriteMany` storage class (used for shared volumes like symlinks)
 - **nfs-qnap-media** — NFS-backed storage from QNAP NAS
-- **volsync** — backup/restore of PVCs (Kopia engine) to Garage S3. `ReplicationSource`/`ReplicationDestination` are auto-generated by the [`volsync-pvc-backup-objects` Kyverno policy](infrastructure/controllers/kyverno/policies-cel/) when a PVC carries `backup: daily|hourly` + `backup-engine: kopia`. See [`docs/label-driven-backups.md`](docs/label-driven-backups.md).
+- **kopiur** — backup/restore of PVCs (Kopia) to Garage S3, per-volume objects in each app directory. See "Backing up an app's PVC".
 
 ## Infrastructure controllers
 
@@ -139,7 +145,7 @@ Key controllers in `infrastructure/controllers/`:
 - **traefik-proxy** — ingress, with Authentik middleware and TLS via Let's Encrypt
 - **cert-manager** — certificate issuance
 - **ceph-csi-rbd / ceph-csi-cephfs** — Ceph storage drivers
-- **volsync** — PVC backup operator
+- **kopiur** — PVC backup operator (its repository is configured in `infrastructure/configs/kopiur/`)
 - **tailscale-operator** — VPN mesh
 - **cloudflared / newt** — tunnel ingress
 - **intel-gpu** — iGPU passthrough device plugin
