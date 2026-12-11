@@ -5,7 +5,7 @@ scaffold.py — generate a convention-correct app deployment for the kubernetes-
 
 Encodes the repo's institutional patterns so a new app is right the first time:
   - the TWO-kustomization split (apps/base/<app> + apps/production/<app> Flux CR)
-  - label-driven volsync backups (backup: daily|hourly + backup-engine: kopia)
+  - kopiur backups and restore-on-create for the config PVC (--backup daily|hourly)
   - Gatus internal + external endpoints via components/gatus/{internal,external}
   - SOPS decryption wiring on the Flux Kustomization
   - bjw-s app-template HelmRelease, IngressRoute, Homepage annotations
@@ -36,6 +36,11 @@ metadata:
   annotations:
     # Never let a kustomization edit delete the namespace (and everything in it).
     kustomize.toolkit.fluxcd.io/prune: disabled
+${ns_extra}""")
+
+NS_PRIVILEGED_MOVERS = Template("""    # Lets kopiur run its backup and restore jobs for this namespace as
+    # root (${app}-kopiur.yaml explains why).
+    kopiur.home-operations.com/privileged-movers: "true"
 """)
 
 PVC = Template("""apiVersion: v1
@@ -43,14 +48,162 @@ kind: PersistentVolumeClaim
 metadata:
   name: ${pvc_name}
   namespace: ${app}
-${labels}spec:
+${annotations}spec:
   accessModes:
     - ReadWriteOnce
   storageClassName: ${pvc_class}
-  resources:
+${datasource}  resources:
     requests:
       storage: ${pvc_size}
 """)
+
+PVC_CREATE_ONLY = """  annotations:
+    # Create-only: Flux creates this PVC when it is missing and never
+    # updates it, because dataSourceRef cannot change on a bound PVC. To
+    # change anything else here later (the size, for example), patch the
+    # live PVC by hand as well; Flux will not carry the edit over.
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+"""
+
+PVC_DATASOURCE = Template("""  # Restore-on-create: when this PVC is created (first deploy, cluster
+  # rebuild, or after the volume was deleted), kopiur fills it from the
+  # newest backup before the app can mount it, through the Restore of the
+  # same name in ${app}-kopiur.yaml.
+  dataSourceRef:
+    apiGroup: kopiur.home-operations.com
+    kind: Restore
+    name: ${pvc_name}
+""")
+
+# Backups by kopiur. The conventions (identity, path, retention, root mover,
+# credential projection) are the ones every migrated app uses; see the wiki
+# page backup-and-recovery/kopiur-migration.
+KOPIUR = Template("""# Backups and restore-on-create of the ${pvc_name} volume by kopiur.
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: ${pvc_name}
+spec:
+  # Root mover: it reads the files whoever owns them and records their real
+  # owner and mode. Needs the privileged-movers annotation on the namespace.
+  # If the app pins a non-root user in its HelmRelease, replace this block
+  # with `inheritSecurityContextFrom: {pvcConsumer: {}}` and state that user
+  # on the Restore below (apps/base/reactive-resume is the example).
+  mover:
+    privilegedMode: true
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      runAsNonRoot: false
+  credentialProjection:
+    enabled: true
+  repository:
+    kind: ClusterRepository
+    name: volsync
+  # Pinned so the history stays in one place whatever happens to the object
+  # names. Do not change once backups exist.
+  identity:
+    username: ${pvc_name}-backup
+    hostname: ${ns}
+  copyMethod: Snapshot
+  volumeSnapshotClassName: ${snapclass}
+${staging}  sources:
+    - pvc:
+        name: ${pvc_name}
+      sourcePathOverride: /data
+  retention:
+${keep_hourly}    keepDaily: 7
+    keepWeekly: 4
+    keepMonthly: 12
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: ${pvc_name}
+spec:
+  policyRef:
+    name: ${pvc_name}
+  schedule:
+    # kopiur picks the minute from the name (H).
+    cron: "${cron}"
+    # First backup as soon as the schedule exists.
+    runOnCreate: true
+---
+# Fills the PVC when the PVC is created (it is named as the PVC's
+# dataSourceRef). It does nothing while the PVC exists.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Restore
+metadata:
+  name: ${pvc_name}
+spec:
+  # The user is written out: inheriting it from the backup holds forever
+  # when no backup exists yet.
+  mover:
+    privilegedMode: true
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      runAsNonRoot: false
+  credentialProjection:
+    enabled: true
+  source:
+    fromPolicy:
+      name: ${pvc_name}
+  target:
+    populator: {}
+  policy:
+    # TODO after the first backup has Succeeded: change to `Fail` and
+    # waitTimeout to 10m. `Continue` hands a brand-new app an empty volume
+    # (after waitTimeout) because it has no backup yet; left in place it
+    # would also start the app empty after a rebuild if the backups could
+    # not be found, and that would hide the problem.
+    onMissingSnapshot: Continue
+    waitTimeout: 2m
+""")
+
+KOPIUR_CEPHFS_STAGING = """  # Shallow snapshot: the temporary volume the mover reads is a read-only
+  # view of the CephFS snapshot, not a full clone.
+  staging:
+    storageClassName: cephfs-backingsnapshot
+    accessModes: [ReadOnlyMany]
+"""
+
+SNAPCLASS = {"ceph-rbd": "ceph-rbd-snapclass", "cephfs": "cephfs-snapclass"}
+ALLOW_LIST = "infrastructure/configs/kopiur/production/clusterrepository-volsync.yaml"
+
+
+def allow_namespace(repo: Path, ns: str) -> str:
+    """Add ns to the ClusterRepository's allowedNamespaces list (kept sorted).
+
+    kopiur's webhook rejects a SnapshotPolicy in a namespace that is not listed.
+    """
+    path = repo / ALLOW_LIST
+    if not path.exists():
+        return f"NOT FOUND ({ALLOW_LIST}) - add `{ns}` to allowedNamespaces by hand"
+    lines = path.read_text().split("\n")
+    try:
+        start = next(i for i, l in enumerate(lines) if l.strip() == "allowedNamespaces:")
+    except StopIteration:
+        return f"allowedNamespaces not found - add `{ns}` by hand"
+    i = start + 1
+    while i < len(lines) and not lines[i].lstrip().startswith("- "):
+        i += 1
+    first = i
+    while i < len(lines) and lines[i].lstrip().startswith("- "):
+        i += 1
+    names = [l.split("- ", 1)[1].strip() for l in lines[first:i]]
+    if ns in names:
+        return "already listed"
+    indent = lines[first][: len(lines[first]) - len(lines[first].lstrip())]
+    # kopiur-system stays first; the app namespaces after it are alphabetical.
+    pos = first + 1
+    while pos < i and names[pos - first] < ns:
+        pos += 1
+    lines.insert(pos, f"{indent}- {ns}")
+    path.write_text("\n".join(lines))
+    return "added"
+
 
 SECRET_STUB = Template("""# STUB — fill in real values then encrypt:
 #   sops --encrypt --in-place apps/base/${rel}/${app}-secret.sops.yaml
@@ -242,7 +395,8 @@ def main() -> int:
     p.add_argument("--pvc-class", default="ceph-rbd")
     p.add_argument("--mount-path", default="/config")
     p.add_argument("--backup", choices=["none", "daily", "hourly"], default="none",
-                   help="volsync backup tier (adds backup + backup-engine: kopia labels)")
+                   help="back the PVC up with kopiur (daily at 02:xx UTC, or hourly) and "
+                        "restore it when the PVC is created")
     # Secret
     p.add_argument("--secret", action="store_true", help="Create a SOPS secret stub + wire envFrom")
     # Gatus / external
@@ -284,13 +438,23 @@ def main() -> int:
                   file=sys.stderr)
             return 1
 
+    backup = args.backup != "none"
+    if backup and not args.pvc:
+        print("ERROR: --backup needs --pvc", file=sys.stderr)
+        return 1
+    if backup and args.pvc_class not in SNAPCLASS:
+        print(f"ERROR: --backup supports --pvc-class {' or '.join(SNAPCLASS)} "
+              f"(got {args.pvc_class}); write the kopiur objects by hand", file=sys.stderr)
+        return 1
+
     base_dir.mkdir(parents=True, exist_ok=True)
     prod_dir.mkdir(parents=True, exist_ok=True)
 
     written = []
 
     # namespace
-    (base_dir / f"{app}-namespace.yaml").write_text(NAMESPACE.substitute(app=app))
+    (base_dir / f"{app}-namespace.yaml").write_text(NAMESPACE.substitute(
+        app=app, ns_extra=NS_PRIVILEGED_MOVERS.substitute(app=app) if backup else ""))
     written.append(f"{app}-namespace.yaml")
 
     resources = [f"  - {app}-namespace.yaml"]
@@ -304,16 +468,23 @@ def main() -> int:
 
     # pvc
     if args.pvc:
-        labels = ""
-        if args.backup != "none":
-            labels = (f"  labels:\n    backup: {args.backup}\n"
-                      f"    backup-engine: kopia\n")
         (base_dir / f"{app}-pvc.yaml").write_text(PVC.substitute(
             app=app, pvc_name=pvc_name, pvc_class=args.pvc_class,
-            pvc_size=args.pvc_size, labels=labels))
-        tag = f"  (backup: {args.backup})" if args.backup != "none" else ""
-        written.append(f"{app}-pvc.yaml{tag}")
+            pvc_size=args.pvc_size,
+            annotations=PVC_CREATE_ONLY if backup else "",
+            datasource=PVC_DATASOURCE.substitute(app=app, pvc_name=pvc_name) if backup else ""))
+        written.append(f"{app}-pvc.yaml")
         resources.append(f"  - {app}-pvc.yaml")
+        if backup:
+            hourly = args.backup == "hourly"
+            (base_dir / f"{app}-kopiur.yaml").write_text(KOPIUR.substitute(
+                pvc_name=pvc_name, ns=ns, snapclass=SNAPCLASS[args.pvc_class],
+                staging=KOPIUR_CEPHFS_STAGING if args.pvc_class == "cephfs" else "",
+                keep_hourly="    keepHourly: 24\n" if hourly else "",
+                cron="H * * * *" if hourly else "H 2 * * *"))
+            written.append(f"{app}-kopiur.yaml  (backup: {args.backup})")
+            resources.append(f"  - {app}-kopiur.yaml")
+            allowed = allow_namespace(repo, ns)
 
     # release
     envfrom = Template(ENVFROM).substitute(app=app) if args.secret else ""
@@ -367,6 +538,9 @@ def main() -> int:
     print(f"  apps/base/{rel}/         -> {', '.join(written)}")
     print(f"  apps/production/{rel}/kustomization.yaml  (Flux CR + gatus internal+external)")
     print(f"  apps/production/kustomization.yaml         -> entry {patched}")
+    if backup:
+        print(f"  {ALLOW_LIST}\n"
+              f"                                             -> namespace {ns}: {allowed}")
     print(f"  base render validation: {validation}")
     print("=" * 64)
     print("NEXT STEPS:")
@@ -377,6 +551,11 @@ def main() -> int:
     if args.gatus_domain == "mainertoo.com":
         print(f"  {n}. Add the Pangolin resource in the VPS UI: {subdomain}.mainertoo.com")
         print(f"     -> target {app}.{ns}.svc.cluster.local:{args.port}")
+        n += 1
+    if backup:
+        print(f"  {n}. After the first backup has Succeeded (kubectl -n {ns} get snapshots.kopiur.home-operations.com),")
+        print(f"     change the Restore in {app}-kopiur.yaml to onMissingSnapshot: Fail, waitTimeout: 10m.")
+        print(f"     The app's Flux Kustomization is refused once until the allow-list change is applied; it retries.")
         n += 1
     print(f"  {n}. Enable real health probes in {app}-release.yaml once you know the app's path.")
     print(f"  {n + 1}. Commit on a fresh branch from master and open a PR (kube-flux-diff validates).")
