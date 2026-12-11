@@ -55,13 +55,6 @@ spec:
     name: flux-system
 
 ---
-# kyverno-policies intentionally omitted from staging — controllers-staging
-# doesn't ship the kyverno controller, so the ClusterPolicy CRs in
-# ./infrastructure/controllers/kyverno/policies would fail dry-run
-# (no matching CRD). Add this Kustomization back if/when kyverno gets
-# opted into infrastructure/controllers-staging/kustomization.yaml.
-
----
 # Storage objects whose CRDs come from a controller in infra-controllers
 # (VolumeSnapshotClasses today). Separate so a fresh cluster does not
 # deadlock: see infrastructure/configs/storage/staging/kustomization.yaml.
