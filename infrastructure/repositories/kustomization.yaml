@@ -6,5 +6,4 @@ resources:
   - helm-rancher.yaml
   - helm-rancher-backup.yaml
   - helm-intel.yaml
-  - helm-kyverno.yaml
   - helm-descheduler.yaml
