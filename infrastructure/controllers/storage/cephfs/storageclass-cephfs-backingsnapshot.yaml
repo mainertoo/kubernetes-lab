@@ -8,7 +8,7 @@ metadata:
   # ReadOnlyMany AND its StorageClass sets `backingSnapshot: "true"`, is
   # served by ceph-csi as a ZERO-COPY read-only mount of the snapshot's
   # `.snap` directory — no subvolume clone, no ceph-mgr file-by-file
-  # copy. This exists so VolSync ReplicationSources can back up
+  # copy. This exists so kopiur (VolSync before it) can back up
   # high-file-count cephfs PVCs (e.g. dumb) without the clone that
   # stalls when clone duration exceeds the CSI provisioner timeout.
   #

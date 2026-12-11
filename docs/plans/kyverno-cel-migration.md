@@ -1,5 +1,7 @@
 # Kyverno: migrate the VolSync ClusterPolicies to CEL policy types
 
+> **Historical (2026-12-11):** Kyverno and the VolSync backup policies this plan migrated were removed in December 2026 when kopiur took over PVC backups (`docs/kopiur-backups.md`). Kept as a record; nothing here is to be run.
+
 > **Status 2026-11-12: DONE in production.** Kyverno 1.20.0 (chart 3.10.0) runs five CEL
 > policies (`policies/` + `policies-cel/`); no legacy `kyverno.io` policies remain.
 > - Cutover via PRs #2197 (A), #2198 (B) and #2203 (C).
@@ -270,7 +272,7 @@ recreating objects.
 >   `policy-namespace`), then **one PVC event**. The GeneratingPolicy then adopts the objects
 >   **in place**: Secret/RS/RD UIDs unchanged, edits reverted in about 2s from then on, PVC deletion
 >   removes all three. Relabelling without the PVC event is not picked up.
-> - `scripts/kyverno/adopt-legacy-generated.py` does that in bulk. Rehearsed on staging: 6/6
+> - `scripts/archive/kyverno-cel-migration/adopt-legacy-generated.py` does that in bulk. Rehearsed on staging: 6/6
 >   relabelled with unchanged UIDs, then drift on an adopted RS and RD reverted in 2s, and a rerun
 >   finds nothing (idempotent). Its production dry run (read-only) finds **219 objects across 73 PVCs,
 >   0 orphans**, and its pre-flight refuses to apply while production is still on 1.19.
@@ -278,7 +280,7 @@ recreating objects.
 **Runbook (one quiet window, no app deploys; pick a time away from the 02:xx backup wave):**
 0. **Pre-flight:**
    - Last nightly backups OK.
-   - `python3 scripts/kyverno/adopt-legacy-generated.py --context production` (dry run) shows 219 / 73 / 0.
+   - `python3 scripts/archive/kyverno-cel-migration/adopt-legacy-generated.py --context production` (dry run) shows 219 / 73 / 0.
    - Circuit breaker ready: `kubectl -n volsync-system scale deploy volsync-system-volsync --replicas=0`.
 1. **PR A:** in `infrastructure/controllers/kyverno/kyverno-release.yaml`, set chart `3.10.0` plus
    `upgrade.acknowledgeLegacyPoliciesNotEnforced: true` and
@@ -290,7 +292,7 @@ recreating objects.
    `../policies-cel` to the production kyverno-policies path.
    - Reconcile; `kyverno-policies` Ready.
    - The legacy ClusterPolicy is pruned; the counts are still 73/73/73.
-3. **Adopt:** `python3 scripts/kyverno/adopt-legacy-generated.py --context production --apply`.
+3. **Adopt:** `python3 scripts/archive/kyverno-cel-migration/adopt-legacy-generated.py --context production --apply`.
    It must report 219/219 with unchanged UIDs. Drift-test one RS, which must revert within seconds.
 4. **PR C:** `features.protectGenerationLabels.enabled` back to the default (true).
 5. **Verify:**
