@@ -1,19 +1,21 @@
 # DR Game-Day Runbook — full cold-swap restore drill
 
 > **Purpose.** Prove, end-to-end, that the homelab can be rebuilt from nothing —
-> Terraform → Ansible → Flux → VolSync/Kopia PVC restore → CNPG restore — and
+> Terraform → Ansible → Flux → kopiur PVC restore → CNPG restore — and
 > measure the real recovery time. A backup you have never restored is a
 > hypothesis; whole-cluster DR stays a hypothesis until you stand the whole
 > cluster back up from cold. This is that test.
 >
 > **Companion docs (read alongside):** [`backup-recovery.md`](backup-recovery.md)
 > §4 (the cluster-nuke rebuild sequence this drill exercises), §1b/§1 (CNPG +
-> label-driven PVC restore), [`cnpg-disaster-recovery.md`](cnpg-disaster-recovery.md)
+> kopiur PVC restore), [`cnpg-disaster-recovery.md`](cnpg-disaster-recovery.md)
 > §2 (fleet CNPG restore), [`backup-architecture.md`](backup-architecture.md) §8b
 > (off-cluster secret prerequisites), [`ha-architecture.md`](ha-architecture.md),
-> [`label-driven-backups.md`](label-driven-backups.md),
-> [`volsync-kopia-oracle-prefix-mismatch.md`](volsync-kopia-oracle-prefix-mismatch.md)
-> (the restore-oracle fix this drill is the ultimate validation of).
+> [`kopiur-backups.md`](kopiur-backups.md) (how app volumes are backed up and restored).
+>
+> **Rewritten for kopiur 2026-12-11, not yet run in this form.** Two staging rebuilds
+> (2026-11-27 and 11-28) restored kopiur-backed volumes on a fresh cluster; the
+> production-scale drill described here has not been done.
 
 ---
 
@@ -52,7 +54,7 @@ prevent that. Run the gameday **restore-only**.
 
 **RTO expectation.** The "10-minute restore" figure is just the **PVC
 auto-restore phase** (oracle → populator). The *full* cold-rebuild RTO —
-Terraform + Ansible + Flux bootstrap + reconcile + VolSync restore + CNPG
+Terraform + Ansible + Flux bootstrap + reconcile + kopiur restore + CNPG
 restore — is realistically **a few hours**. Measuring that number is a primary
 output of this drill.
 
@@ -64,8 +66,8 @@ The drill passes when, on the gameday cluster:
 
 - [ ] All Flux Kustomizations reconcile Ready (minus the deliberately-suspended
       external-publishing ones — see §2).
-- [ ] Every backed-up PVC binds **populated** (not empty) via the label-driven
-      populator.
+- [ ] Every backed-up PVC binds **populated** (not empty): its kopiur `Restore`
+      is `Completed`.
 - [ ] All 8 CNPG databases recover and report expected row counts.
 - [ ] A representative **data spot-check** passes for a sample across storage
       classes and engines (e.g. Vaultwarden entries present, Plex library
@@ -88,7 +90,7 @@ where the danger is.
 | # | Shared thing | Risk if ignored | Mitigation |
 |---|---|---|---|
 | 1 | **Ceph capacity** (`192.168.99.x`, stays up) | Restore provisions a *second* full set of RBD/CephFS volumes **alongside** production's still-allocated ones → ~2× used capacity → `ceph df` exhaustion mid-restore. **This is usually the binding constraint.** | Pre-check `ceph df` headroom (§3). If tight, restore a **representative subset** of apps, not all ~70. |
-| 2 | **Kopia backup repo** (Garage, stays up) | Gameday movers back up with the **same source identities** (`hostname=<ns>`, `username=<pvc>-backup`) into the same repo → pollutes production's restore history. A second `KopiaMaintenance` could GC it. | **Restore-only:** do not let backups run. Suspend the backup ClusterPolicy / scale `volsync-system-volsync` to 0 after restore; suspend `KopiaMaintenance`. (Restore *reads* are safe.) See [[the oracle fix]] context — restore now depends on movers+oracle agreeing on the bucket root. |
+| 2 | **Kopia backup repo** (Garage, stays up) | Gameday backups would run under the **same identities** (`<pvc>-backup@<namespace>`) into the same repository and mix into production's history; `runOnCreate: true` starts one per volume as soon as its schedule exists. A second maintenance run could take the repository's maintenance ownership. | **Restore-only:** on the gameday branch set `ClusterRepository volsync` to `mode: ReadOnly` with `maintenance.enabled: false`, and give it a Garage key with read permission only. Staging restored production volumes this way on 2026-11-28, but by `source.identity`; whether the apps' own `fromPolicy` Restores resolve against a read-only repository is **not tested**, so try one app on staging before the drill. |
 | 3 | **CNPG WAL archive** (Garage, stays up) | Gameday CNPG archiving WAL to the same object-store path forks production's timeline → breaks future PITR. | Recover via `bootstrap.recovery` (read-only) and **suspend `ScheduledBackup`** on the gameday clusters; don't let them archive. |
 | 4 | **Network identity** | If the gameday claims prod's node IPs / VIP / MetalLB pool and a prod VM later powers on, they collide; worse, **cloudflared/newt/tailscale would publish the *gameday* cluster at production's public URLs**. | Use a **separate VMID + IP + VIP + MetalLB range** (§3). **Suspend external publishers** on the gameday (`cloudflared`, `newt`, `tailscale-operator`, any external-DNS) and verify **internally** (kubectl / port-forward), not via `*.lab` / `*.mainertoo.com`. |
 | 5 | **Let's Encrypt rate limits** | Re-issuing every wildcard cert from a throwaway cluster can hit LE limits. | Don't depend on fresh TLS — verify over `port-forward`/HTTP. (cert-manager certs are not part of the success criteria.) |
@@ -139,8 +141,8 @@ run outside the K3s VMs and stay up — they are your restore source.
 
 4. **Prepare restore-only / isolation up front.** Cleanest is a **`dr/gameday`
    git branch** whose `clusters/<gameday>` entrypoint:
-   - drops/suspends the backup `KopiaMaintenance` + leaves the Kyverno backup
-     policy in place but plans to scale `volsync` to 0 post-restore,
+   - sets `ClusterRepository volsync` to `mode: ReadOnly` with
+     `maintenance.enabled: false` and a read-only Garage key (landmine 2),
    - removes `cloudflared`, `newt`, `tailscale-operator`, external-DNS from the
      controllers list,
    - points CNPG apps at `cnpg-cluster/recovery` and suspends `ScheduledBackup`.
@@ -222,9 +224,9 @@ apply the isolation suspend-list (landmines §2):
 ```bash
 # stop external publishers from serving the gameday at prod URLs
 k8s$ flux suspend kustomization <cloudflared> <newt> <tailscale> <external-dns>
-# stop backup writes to the shared repo (do AFTER restore completes — see §8)
-k8s$ kubectl -n volsync-system scale deploy volsync-system-volsync --replicas=0
-k8s$ kubectl -n volsync-system delete kopiamaintenance volsync-kopia-shared --ignore-not-found
+# stop backup writes to the shared repo: master has the repository ReadWrite and
+# every schedule has runOnCreate, so do this BEFORE infra-kopiur-config reconciles
+k8s$ flux suspend kustomization infra-kopiur-config   # then apply the ReadOnly repository by hand
 # stop CNPG WAL archiving
 k8s$ kubectl get scheduledbackup -A -o name | xargs -I{} kubectl patch {} --type merge -p '{"spec":{"suspend":true}}'
 ```
@@ -236,22 +238,20 @@ k8s$ kubectl get scheduledbackup -A -o name | xargs -I{} kubectl patch {} --type
 This is the standard cluster-nuke restore — follow
 [`backup-recovery.md` §4](backup-recovery.md) steps 4-7, summarized:
 
-- **PVCs auto-restore.** As Flux reconciles `apps/`, each PVC carrying
-  `backup: daily|hourly` + `backup-engine: kopia` is created fresh; Kyverno
-  injects `dataSourceRef → ReplicationDestination/<pvc>-backup` and the volume
-  populator pulls each PVC's latest Kopia snapshot from the **bucket-root** repo.
-  *(This is exactly the chain validated in the oracle-prefix fix — the drill
-  re-proves it at full scale.)*
+- **PVCs auto-restore.** As Flux reconciles `apps/`, each backed-up PVC is
+  created with a `dataSourceRef` to its kopiur `Restore`; kopiur finds the
+  volume's backups in the repository and fills the volume before it binds.
   ```bash
-  k8s$ kubectl get replicationdestination -A
-  k8s$ kubectl get pvc -A | grep -v Bound      # should drain to empty as populators finish
+  k8s$ kubectl get clusterrepository volsync
+  k8s$ kubectl get restores.kopiur.home-operations.com -A | grep -v Completed
+  k8s$ kubectl get pvc -A | grep -v Bound      # should drain to empty as restores finish
   ```
 - **CNPG (8 dbs):** flip each app's `db-cnpg.yaml` `components:` from
   `cnpg-cluster` → `cnpg-cluster/recovery` (or use the `dr/gameday` branch where
   it's pre-flipped). Full procedure: [`cnpg-disaster-recovery.md` §2](cnpg-disaster-recovery.md).
 
-Once PVC populators have finished, enforce **restore-only** (scale `volsync` to
-0) so no gameday backup is written.
+The repository stays read-only for the whole drill, so no gameday backup is
+written. Failed `Snapshot` objects on the gameday cluster are expected.
 
 ---
 
@@ -313,13 +313,14 @@ k8s$ # spot-check 2-3 real apps
    Then confirm `ceph df` returns to the pre-drill baseline.
 3. **Confirm no shared-repo residue** (restore-only should mean none):
    ```bash
-   # transient inspect pod (see oracle-prefix doc §6): no gameday snapshots, no forked CNPG timeline
+   # on production: kubectl get snapshots.kopiur.home-operations.com -A  (no backups from the drill window
+   # other than production's own); no forked CNPG timeline
    ```
 4. **Tailnet / external:** remove any gameday tailscale nodes or external
    registrations that leaked despite suspension.
-5. **VolSync alert hygiene** on production: if any `VolSyncKopiaRepoDisconnected`
-   lingers, `kubectl -n volsync-system rollout restart deploy volsync-system-volsync`
-   ([[feedback_decommission_backed_up_app_orphans_volsync]]).
+5. **Backup alerts** on production: `KopiurBackupStale` can fire for volumes
+   whose backup was due while production was off; it clears after the next
+   scheduled run.
 
 ---
 
@@ -348,7 +349,7 @@ only test of a backup is a restore; the only test of DR is a rebuild.
 |---|---|---|---|---|
 | _e.g. 2026-0Q_ | | | | |
 
-> This drill is also the **ultimate end-to-end validation of the label-driven
-> restore chain** (VolSync movers ↔ Kopia bucket-root ↔ pvc-plumber oracle ↔
-> Kyverno populator). If gameday apps come up *with their data*, that chain is
-> proven at full scale — which no single-PVC test can claim.
+> This drill is also the **end-to-end validation of the restore chain** at
+> production scale (kopiur ↔ Garage repository ↔ PVC `dataSourceRef`). If
+> gameday apps come up *with their data*, that chain is proven in a way no
+> single-PVC test can claim.

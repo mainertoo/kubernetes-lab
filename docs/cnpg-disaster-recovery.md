@@ -359,8 +359,8 @@ That's the entire spec change. The script handles:
 
 Verify with `./scripts/dr-flip.sh status` before pushing.
 
-**Operator goal:** one PR, one git operation. Matches the volsync/Kopia
-cluster-nuke ergonomics on the PVC side.
+**Operator goal:** one PR, one git operation. The PVC side needs no step at all:
+kopiur restores each volume as its PVC is created.
 
 ### Step 2 — Reconcile and watch all 8 in parallel
 

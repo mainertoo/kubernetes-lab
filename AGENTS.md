@@ -114,7 +114,7 @@ Volume backups are done by **kopiur** (Kopia) into one shared repository on Gara
 - The namespace must be listed under `allowedNamespaces` in `infrastructure/configs/kopiur/production/clusterrepository-volsync.yaml`, or kopiur's webhook rejects the policy.
 - Mover user: the app's own user if its pod pins one (`inheritSecurityContextFrom: pvcConsumer`), otherwise a root mover plus the Namespace annotation `kopiur.home-operations.com/privileged-movers: "true"`.
 
-The `new-app` skill generates all of this with `--pvc --backup daily|hourly`. The repository is named `volsync` and the Secret `flux-system/volsync-garage-base` still feeds every CNPG database; both names are historical and must stay. VolSync, pvc-plumber and Kyverno were removed in December 2026; history and test results are on the wiki page `backup-and-recovery/kopiur-migration`. The files under `docs/` that describe label-driven or VolSync backups are out of date.
+The `new-app` skill generates all of this with `--pvc --backup daily|hourly`. The repository is named `volsync` and the Secret `flux-system/volsync-garage-base` still feeds every CNPG database; both names are historical and must stay. VolSync, pvc-plumber and Kyverno were removed in December 2026; history and test results are on the wiki page `backup-and-recovery/kopiur-migration`. The operator guide (add, check, restore) is [`docs/kopiur-backups.md`](docs/kopiur-backups.md).
 
 ## Secrets management (SOPS)
 

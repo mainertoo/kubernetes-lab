@@ -22,7 +22,7 @@ Currently scraping (post-2026-05-24 broadening, 24 active scrape pools):
 
 - **Cluster control-plane** — kube-apiserver, kubelet, coredns, kube-state-metrics, node-exporter
 - **Storage** — ceph-mgr (custom ServiceMonitor)
-- **Apps** — Loki, Kyverno (4 controllers), VolSync (controller + monitor), Grafana
+- **Apps** — Loki, kopiur (controller), Grafana
 - **Custom-enabled** — cert-manager (controller + webhook + cainjector), CNPG operator, Flux (6 controllers via `flux-podmonitor.yaml`), Gatus
 - **The stack itself** — Prometheus, Alertmanager, the Prometheus Operator
 
@@ -71,8 +71,8 @@ The chart's defaults provide ~29 more rule groups covering kube control-plane, a
 | `storage.pvc` | `PVCNearFull` | `used/capacity ≥ 0.85 and < 0.95` | warning | 30m |
 | `storage.pvc` | `PVCAlmostFull` | `used/capacity ≥ 0.95` | critical | 10m |
 | `storage.pvc` | `PVCWillFillSoon` | `predict_linear(available[6h], 7d) < 0 and used/capacity > 0.5` | warning | 6h |
-| `backups.volsync` | `VolSyncBackupStale` | `volsync_volume_out_of_sync{role="source"} == 1` | critical | 30h |
-| `backups.volsync` | `VolSyncKopiaRepoDisconnected` | `volsync_kopia_repository_connectivity == 0` | critical | 30m |
+| `backups.kopiur` | `KopiurControllerDown` | `absent(up{job="kopiur-controller-metrics"} == 1)` | critical | 15m |
+| kopiur chart | `KopiurBackupStale`, `KopiurLastBackupFailed`, `KopiurSnapshotFailed`, `KopiurRestoreFailed`, `KopiurRepositoryNotReady` (critical) and others | shipped with the chart; `kubectl -n kopiur-system get prometheusrule kopiur-controller -o yaml` | warning | 10–30m |
 | `cnpg.health` | `CNPGCollectorDown` | `cnpg_collector_up == 0` | critical | 10m |
 | `cnpg.health` | `CNPGBackupFailing` | `barman_cloud last_failed > last_available` | critical | 30m |
 | `cnpg.health` | `CNPGBackupStale` | `time() - barman_cloud last_available > 30h` | warning | 1h |
@@ -156,7 +156,7 @@ Save them via Grafana Explore → run the query → click the star next to it in
 | --- | --- | --- |
 | **Cluster-wide errors, last hour** | "Did anything blow up today?" — broad sweep before bed, or after a worker host hang | `{cluster="lab"} \|~ "(?i)(error\|fatal\|panic)"` |
 | **One namespace's errors** | App is misbehaving, you know which one | `{namespace="dawarich"} \|~ "(?i)error"` ← swap `dawarich` for the affected app |
-| **VolSync mover output** | A `VolSyncBackupStale` or `VolSyncKopiaRepoDisconnected` alert fired — why didn't the backup work? | `{namespace="volsync-system"} \|~ "kopia\|mover\|backup"` |
+| **kopiur backup output** | A `KopiurBackupStale` or `KopiurSnapshotFailed` alert fired — why didn't the backup work? | `{namespace="kopiur-system"}` for the controller; the mover Job logs are in the app's namespace: `{namespace="<app-ns>"} \|~ "kopiur\|kopia"` |
 | **CNPG lifecycle events** | A `CNPGCollectorDown` / `CNPGBackupFailing` alert fired, or a postgres cluster is acting weird | `{namespace="dawarich"} \|~ "switchover\|failover\|recovery\|promot"` ← swap `dawarich` for the affected CNPG namespace |
 | **Kubelet evictions cluster-wide** | Descheduler did something visible, memory pressure showed up, or a worker is misbehaving | `{job="kubelet"} \|~ "evict\|OOM\|memory pressure"` |
 | **Single pod, all containers** | Drilling into one pod's logs (Alloy ships stdout for all containers including init containers + sidecars) | `{namespace="<ns>", pod="<pod>"}` |
@@ -204,7 +204,7 @@ Total observability footprint: ~42Gi PVC + minimal CPU/RAM at homelab scale.
 
 ## See also
 
-- [`backup-architecture.md`](backup-architecture.md) — VolSync backup architecture (the `volsync_*` metrics feed `VolSyncBackupStale` + `VolSyncKopiaRepoDisconnected` here)
-- [`label-driven-backups.md`](label-driven-backups.md) — how PVC labels drive VolSync backup generation
+- [`backup-architecture.md`](backup-architecture.md) — all backup layers
+- [`kopiur-backups.md`](kopiur-backups.md) — app volume backups (the `kopiur_*` metrics feed the `Kopiur*` alerts here)
 - [`cnpg-disaster-recovery.md`](cnpg-disaster-recovery.md) — CNPG cluster-level recovery (separate from observability)
 - `apps/base/kube-prometheus-stack/` — all custom monitoring resources (PrometheusRules, ServiceMonitors, PodMonitor for Flux)
