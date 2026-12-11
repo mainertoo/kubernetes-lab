@@ -49,7 +49,6 @@ The DefaultTolerationSeconds plugin runs on every pod create, so server-side dry
 | **Flux** (`flux-system`) — kustomize / helm / notification | 2 each | 1 | hostname, ScheduleAnyway | Kustomize patches in `clusters/{staging,production}/flux-system/kustomization.yaml` + `flux-pdbs.yaml` |
 | **Flux** (`flux-system`) — source-controller | **1** (intentional, see gotchas) | — | — | Chart default |
 | **cert-manager** (`cert-manager`) — controller / webhook / cainjector | 2 each | 1 | hostname, ScheduleAnyway | HelmRelease values |
-| **Kyverno** (`kyverno`) — admission / background / cleanup / reports | 2 each | 1 | hostname, ScheduleAnyway | HelmRelease values |
 | **Traefik** (`traefik-system`) | 3 | 1 | hostname, ScheduleAnyway | HelmRelease values |
 | **snapshot-controller** (`snapshot-controller-system`) | 2 | 1 | hostname, ScheduleAnyway | HelmRelease values + explicit PDB |
 | **metallb-controller** (`metallb-system`) | 2 | 1 | hostname, ScheduleAnyway | Ansible playbook (kubectl patch) |
@@ -138,14 +137,14 @@ After any change in this area, the following checks should all pass:
 
 ```bash
 # All controllers at desired replica count
-kubectl get deploy -A | grep -E '(flux-system|cert-manager|kyverno|traefik-system|snapshot-controller-system|metallb-system)'
+kubectl get deploy -A | grep -E '(flux-system|cert-manager|traefik-system|snapshot-controller-system|metallb-system)'
 
 # All PDBs present
 kubectl get pdb -A
-# Expect ~12: 3 (flux: kustomize/helm/notification) + 3 (cert-manager) + 4 (kyverno) + 1 (traefik) + 1 (snapshot-controller) + 1 (metallb) + 1 pre-existing (authentik-postgresql) -- source-controller has no PDB by design
+# Expect ~8: 3 (flux: kustomize/helm/notification) + 3 (cert-manager) + 1 (traefik) + 1 (snapshot-controller) + 1 (metallb) + 1 pre-existing (authentik-postgresql) -- source-controller has no PDB by design
 
 # Topology spread is actually spreading pods (no clustering)
-for ns in flux-system cert-manager kyverno traefik-system snapshot-controller-system metallb-system; do
+for ns in flux-system cert-manager traefik-system snapshot-controller-system metallb-system; do
   echo "=== $ns ==="
   kubectl get pods -n $ns -o wide --no-headers | awk '{print $7}' | sort | uniq -c
 done
@@ -164,7 +163,6 @@ GitOps changes:
 - `clusters/{staging,production}/flux-system/kustomization.yaml` (Flux controller patches)
 - `clusters/{staging,production}/flux-system/flux-pdbs.yaml` (Flux PDBs)
 - `infrastructure/controllers/cert-manager/release.yaml`
-- `infrastructure/controllers/kyverno/kyverno-release.yaml`
 - `infrastructure/controllers/traefik-proxy/traefik-values.yaml`
 - `infrastructure/controllers/snapshot-controller/snapshot-controller-release.yaml` + `snapshot-controller-pdb.yaml`
 

@@ -37,9 +37,8 @@ Everything in here runs in production on my own hardware, against my own data, w
 | Ingress | [Traefik](https://doc.traefik.io/traefik/) with [Authentik](https://goauthentik.io/) middleware |
 | Certificates | [cert-manager](https://cert-manager.io/) + Let's Encrypt (DNS-01 via Cloudflare) |
 | Block / shared storage | [Ceph](https://ceph.io/) — `ceph-rbd` (RWO) + `cephfs` (RWX) via the Ceph CSI drivers |
-| Backup / recovery | [VolSync](https://volsync.readthedocs.io/) with [Kopia](https://kopia.io/) → [Garage](https://garagehq.deuxfleurs.fr/) S3, plus host-level Kopia LXC snapshots |
+| Backup / recovery | [kopiur](https://github.com/home-operations/kopiur) with [Kopia](https://kopia.io/) → [Garage](https://garagehq.deuxfleurs.fr/) S3, plus host-level Kopia LXC snapshots |
 | Postgres | [CloudNativePG](https://cloudnative-pg.io/) with `plugin-barman-cloud` for WAL/base backups |
-| Policy / generation | [Kyverno](https://kyverno.io/) (label-driven backup wiring, mutation policies) |
 | Secrets management | [SOPS](https://github.com/getsops/sops) + age, decrypted in-cluster by Flux |
 | External access | [Pangolin](https://github.com/fosrl/pangolin) + [newt](https://github.com/fosrl/newt) tunnels, [Cloudflared](https://github.com/cloudflare/cloudflared), [Tailscale Operator](https://tailscale.com/kb/1236/kubernetes-operator) |
 | Observability | [kube-prometheus-stack](https://github.com/prometheus-community/helm-charts), [Grafana](https://grafana.com/), [Loki](https://grafana.com/oss/loki/) + [Alloy](https://grafana.com/docs/alloy/) |
@@ -53,7 +52,7 @@ Everything in here runs in production on my own hardware, against my own data, w
 - Replace the old Proxmox-VM/LXC and docker swarm sprawl with a Kubernetes-first approach
 - Automate everything from bare-metal provisioning to app deployment
 - Maintain a declarative, self-healing, idempotent system
-- Treat backups as a first-class concern — label-driven, single-engine, restore-tested
+- Treat backups as a first-class concern — declared next to each app, single-engine, restore-tested
 - Learn GitOps, Kubernetes, Ceph, and storage recovery the hard way
 
 ---
@@ -67,7 +66,7 @@ Everything in here runs in production on my own hardware, against my own data, w
 - ✅ Two K3s clusters: **production** (3 master + 3 worker) and **staging** (1 master + 2 worker)
 - ✅ Flux reconciliation — each cluster owns its own `clusters/<name>/` entrypoint
 - ✅ All legacy LXC apps migrated to Kubernetes
-- ✅ Label-driven backups: every PVC opts in with `backup: hourly|daily` + `backup-engine: kopia` and Kyverno generates the rest
+- ✅ PVC backups with kopiur: each app declares its backup policy, schedule and restore next to its PVC; a recreated PVC is filled from its newest backup
 - ✅ All Postgres workloads on CloudNativePG with S3 WAL + base backups
 - ✅ Observability stack: kube-prometheus-stack + Loki + Grafana + Alloy
 - ⏳ Offsite DR (waiting on hardware)
@@ -97,7 +96,7 @@ kubernetes-lab/
 ├── clusters/
 │   ├── production/         # Flux entrypoint for production
 │   └── staging/            # Flux entrypoint for staging
-├── components/             # Reusable Kustomize Components (volsync, cnpg-cluster, ...)
+├── components/             # Reusable Kustomize Components (cnpg-cluster, gatus)
 ├── docs/                   # Architecture notes, runbooks, plans (see below)
 ├── infrastructure/
 │   ├── controllers/                # Production-side controllers (full set)
@@ -119,8 +118,7 @@ kubernetes-lab/
 Architecture notes and runbooks live in [`docs/`](docs/). A few worth highlighting:
 
 - [`ha-architecture.md`](docs/ha-architecture.md) — cluster-wide HA pattern (eviction grace, PDBs, topology spread)
-- [`label-driven-backups.md`](docs/label-driven-backups.md) — how PVC labels drive VolSync + Kyverno-generated backup wiring
-- [`volsync-kopia-transition.md`](docs/volsync-kopia-transition.md) — moving the fleet from Restic to Kopia
+- [`kopiur-backups.md`](docs/kopiur-backups.md) — how app PVCs are backed up and restored with kopiur
 - [`backup-architecture.md`](docs/backup-architecture.md) / [`backup-recovery.md`](docs/backup-recovery.md) — backup layers + restore procedures
 - [`cnpg-disaster-recovery.md`](docs/cnpg-disaster-recovery.md) — CloudNativePG cluster recovery
 - [`observability.md`](docs/observability.md) — Prometheus + Alertmanager + Grafana + Loki + Alloy, custom alerts, dashboards, LogQL starters
@@ -139,7 +137,7 @@ A handful of things I wish I had done from day one, paid for the hard way:
 
 - **SOPS: decide where the age private key lives _before_ you encrypt anything.** Pick a durable home (password manager, hardware-backed keystore, an offline backup that isn't on the same disk as the cluster you're protecting) and document the bootstrap path. Then configure your editor to auto-encrypt on save — the VS Code SOPS extension handles `*.sops.yaml` files cleanly. Critical: before every commit, verify no `.decrypted` or scratch-file artifacts have leaked into the working tree, and confirm encrypted files actually start with `ENC[`. A `*.sops.yaml` filename does **not** guarantee the contents are encrypted.
 
-- **Backups: pick one engine, opt in by label, restore-test on a real schedule.** I burned through Restic → shared-Restic → Kopia before settling. Kopia handles concurrent multi-writer cleanly; Restic needs exclusive locks for `forget`/`prune`, which becomes brutal at fleet scale. If you start fresh, start with Kopia. And whatever engine: drive opt-in via PVC labels + a Kyverno generate policy, not hand-rolled per-app `ReplicationSource` YAML.
+- **Backups: pick one engine, restore-test on a real schedule.** I burned through Restic → shared-Restic → Kopia before settling. Kopia handles concurrent multi-writer cleanly; Restic needs exclusive locks for `forget`/`prune`, which becomes brutal at fleet scale. If you start fresh, start with Kopia. I drove opt-in with PVC labels and a Kyverno generate policy on top of VolSync for most of 2026, then moved to [kopiur](https://github.com/home-operations/kopiur) in December 2026: one operator instead of three moving parts, and each app's backup and restore objects sit in git next to its PVC.
 
 - **Use CloudNativePG for _any_ Postgres-backed app — even small ones.** Don't bother with a chart's bundled `bitnami/postgresql` or a hand-rolled StatefulSet. CNPG gives you S3 WAL + base backups, PITR, automated failover, and a sane operator path — and migrating later is meaningfully harder than starting there (8 apps × roughly half-a-day each in my case).
 
@@ -156,7 +154,7 @@ A handful of things I wish I had done from day one, paid for the hard way:
 Huge thanks to the broader homelab + GitOps community, especially:
 
 - [willnotcy/Hephaestus](https://github.com/willnotcy/Hephaestus) — the original fork this repo grew out of
-- [mitchross/talos-argocd-proxmox](https://github.com/mitchross/talos-argocd-proxmox) — the Kopia-based, label-driven VolSync pattern in this repo (every PVC opts in with `backup: hourly|daily` + `backup-engine: kopia`, with Kyverno generating the rest) was directly adapted from mitchross's design. Huge credit — it reshaped how this cluster does backups.
+- [mitchross/talos-argocd-proxmox](https://github.com/mitchross/talos-argocd-proxmox) — the Kopia-based, label-driven VolSync pattern this repo used until December 2026 (every PVC opted in with `backup: hourly|daily` + `backup-engine: kopia`, with Kyverno generating the rest) was directly adapted from mitchross's design. Huge credit — it reshaped how this cluster does backups, and the shared Kopia repository it created is the one kopiur writes to today.
 - [onedr0p/home-ops](https://github.com/onedr0p/home-ops) / [cluster-template](https://github.com/onedr0p/cluster-template)
 - The [Home Operations](https://discord.gg/home-operations) Discord
 - [bjw-s/helm-charts](https://github.com/bjw-s/helm-charts) — `app-template` is the canonical HelmRelease base for every app in this repo

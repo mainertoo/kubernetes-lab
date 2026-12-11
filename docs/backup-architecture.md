@@ -1,12 +1,8 @@
 # Backup Architecture
 
-> **Update 2026-11-12 (Kyverno 1.20, CEL policies):** the legacy `volsync-pvc-backup-restore-kopia`
-> ClusterPolicy referenced in this document was replaced and no longer exists; Kyverno 1.20 does not run
-> legacy policies. Its job is now done by `volsync-pvc-backup-objects` (GeneratingPolicy: Secret/RS/RD),
-> `volsync-pvc-restore-datasource` (MutatingPolicy: restore-on-rebuild `dataSourceRef`) and
-> `volsync-pvc-restore-checks` (ValidatingPolicy, Audit), all under
-> `infrastructure/controllers/kyverno/policies-cel/`. Labels and generated objects are unchanged.
-> Details: [label-driven-backups.md](label-driven-backups.md#kyverno-policies-cel-kyverno-120).
+> **Update 2026-12-11:** app volume backups (Layer 2) moved from VolSync, pvc-plumber and Kyverno
+> policies to kopiur. The current guide is [kopiur-backups.md](kopiur-backups.md). Mentions of VolSync
+> elsewhere in this document are history; the bucket and Secret names that contain `volsync` are still in use.
 
 > Audited 2026-05-07 by reading every host, cron entry, script body, and config end-to-end. Re-confirmed 2026-05-09–10 after the CNPG migration completed. Captures **the actual state of the system as of 2026-05-10**, not the way I described it from memory. Companion runbook: `docs/backup-recovery.md`.
 >
@@ -21,7 +17,7 @@ Ten independent backup layers, each with its own schedule and target:
 | # | What | Tool | Source → Target |
 |---|---|---|---|
 | 1 | VMs + LXCs | PVE vzdump → PBS | All guests except PBS itself → `pbs-backups` datastore (NFS to QNAP) |
-| 2 | K8s app PVCs (live, non-postgres) | volsync (Kopia), label-driven | PVC snapshot → shared Kopia repo in Garage S3 (Docker container on QNAP) |
+| 2 | K8s app PVCs (live, non-postgres) | kopiur (Kopia) | PVC snapshot → shared Kopia repo in Garage S3 (Docker container on QNAP) |
 | 3 | Ceph RBD images | `rbd-nightly-backup.sh` → Kopia | `rbd export` → **local ZFS staging `/zbackup/rbd-backup`** → Kopia source `/mnt/rbd-backup` (mp6) → zbackup ZFS |
 | 4 | Ceph FS subvolumes | Kopia (kernel mount) | CephFS `k3s-fs` → Kopia source `/mnt/cephfs-k3s` → zbackup ZFS |
 | 5 | QNAP `/QNAS` subtree | Kopia (NFS mount) | QNAP `/share/CACHEDEV1_DATA/QNAS` → Kopia source `/mnt/qnap_alldata` → zbackup ZFS |
@@ -152,61 +148,34 @@ Ceph pools breakdown (`ceph df`):
 
 ---
 
-## 3. Layer 2 — K8s app PVCs (volsync, label-driven Kopia → Garage S3)
+## 3. Layer 2 — K8s app PVCs (kopiur → Garage S3)
 
-This layer is **label-driven** — there are no per-app Kustomize Components.
-An app opts in by putting two labels on its PVC; a Kyverno ClusterPolicy
-generates the volsync plumbing at admission time. Engine is **Kopia**; Restic
-was fully removed in early 2026. Full operator guide: `docs/label-driven-backups.md`.
+Each backed-up PVC has a kopiur `SnapshotPolicy`, `SnapshotSchedule` and
+`Restore` next to it in `apps/base/<app>/<app>-kopiur.yaml`. Full guide:
+[`kopiur-backups.md`](kopiur-backups.md).
 
 ```
-[K8s PVC with labels  backup: daily|hourly  +  backup-engine: kopia]
-        │
-        │ Kyverno ClusterPolicy/volsync-pvc-backup-restore-kopia
-        │   generates 3 resources per PVC (owned by Kyverno, synchronize: true):
-        │     Secret/volsync-<pvc>                ── scoped Kopia repo creds
-        │     ReplicationSource/<pvc>-backup      ── runs the backup
-        │     ReplicationDestination/<pvc>-backup ── restore-on-fresh-PVC populator
-        │
-        │ ReplicationSource/<pvc>-backup (volsync.backube/v1alpha1)
-        │   trigger.schedule:  daily  → "<min> 2 * * *"   (02:MM UTC)
-        │                      hourly → "<min> * * * *"   (top of each hour)
-        │                      <min> = length(namespace) % 60
-        │   kopia.copyMethod: Snapshot
-        │   source identity:  <pvc>-backup@<namespace>:/data
-        │
+[PVC]  apps/base/<app>/<app>-kopiur.yaml
+        │ SnapshotSchedule  (H 2 * * * daily, or H * * * * hourly)
         ▼
-[volsync mover Job]   creates CSI VolumeSnapshot → point-in-time copy PVC:
-        │               ceph-rbd PVC → ceph-rbd RWO copy-on-write clone
-        │               cephfs  PVC → StorageClass cephfs-backingsnapshot,
-        │                             ReadOnlyMany shallow snapshot mount
-        │                             (zero-copy, no subvolume clone — Phase 2)
-        │             + mover cache PVC (5 GiB default, ceph-rbd)
-        │
+[Snapshot object] → kopiur mover Job in the app's namespace
+        │ CSI VolumeSnapshot → point-in-time copy:
+        │   ceph-rbd: copy-on-write clone
+        │   cephfs:   cephfs-backingsnapshot, read-only mount of the snapshot (no clone)
         ▼
-   kopia snapshot into shared repo:
-        │   s3://garage.lab.mainertoo.com/volsync-kopia   (bucket: volsync-kopia)
-        │   one repo for every app; Kopia dedup across all sources
-        │   creds from Secret/flux-system/volsync-kopia-shared-base
-        │
-        ▼
-[Garage S3 — Docker container running natively on QNAP]
-   ingress: garage.lab.mainertoo.com + garageui.lab.mainertoo.com → 192.168.90.180
-   data on local QNAP filesystem: /share/CACHEDEV1_DATA/garage/{data,meta,config}
+[Kopia repository]  Garage bucket volsync-kopia on the QNAP (192.168.1.252:3900)
+                    one repository for all apps, identity <pvc>-backup@<namespace>:/data
 ```
 
-### Configuration
-
-- **No per-app Components**: the retired `components/volsync-v2/{backup-only,bootstrap,restore}` Components were removed in PR #558. There is no `VOLSYNC_SCHEDULE`, no `VOLSYNC_RESTORE_TOKEN`, and no per-app `postBuild.substituteFrom` — an app opts in purely by labelling its PVC.
-- **Opt-in**: PVC labels `backup: daily|hourly` **and** `backup-engine: kopia` (both required — a companion policy `volsync-pvc-engine-required` rejects a `backup` label without `backup-engine: kopia`).
-- **Generator**: Kyverno `ClusterPolicy/volsync-pvc-backup-restore-kopia` (`infrastructure/controllers/kyverno/policies/`) generates `Secret/volsync-<pvc>`, `ReplicationSource/<pvc>-backup`, and `ReplicationDestination/<pvc>-backup` per labelled PVC, all owned by Kyverno's background controller with `synchronize: true` (remove the labels → they are garbage-collected).
-- **Schedule**: `daily` → `<min> 2 * * *` (daily at 02:MM UTC); `hourly` → `<min> * * * *` (top of every hour). `<min> = length(namespace) % 60` spreads schedules so backups don't all fire at once. There is no 12-hourly schedule.
-- **Point-in-time copy** (`copyMethod: Snapshot`): for `ceph-rbd` PVCs the PiT copy is a `ceph-rbd` RWO copy-on-write clone; for `cephfs` PVCs it is a `cephfs-backingsnapshot` ReadOnlyMany shallow snapshot mount — ceph-csi serves the snapshot's `.snap` directory read-only, zero-copy, no subvolume clone (Phase 2, 2026-05-22).
-- **Shared Kopia repo**: all apps back up into one bucket — `s3://garage.lab.mainertoo.com/volsync-kopia` (`KOPIA_S3_BUCKET=volsync-kopia`). Each app is a distinct Kopia source identity `<pvc>-backup@<namespace>:/data`; Kopia is a concurrent multi-writer repo and deduplicates blobs across every app. Not `volsync-shared`, no `/restic` path, no per-app repos.
-- **Cluster credential**: SOPS-encrypted Secret `volsync-kopia-shared-base` in `flux-system` (`KOPIA_PASSWORD` + AWS keys). The per-PVC `volsync-<pvc>` Secret is a scoped copy plus the hardcoded `KOPIA_REPOSITORY` / `KOPIA_S3_*` values.
-- **Retention**: handled centrally by Kopia repo policy (and the `KopiaMaintenance` CRD), not per-ReplicationSource.
-- **chart**: `oci://ghcr.io/home-operations/charts-mirror/volsync` tag `0.15.0`.
-- **In-cluster Postgres is NOT on this layer** — the 8 in-cluster postgres apps use CloudNativePG (Layer 10, WAL streaming + base backups). CNPG-managed PVCs are explicitly excluded from the policy.
+- **Controller**: kopiur in `kopiur-system` (`infrastructure/controllers/kopiur/`).
+- **Repository**: `ClusterRepository volsync` (`infrastructure/configs/kopiur/production/`). It only serves the namespaces on its `allowedNamespaces` list. The name, the bucket `volsync-kopia` and the Secret `kopiur-volsync-repository` keep `volsync` because VolSync created the repository (2026) and kopiur continues its history.
+- **Schedule**: daily volumes at a kopiur-chosen minute in 02:00–03:00 UTC; hourly volumes every hour.
+- **Retention**: per policy, 7 daily / 4 weekly / 12 monthly (hourly volumes also 24 hourly).
+- **Maintenance**: kopiur, full at 08:00 UTC and quick every six hours.
+- **Restore**: each PVC names its `Restore` as `dataSourceRef`, so a PVC that is created (single restore or cluster rebuild) is filled from its newest backup before it binds.
+- **Alerts**: the kopiur chart's rules plus `KopiurControllerDown`.
+- **In-cluster Postgres is NOT on this layer** — those databases use CloudNativePG (Layer 10).
+- **75 volumes** on this layer (2026-12-11).
 
 ---
 
@@ -421,8 +390,7 @@ Two parallel inventories, neither alone is sufficient — they cover different d
 00:00 ──────── rbd-nightly-backup.sh on pve-ugreen  → /zbackup/rbd-backup/   (was 01:30 → cephfs-swarm until 2026-06-02)
 01:05/07/09 ── k3s-pv-index.sh on master-1/2/3  → /var/backups/*.csv
 02:00 ──────── PVE vzdump (jobs.cfg) all guests except 299  → PBS → QNAP
-02:00-02:59 ── volsync ReplicationSource backups (daily, label-driven; <min> 2 * * *,
-                <min>=len(namespace)%60 — spread across the hour)
+02:00-02:59 UTC ─ kopiur backups of daily volumes (H 2 * * *, minute chosen by kopiur)
 02:45 ──────── kopia snapshot /mnt/cephfs (incl. rbd-backup/)  → zbackup
 03:00 ──────── /var/tmp/vzdumptmp* cleanup on pve-ugreen
 03:10 ──────── kopia snapshot /mnt/cephfs-k3s  → zbackup
@@ -437,9 +405,8 @@ Two parallel inventories, neither alone is sufficient — they cover different d
 07:00 UTC ──── CNPG ScheduledBackup: opencut-cnpg-db           → Garage S3
 07:30 UTC ──── CNPG ScheduledBackup: sparky-fitness-cnpg-db    → Garage S3
 08:00 UTC ──── CNPG ScheduledBackup: wiki-js-cnpg-db           → Garage S3
-hourly ─────── volsync ReplicationSource backups for PVCs labelled backup: hourly
-                (<min> * * * *, top of each hour)
-09:00 UTC ──── KopiaMaintenance — `kopia maintenance` (quick + full) against the shared volsync-kopia repo
+hourly ─────── kopiur backups of hourly volumes (H * * * *)
+08:00 UTC ──── kopiur maintenance (full; quick runs every 6 h) on the volsync-kopia repository
 continuous ──  CNPG WAL streaming (all 8 clusters)             → Garage S3
 daily ──────── PBS GC (datastore: pbs-backups)
 daily ──────── PBS prune (keep 17/7/8/2 last/daily/weekly/monthly)
@@ -468,7 +435,7 @@ Every backup layer above assumes you can still **decrypt the repo** and **drive 
 | `terraform/environments/staging/terraform.tfvars` | `CLAUDE.md` (attachment) | Secure note attachment | Same shape as production |
 | `terraform/environments/production/terraform.tfstate` | `CLAUDE.md` (attachment) | Secure note attachment | Required so `terraform apply` knows it owns VMs 661-666 — without this, a re-apply against an existing Proxmox triggers cascade-replacement (see [`feedback_bpg_proxmox_cascade_replacement`]) |
 | `terraform/environments/staging/terraform.tfstate` | `CLAUDE.md` (attachment) | Secure note attachment | Same risk as production |
-| `volsync-kopia` repo master password + Garage IAM keys | (existing items) | 1Password | Already canonical; see `volsync-kopia-transition.md` §"Secret material" |
+| `volsync-kopia` repo master password + Garage IAM keys | (existing items) | 1Password | Already canonical. In the cluster: SOPS Secret `kopiur-volsync-repository` (`infrastructure/configs/kopiur/production/`) |
 | `~/.kube/config` | — | — | **Not** backed up; regenerate with `scp ubuntu@master-1:/etc/rancher/k3s/k3s.yaml ~/.kube/config` post-K3s-install |
 
 The `CLAUDE.md` 1Password secure note is the verbatim copy-paste of this repo's top-level [`CLAUDE.md`](../CLAUDE.md) (so the working-rules doc is preserved off-GitHub as well), with the four Terraform files attached to that same note. The SSH private key is a separate `SSH Key` item — public key not stored, regenerable via `ssh-keygen -y`.
@@ -484,7 +451,7 @@ The `CLAUDE.md` 1Password secure note is the verbatim copy-paste of this repo's 
 
 `terraform.tfstate` mutates on every `terraform apply`. Re-upload the affected env's `terraform.tfstate` attachment to the `CLAUDE.md` 1Password note **after any successful apply** (i.e. whenever VMs are added, removed, resized, or migrated). The tfvars files change rarely; refresh them whenever you edit them. The age key and SSH key are effectively immutable — no ongoing refresh.
 
-> **Why a password manager and not an external secret store** — already settled in `volsync-storage-recovery.md` §"Decisions": an external store (Vault, 1Password Connect, ESO) just moves the bootstrap secret one level — its credentials become the new manual paste. 1Password is the one external dependency we already pay for, so the laptop-side files ride alongside.
+> **Why a password manager and not an external secret store** — settled in 2026 (design doc since removed): an external store (Vault, 1Password Connect, ESO) just moves the bootstrap secret one level — its credentials become the new manual paste. 1Password is the one external dependency we already pay for, so the laptop-side files ride alongside.
 
 ---
 
@@ -621,15 +588,15 @@ Run a second Garage instance at the offsite NAS. Configure Garage native bucket-
 
 | | |
 |---|---|
-| **What it backs up** | Volsync (Layer 2) only — does not solve PBS/Kopia layers |
+| **What it backs up** | Layer 2 only — does not solve PBS/Kopia layers |
 | **Bandwidth efficiency** | High — Garage replicates only changed object chunks |
 | **Compression** | Kopia already compresses (zstd); Garage just stores chunks |
 | **Encryption** | Kopia data is end-to-end encrypted via `KOPIA_PASSWORD` (zero-knowledge for the offsite host) |
 | **Operational complexity** | Medium-high — second Garage cluster, keys, network rules |
-| **Recovery from offsite** | Point volsync at the offsite Garage endpoint and restore normally. Kopia doesn't care which instance serves the chunks. |
+| **Recovery from offsite** | Point kopiur's `ClusterRepository` at the offsite Garage endpoint and restore normally. Kopia doesn't care which instance serves the chunks. |
 | **Costs you a hop** | No — direct from Garage in cluster |
-| **Failure mode** | If volsync is broken, this won't help. If Garage *itself* is corrupt, this dutifully replicates the corruption. |
-| **Best when** | Volsync is your most-restored layer (true here) AND you're comfortable running two Garages |
+| **Failure mode** | If Layer 2 backups are broken, this won't help. If Garage *itself* is corrupt, this dutifully replicates the corruption. |
+| **Best when** | Layer 2 is your most-restored layer (true here) AND you're comfortable running two Garages |
 
 ### Option B — Ceph RGW S3 mirror (in-house RGW + offsite)
 
@@ -641,7 +608,7 @@ Stand up RGW (Ceph's S3 gateway) inside the existing Ceph cluster, point a backu
 | **Operational complexity** | High — RGW requires a realm, zonegroup, zone setup; replication is "multisite" config |
 | **Wins** | If you ever wanted to phase out Garage, RGW is the natural successor; lives in a system you already operate |
 | **Losses** | Adds a new service in the same blast radius (Ceph). Doesn't solve PBS/Kopia layers either. Operational debt ≥ Garage already. |
-| **Best when** | You're already deep in Ceph multisite, or you want to consolidate volsync onto RGW |
+| **Best when** | You're already deep in Ceph multisite, or you want to consolidate Layer 2 onto RGW |
 
 ### Option C — Kopia over SSH/SFTP to offsite NAS
 
