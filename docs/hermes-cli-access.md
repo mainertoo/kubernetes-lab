@@ -72,7 +72,7 @@ Hermes config is split across three surfaces that behave differently:
   in-cluster Firecrawl.
 - **`config.yaml` settings → CLI on the PVC.** These are **not** templated from
   the HelmRelease — they're seeded on the `hermes-data` PVC and edited with
-  `hermes config set`. The PVC is `backup: daily` + Kopia, so these changes ride
+  `hermes config set`. The PVC is backed up daily by kopiur, so these changes ride
   the backup/restore plan rather than Flux. This is the accepted model (see
   caveat below).
 

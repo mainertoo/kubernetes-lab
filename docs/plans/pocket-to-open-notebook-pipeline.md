@@ -253,7 +253,7 @@ apps/base/open-webui/                       # NEW
 ├── kustomization.yaml
 ├── open-webui-namespace.yaml
 ├── open-webui-release.yaml
-├── open-webui-pvc.yaml                    # backup: daily, backup-engine: kopia
+├── open-webui-pvc.yaml                    # backed up daily (now by kopiur)
 ├── open-webui-ingressroute.yaml           # chat.lab.mainertoo.com
 └── open-webui-secret.sops.yaml
 
