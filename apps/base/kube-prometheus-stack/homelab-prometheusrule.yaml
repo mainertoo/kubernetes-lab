@@ -48,7 +48,7 @@ spec:
           # forward — negative result = PVC will hit 0 bytes available
           # within the 7-day horizon. The secondary `> 0.5` filter avoids
           # firing on near-empty PVCs (predict_linear is noisy at low
-          # utilization; volsync mover scratch PVCs are the usual
+          # utilization; backup mover scratch PVCs are the usual
           # false-positive source). Catches slow leaks well before the
           # 85% PVCNearFull threshold trips.
           expr: |

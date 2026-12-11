@@ -1,10 +1,6 @@
 ---
 # yaml-language-server: $schema=https://kube-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-# Phase 5b (settled) — homepage on production with label-driven volsync
-# backup. Replaces the legacy components/volsync-v2 + volsync/remote
-# pair. PVC is now owned by a static manifest in apps/base/homepage/
-# that carries `backup: daily`; ClusterPolicy `volsync-pvc-backup-
-# restore` generates the per-PVC Secret + RS + RD trio off the label.
+# Volume backups: kopiur objects next to the PVC in apps/base (docs/kopiur-backups.md).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

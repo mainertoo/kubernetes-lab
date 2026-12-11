@@ -24,9 +24,10 @@
     soak_seconds: 120
     # Pods allowed to stay Pending/unsettled (regex; matched against both
     # "namespace name ..." cluster-wide and "namespace/name STATUS" per node).
-    # Volsync movers come and go; add a known, already-understood exception
-    # explicitly on the command line, e.g. -e pending_ignore_regex='volsync-(src|dst)-|orcaslicer'
-    pending_ignore_regex: 'volsync-(src|dst)-'
+    # kopiur backup pods come and go (named <schedule>-<14-digit time>-<5 chars>);
+    # add a known, already-understood exception explicitly on the command line,
+    # e.g. -e pending_ignore_regex='-20[0-9]{12}-[a-z0-9]{5} |orcaslicer'
+    pending_ignore_regex: '-20[0-9]{12}-[a-z0-9]{5} '
     kubectl: "kubectl --context {{ kube_context }}"
     # -e kernel_hold=hold keeps nodes on their running kernel (apt-mark hold on
     # the kernel meta-packages, which also stops unattended-upgrades pulling
