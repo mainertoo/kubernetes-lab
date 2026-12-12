@@ -1,230 +1,137 @@
-Jellyfin VolSync Restore Playbook
-
-Applies to VolSync + Restic + Ceph (CephFS source → RBD restore PVC)
-
-🔁 Overview
-
-Restore flow:
-
-Scale app down
-
-Patch ReplicationDestination with restoreAsOf
-
-Delete restore PVC (if present)
-
-Reconcile restore kustomization
-
-Verify restored PVC contents
-
-Rsync restore → live PVC
-
-Scale app up
-
-Cleanup restore artifacts
-
-0. Pre-Checks
-List snapshots
-kubectl -n media logs -f job/jellyfin-restic-list
-
-
-Or manually:
-
-restic snapshots
-
-
-Identify the desired timestamp (example):
-
-2026-02-15T13:00:10Z
-
-1. Scale Application Down
-kubectl -n media scale deploy/jellyfin --replicas=0
-
-
-Confirm pod terminated:
-
-kubectl -n media get pods | grep jellyfin
-
-2. Patch Restore Target
-kubectl -n media patch replicationdestination jellyfin-restore --type=merge -p '{
-  "spec": {
-    "trigger": { "manual": "restore-asof-2026-02-15T13:00:10Z" },
-    "restic":  { "restoreAsOf": "2026-02-15T13:00:10Z" }
-  }
-}'
-
-3. Remove Existing Restore PVC (if present)
-kubectl -n media delete pvc jellyfin-restore --ignore-not-found
-
-
-If stuck terminating:
-
-kubectl -n media patch pvc jellyfin-restore --type=merge -p '{"metadata":{"finalizers":[]}}'
-
-4. Reconcile Restore Kustomization (Flux)
-flux -n flux-system reconcile kustomization jellyfin-restore --with-source
-
-
-Watch for restore PVC:
-
-kubectl -n media get pvc jellyfin-restore -w
-
-
-Wait until:
-
-STATUS: Bound
-
-5. Verify Restored Data Before Overwriting Live PVC
-
-Create inspection pod:
-
-kubectl -n media apply -f jf-restore-peek.yaml
-kubectl -n media logs jf-restore-peek
-
-
-Confirm:
-
-jellyfin.db
-
-jellyfin.db-wal
-
-reasonable disk usage (not 600K empty restore)
-
-Delete inspection pod:
-
-kubectl -n media delete pod jf-restore-peek
-
-6. Rsync Restore → Live PVC
-
-Apply rsync job:
-
-kubectl -n media apply -f jellyfin-restore-rsync.yaml
-
-
-Wait for completion:
-
-kubectl -n media wait --for=condition=complete job/jellyfin-restore-rsync --timeout=2h
-
-
-Confirm:
-
-kubectl -n media logs job/jellyfin-restore-rsync
-
-
-Look for:
-
-Done.
-
-7. Scale App Back Up
-kubectl -n media scale deploy/jellyfin --replicas=1
-
-
-Watch logs:
-
-kubectl -n media logs -f deploy/jellyfin
-
-
-Verify:
-
-Libraries visible
-
-Media plays
-
-No DB migration errors
-
-8. Cleanup Restore Artifacts
-
-Delete rsync job:
-
-kubectl -n media delete job jellyfin-restore-rsync --ignore-not-found
-
-
-Delete restore objects:
-
-kubectl -n media delete replicationdestination jellyfin-restore --ignore-not-found
-kubectl -n media delete pvc jellyfin-restore --ignore-not-found
-
-
-Remove restore kustomization from Flux parent (optional best practice).
-
-🧹 If Restic Locks Occur
-
-Symptoms:
-
-forget fails
-
-snapshot count balloons
-
-circuit breaker open
-
-Fix:
-
-kubectl -n media patch replicationsource jellyfin --type=merge -p '{"spec":{"paused":true}}'
-
-
-Run unlock:
-
-kubectl -n media apply -f jellyfin-restic-unlock.yaml
-kubectl -n media logs -f job/jellyfin-restic-unlock
-
-
-Then resume:
-
-kubectl -n media patch replicationsource jellyfin --type=merge -p '{"spec":{"paused":false}}'
-
-
-Force test sync:
-
-kubectl -n media patch replicationsource jellyfin --type=merge -p '{"spec":{"trigger":{"manual":"post-unlock-test"}}}'
-
-🔒 Recommended Operational Pattern
-
-Keep restore kustomization out of Flux by default.
-
-Only include it when needed:
-
-clusters/<cluster>/apps/media/kustomization.yaml
-
-
-Temporarily add:
-
-- ../../../apps/base/media/jellyfin/restore
-
-
-Then remove after successful restore.
-
-This prevents:
-
-restore PVC churn
-
-stuck populator pods
-
-Rancher noise
-
-accidental overwrites
-
-📌 Snapshot Retention (Expected Behavior)
-
-Current policy:
-
-Hourly: 24
-
-Daily: 7
-
-Weekly: 5
-
-Monthly: 3
-
-If snapshot count balloons:
-→ almost always restic lock failure during forget
-
-✅ End State Verification
-
-Healthy ReplicationSource should show:
-
-Result: Successful
-Waiting for next scheduled synchronization
-
-
-And no:
-
-volsync-src-jellyfin pods in Error
+# Jellyfin restore playbook
+
+Jellyfin's config volume (PVC `jellyfin` in namespace `media`, 150Gi cephfs)
+is backed up daily by kopiur. The objects are in
+[`jellyfin-kopiur.yaml`](jellyfin-kopiur.yaml); retention is 7 daily, 4 weekly
+and 12 monthly backups. The general guide, with the reasons behind each step,
+is [`docs/kopiur-backups.md`](../../../../docs/kopiur-backups.md).
+
+This page replaced the VolSync + Restic playbook on 2026-12-12. The steps are
+the general kopiur procedures with Jellyfin's names filled in. They were
+tested on production with other apps (newest backup: `memos`, 2026-11-28;
+older backup: three volumes, 2026-12-10), not yet with Jellyfin itself.
+
+## Before you start
+
+```bash
+# Backups that exist, newest last
+kubectl -n media get snapshots.kopiur.home-operations.com \
+  --sort-by=.metadata.creationTimestamp | grep jellyfin
+# The repository must be Ready
+kubectl get clusterrepository volsync
+```
+
+Media files are not on this volume. They are on the QNAP shares and are not
+touched by any step here.
+
+## Restore to the newest backup
+
+Jellyfin is down from the first command until the restore finishes. A 150Gi
+cephfs volume takes a while; watch the Restore rather than guess.
+
+```bash
+kubectl -n media scale deploy jellyfin --replicas=0
+kubectl -n media delete pvc jellyfin
+flux reconcile kustomization jellyfin          # Flux recreates the PVC from git
+kubectl -n media get restores.kopiur.home-operations.com,pvc -w
+kubectl -n media scale deploy jellyfin --replicas=1
+```
+
+The new PVC names the Restore `jellyfin`, kopiur fills it from the newest
+backup, and the PVC binds when the restore has finished.
+
+To keep the current data until the restore is checked, set the old volume to
+`Retain` before deleting the PVC, and back to `Delete` (or remove the PV) when
+you are satisfied:
+
+```bash
+PV=$(kubectl -n media get pvc jellyfin -o jsonpath='{.spec.volumeName}')
+kubectl patch pv "$PV" -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
+```
+
+If the PVC stays `Pending`, the Restore found no backup or failed. That is
+intended (an empty volume would hide the problem). Fix the cause, then delete
+the PVC again; a failed Restore is retried only for a new PVC.
+
+## Restore an older backup
+
+The Restore in git always takes the newest backup. For an older one, restore
+it into a second volume, look at it, and copy it over the live volume.
+
+1. Pick the backup: a `Snapshot` name from the list above, named
+   `jellyfin-<YYYYMMDDHHMMSS>` (or `jellyfin-adopted-...` for a backup that
+   VolSync made before the move to kopiur).
+2. Create the second volume. These objects are applied by hand, so the repo
+   rule against `kubectl apply` needs the owner's approval first.
+
+   ```yaml
+   apiVersion: kopiur.home-operations.com/v1alpha1
+   kind: Restore
+   metadata:
+     name: jellyfin-restore
+     namespace: media
+   spec:
+     mover:
+       securityContext:
+         runAsUser: 1000
+         runAsGroup: 1000
+       podSecurityContext:
+         fsGroup: 1000
+     credentialProjection:
+       enabled: true
+     source:
+       snapshotRef:
+         name: <Snapshot name from step 1>
+     target:
+       populator: {}
+     policy:
+       onMissingSnapshot: Fail
+       waitTimeout: 10m
+   ---
+   apiVersion: v1
+   kind: PersistentVolumeClaim
+   metadata:
+     name: jellyfin-restore
+     namespace: media
+   spec:
+     accessModes: [ReadWriteMany]
+     storageClassName: cephfs
+     dataSourceRef:
+       apiGroup: kopiur.home-operations.com
+       kind: Restore
+       name: jellyfin-restore
+     resources:
+       requests:
+         storage: 150Gi
+   ```
+
+3. Wait for PVC `jellyfin-restore` to be `Bound`, then check its contents
+   (the database under `data/`, a plausible total size) from a throwaway pod
+   that mounts it read-only.
+4. Copy it over the live volume with Jellyfin stopped.
+   [`jellyfin-restore-rsync.yaml`](jellyfin-restore-rsync.yaml) is a Job that
+   mounts `jellyfin-restore` and `jellyfin` and runs `rsync --delete` from the
+   first to the second. It overwrites the live data.
+
+   ```bash
+   kubectl -n media scale deploy jellyfin --replicas=0
+   kubectl -n media apply -f apps/base/media/jellyfin/jellyfin-restore-rsync.yaml
+   kubectl -n media wait --for=condition=complete job/jellyfin-restore-rsync --timeout=2h
+   kubectl -n media logs job/jellyfin-restore-rsync | tail
+   kubectl -n media scale deploy jellyfin --replicas=1
+   ```
+
+5. Check Jellyfin (libraries visible, media plays, no database migration
+   errors in `kubectl -n media logs deploy/jellyfin`), then clean up:
+
+   ```bash
+   kubectl -n media delete job jellyfin-restore-rsync
+   kubectl -n media delete pvc jellyfin-restore
+   kubectl -n media delete restores.kopiur.home-operations.com jellyfin-restore
+   ```
+
+## If backups are failing
+
+See "Check that backups run" and "Things that have gone wrong" in
+[`docs/kopiur-backups.md`](../../../../docs/kopiur-backups.md). The alerts are
+`KopiurBackupStale`, `KopiurLastBackupFailed` and `KopiurSnapshotFailed`.
