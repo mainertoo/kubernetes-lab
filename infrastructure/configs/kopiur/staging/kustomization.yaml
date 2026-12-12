@@ -7,6 +7,5 @@ kind: Kustomization
 resources:
   - kopiur-repository-secret.sops.yaml
   - clusterrepository.yaml
-  # VolSync's repository, attached for the adoption test.
-  - kopiur-volsync-repository-secret.sops.yaml
-  - clusterrepository-volsync.yaml
+  # The adopted VolSync repository (ClusterRepository volsync, bucket
+  # volsync-staging) was removed 2026-12-12 with its only consumer, volsync-test.
