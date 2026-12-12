@@ -1,0 +1,53 @@
+# ecobee_nightly_clear_hold.yaml — HA package: clear any ecobee temperature hold at 23:00.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# Both thermostats (Main Floor EB-STATE5, Studio ecobee3 lite) are paired through
+# HomeKit Controller, NOT the ecobee cloud integration — so there is no
+# ecobee.resume_program service. HomeKit exposes per-thermostat:
+#   select.<t>_current_mode  — home / sleep / away while the schedule is in control;
+#                              goes `unknown` when a hold overrides it (observed: manual
+#                              setpoint changes flip it to unknown until the next
+#                              schedule change)
+#   button.<t>_clear_hold    — ecobee "resume schedule"
+#
+# At 23:00, for each thermostat that is online, not `off`, and whose current_mode is not
+# one of home/sleep/away (i.e. on hold), press clear_hold so the schedule (sleep comfort
+# setting) takes over. Thermostats running their schedule are left alone.
+# Limit: right after an HA restart current_mode can read `unknown` before the first poll;
+# pressing clear_hold with no hold is harmless.
+# ─────────────────────────────────────────────────────────────────────────────
+
+automation:
+  - id: ecobee_nightly_clear_hold
+    alias: "Thermostats — clear ecobee hold at 11 pm"
+    description: >-
+      At 23:00, resume the ecobee schedule on any thermostat that has a temperature hold
+      (current mode not home/sleep/away). Skips thermostats that are off or unavailable.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "23:00:00"
+    variables:
+      thermostats:
+        - climate: climate.main_floor
+          mode: select.main_floor_current_mode
+          button: button.main_floor_clear_hold
+        - climate: climate.studio
+          mode: select.studio_current_mode
+          button: button.studio_clear_hold
+      held_buttons: >-
+        {{ thermostats
+           | selectattr('climate', 'is_state', ['heat', 'cool', 'heat_cool', 'auto'])
+           | rejectattr('mode', 'is_state', ['home', 'sleep', 'away', 'unavailable'])
+           | map(attribute='button') | list }}
+    actions:
+      - if: "{{ held_buttons | count == 0 }}"
+        then:
+          - stop: "No thermostat on hold"
+      - action: button.press
+        target:
+          entity_id: "{{ held_buttons }}"
