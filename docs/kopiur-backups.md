@@ -6,8 +6,9 @@ databases are not covered here: they use CloudNativePG
 ([`cnpg-disaster-recovery.md`](cnpg-disaster-recovery.md)).
 
 [kopiur](https://github.com/home-operations/kopiur) replaced VolSync,
-pvc-plumber and the Kyverno backup policies in December 2026. Labels on a PVC
-(`backup`, `backup-engine`) no longer do anything. The record of the
+pvc-plumber and the Kyverno backup policies in December 2026. The old PVC labels
+(`backup`, `backup-engine`) are gone from the manifests and from the live PVCs
+(removed 2026-12-11); nothing reads them. The record of the
 migration, with every test result, is the wiki page
 `backup-and-recovery/kopiur-migration`.
 
