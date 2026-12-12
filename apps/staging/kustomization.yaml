@@ -10,4 +10,5 @@ resources:
   - openemr/kustomization.yaml
   - openmrs/kustomization.yaml
   - kopiur-test/kustomization.yaml
-  - volsync-test/kustomization.yaml
+  # volsync-test (adopted VolSync repository test bed) removed 2026-12-12;
+  # the migration is finished. Record: wiki backup-and-recovery/kopiur-migration.
