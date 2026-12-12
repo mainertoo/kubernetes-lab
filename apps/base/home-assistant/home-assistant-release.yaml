@@ -154,7 +154,7 @@ spec:
                 # resurrect the deprecation repair issue on every pod restart.
                 #
                 # Those settings now live on the config PVC, which is backed up daily
-                # (backup: daily + backup-engine: kopia), so they survive a restore.
+                # by kopiur (home-assistant-kopiur.yaml), so they survive a restore.
                 # On a genuinely bare rebuild with no PVC restore, set trusted_proxies
                 # under Settings > System > Network BEFORE putting HA behind Traefik —
                 # otherwise every request appears to originate from the ingress pod IP,
