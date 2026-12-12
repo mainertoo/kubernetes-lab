@@ -13,7 +13,7 @@ spec:
         kind: HelmRepository
         name: tailscale
         namespace: tailscale
-      version: 1.106.4
+      version: 1.106.5
 
   install:
     createNamespace: true
