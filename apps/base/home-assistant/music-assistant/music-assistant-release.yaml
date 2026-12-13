@@ -1,0 +1,98 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: music-assistant
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: app-template
+    namespace: flux-system
+
+  maxHistory: 2
+
+  install:
+    createNamespace: false
+    remediation:
+      retries: 3
+
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+
+  uninstall:
+    keepHistory: false
+
+  values:
+    controllers:
+      music-assistant:
+        # hostNetwork binds 8095/8097 on the node: never run two pods at once.
+        strategy: Recreate
+        pod:
+          # Same node as Home Assistant: identical L2/mDNS reach to the AirPlay
+          # (HomePods, Apple TV, AirConnect fan speakers) and Sonos players.
+          nodeSelector:
+            kubernetes.io/hostname: mainertoo-k3s-worker-2
+        containers:
+          app:
+            image:
+              repository: ghcr.io/music-assistant/server
+              tag: 2.10.16
+            env:
+              - name: TZ
+                value: America/Los_Angeles
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8095
+                  periodSeconds: 30
+                  failureThreshold: 5
+              readiness: *probe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 8095
+                  periodSeconds: 10
+                  failureThreshold: 30
+
+    service:
+      app:
+        controller: music-assistant
+        ports:
+          http:
+            port: 8095
+
+    defaultPodOptions:
+      # Music Assistant discovers players over mDNS/SSDP and streams to them from
+      # its own IP (8097 + per-player AirPlay ports), so it needs the host network,
+      # same as Home Assistant. The ClusterIP Service still fronts 8095 for
+      # Traefik and for HA's music_assistant integration.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+
+    persistence:
+      config:
+        existingClaim: music-assistant-config
+        globalMounts:
+          - path: /data
+      # QNAP music library, READ-ONLY. Add it in MA as a "Filesystem (local disk)"
+      # provider at /media/music.
+      qnap-music:
+        type: nfs
+        server: 192.168.1.252
+        path: /QNAS/data/media/music
+        globalMounts:
+          - path: /media/music
+            readOnly: true

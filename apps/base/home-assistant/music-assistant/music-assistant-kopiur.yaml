@@ -1,0 +1,82 @@
+# Backups and restore-on-create of the music-assistant-config volume by kopiur.
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: music-assistant-config
+spec:
+  # Root mover: it reads the files whoever owns them and records their real
+  # owner and mode. Needs the privileged-movers annotation on the namespace.
+  # If the app pins a non-root user in its HelmRelease, replace this block
+  # with `inheritSecurityContextFrom: {pvcConsumer: {}}` and state that user
+  # on the Restore below (apps/base/reactive-resume is the example).
+  mover:
+    privilegedMode: true
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      runAsNonRoot: false
+  credentialProjection:
+    enabled: true
+  repository:
+    kind: ClusterRepository
+    name: volsync
+  # Pinned so the history stays in one place whatever happens to the object
+  # names. Do not change once backups exist.
+  identity:
+    username: music-assistant-config-backup
+    hostname: home-assistant
+  copyMethod: Snapshot
+  volumeSnapshotClassName: ceph-rbd-snapclass
+  sources:
+    - pvc:
+        name: music-assistant-config
+      sourcePathOverride: /data
+  retention:
+    keepDaily: 7
+    keepWeekly: 4
+    keepMonthly: 12
+---
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: music-assistant-config
+spec:
+  policyRef:
+    name: music-assistant-config
+  schedule:
+    # kopiur picks the minute from the name (H).
+    cron: "H 2 * * *"
+    # First backup as soon as the schedule exists.
+    runOnCreate: true
+---
+# Fills the PVC when the PVC is created (it is named as the PVC's
+# dataSourceRef). It does nothing while the PVC exists.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: Restore
+metadata:
+  name: music-assistant-config
+spec:
+  # The user is written out: inheriting it from the backup holds forever
+  # when no backup exists yet.
+  mover:
+    privilegedMode: true
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      runAsNonRoot: false
+  credentialProjection:
+    enabled: true
+  source:
+    fromPolicy:
+      name: music-assistant-config
+  target:
+    populator: {}
+  policy:
+    # TODO after the first backup has Succeeded: change to `Fail` and
+    # waitTimeout to 10m. `Continue` hands a brand-new app an empty volume
+    # (after waitTimeout) because it has no backup yet; left in place it
+    # would also start the app empty after a rebuild if the backups could
+    # not be found, and that would hide the problem.
+    onMissingSnapshot: Continue
+    waitTimeout: 2m

@@ -1,0 +1,27 @@
+# Wyoming is raw TCP, not HTTP, so components/gatus (HTTP status checks) doesn't
+# fit: plain TCP-connect endpoints instead, auto-discovered by the same label.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wyoming-gatus-internal-endpoint
+  labels:
+    gatus.io/enabled: "true"
+data:
+  config.yaml: |
+    endpoints:
+      - name: wyoming-piper
+        group: internal
+        url: "tcp://wyoming-piper.home-assistant.svc.cluster.local:10200"
+        interval: 1m
+        conditions:
+          - "[CONNECTED] == true"
+        alerts:
+          - type: discord
+      - name: wyoming-whisper
+        group: internal
+        url: "tcp://wyoming-whisper.home-assistant.svc.cluster.local:10300"
+        interval: 1m
+        conditions:
+          - "[CONNECTED] == true"
+        alerts:
+          - type: discord
