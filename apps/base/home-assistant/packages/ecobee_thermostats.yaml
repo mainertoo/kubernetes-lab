@@ -1,0 +1,77 @@
+# ecobee_thermostats.yaml — HA package: ecobee schedule status + nightly hold clear (Main Floor).
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# Both ecobees (Main Floor EB-STATE5, Studio ecobee3 lite) are in HA TWICE:
+#   - HomeKit Controller (LOCAL): climate.main_floor / climate.studio, temps, humidity,
+#     occupancy, the Upstairs remote sensor, select.<t>_current_mode, button.<t>_clear_hold.
+#     These are the primary, visible entities; HomeKit bridges and Assist use them.
+#   - ecobee cloud integration (added 2026-12-12, username/password login): duplicates of
+#     all of the above are HIDDEN + kept out of Assist (scripts/home-assistant/
+#     registry-overrides.yaml). Visible cloud-only extras: fan minimum on-time and the
+#     ecobee weather. Losing internet / ecobee's cloud only greys those out; the
+#     thermostats keep working locally.
+#
+# Hold detection: HomeKit's select.<t>_current_mode reads home/sleep/away while the
+# schedule is in control and `unknown` when a hold overrides it. The cloud climate's
+# preset_mode reads `temp` during a temperature hold. Either signal counts.
+# Limit: right after an HA restart current_mode can read `unknown` before the first poll,
+# so the schedule sensor may show "Hold" for a few seconds. Pressing clear_hold with no
+# hold is harmless.
+#
+# The nightly clear covers the Main Floor thermostat only; Studio is deliberately NOT
+# touched.
+# ─────────────────────────────────────────────────────────────────────────────
+
+template:
+  - sensor:
+      - unique_id: main_floor_thermostat_schedule
+        name: "Main Floor Thermostat Schedule"
+        # Local (HomeKit) only, so it keeps working without internet.
+        availability: "{{ states('climate.main_floor') not in ['unavailable', 'unknown'] }}"
+        state: >-
+          {% set m = states('select.main_floor_current_mode') %}
+          {{ m | title if m in ['home', 'sleep', 'away'] else 'Hold' }}
+        icon: >-
+          {% set m = states('select.main_floor_current_mode') %}
+          {{ {'home': 'mdi:home', 'sleep': 'mdi:sleep', 'away': 'mdi:home-export-outline'}
+             .get(m, 'mdi:hand-back-right') }}
+
+automation:
+  - id: ecobee_nightly_clear_hold
+    alias: "Main Floor thermostat — clear hold at 11 pm"
+    description: >-
+      At 23:00, resume the ecobee schedule on the Main Floor thermostat if a temperature
+      hold is active. Local HomeKit clear-hold first; then the cloud resume_program
+      (resume_all) when the cloud integration is up. Skips it when off or unavailable.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "23:00:00"
+    conditions:
+      - condition: state
+        entity_id: climate.main_floor
+        state: [heat, cool, heat_cool, auto]
+      - condition: template
+        value_template: >-
+          {{ states('select.main_floor_current_mode') not in ['home', 'sleep', 'away', 'unavailable']
+             or state_attr('climate.main_floor_hallway_main_floor', 'preset_mode') == 'temp' }}
+    actions:
+      # Local — works without internet.
+      - action: button.press
+        target:
+          entity_id: button.main_floor_clear_hold
+        continue_on_error: true
+      # Cloud — also clears stacked holds. Skipped while the integration is down.
+      - if:
+          - condition: template
+            value_template: "{{ states('climate.main_floor_hallway_main_floor') not in ['unavailable', 'unknown'] }}"
+        then:
+          - action: ecobee.resume_program
+            data:
+              entity_id: climate.main_floor_hallway_main_floor
+              resume_all: true
+            continue_on_error: true
