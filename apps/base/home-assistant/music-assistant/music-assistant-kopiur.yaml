@@ -73,10 +73,7 @@ spec:
   target:
     populator: {}
   policy:
-    # TODO after the first backup has Succeeded: change to `Fail` and
-    # waitTimeout to 10m. `Continue` hands a brand-new app an empty volume
-    # (after waitTimeout) because it has no backup yet; left in place it
-    # would also start the app empty after a rebuild if the backups could
-    # not be found, and that would hide the problem.
-    onMissingSnapshot: Continue
-    waitTimeout: 2m
+    # First backup Succeeded 2026-12-13 (music-assistant-config-20261213055610), so a
+    # missing snapshot now means something is wrong: fail instead of starting empty.
+    onMissingSnapshot: Fail
+    waitTimeout: 10m
