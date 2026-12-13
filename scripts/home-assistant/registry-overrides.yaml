@@ -290,3 +290,53 @@ entities:
     area_id: master_bedroom
     hidden_by: user
     expose: false
+  # ── ecobee thermostats (packages/ecobee_thermostats.yaml) ────────────────────
+  # Each ecobee is in HA twice: HomeKit Controller (LOCAL, primary, in the HomeKit
+  # bridges + Assist) and the ecobee cloud integration (added 2026-12-12). Every cloud
+  # entity that duplicates a local one is hidden and kept out of Assist, so the house
+  # runs on the local path and an internet/ecobee-cloud outage only greys out the
+  # cloud-only extras (fan minimum on-time, ecobee weather). Hidden ≠ disabled: the
+  # cloud climate still feeds hold detection, resume_program and the Climate dashboard.
+  sensor.main_floor_thermostat_schedule:
+    area_id: main_floor_hallway
+    expose: false
+  climate.main_floor_hallway_main_floor:
+    name: Thermostat (cloud)
+    hidden_by: user
+    expose: false
+  sensor.main_floor_hallway_main_floor_temperature:
+    name: Temperature (cloud)
+    hidden_by: user
+    expose: false
+  sensor.main_floor_hallway_main_floor_humidity:
+    name: Humidity (cloud)
+    hidden_by: user
+    expose: false
+  binary_sensor.main_floor_hallway_main_floor_occupancy:
+    name: Occupancy (cloud)
+    hidden_by: user
+    expose: false
+  binary_sensor.upstairs_hallway_upstairs_occupancy:
+    name: Occupancy (cloud)
+    hidden_by: user
+    expose: false
+  sensor.upstairs_hallway_upstairs_temperature:
+    name: Temperature (cloud)
+    hidden_by: user
+    expose: false
+  climate.studio_studio:
+    name: Thermostat (cloud)
+    hidden_by: user
+    expose: false
+  sensor.studio_studio_temperature:
+    name: Temperature (cloud)
+    hidden_by: user
+    expose: false
+  sensor.studio_studio_humidity:
+    name: Humidity (cloud)
+    hidden_by: user
+    expose: false
+  # Same location as the Main Floor one — keep a single ecobee weather visible.
+  weather.studio_studio:
+    hidden_by: user
+    expose: false
