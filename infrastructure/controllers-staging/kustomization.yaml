@@ -67,17 +67,6 @@ resources:
   - ../controllers/kopiur
 
 patches:
-  # kopiur 0.11.6 on staging first; production stays on the shared file's
-  # tag until the staging checks pass. Remove this patch when the shared tag
-  # in ../controllers/kopiur/kopiur-repository.yaml reaches 0.11.6.
-  - target:
-      kind: OCIRepository
-      name: kopiur
-      namespace: kopiur-system
-    patch: |
-      - op: replace
-        path: /spec/ref/tag
-        value: 0.11.6
   # The shared cert-manager release enables a ServiceMonitor (#600) for
   # production's Prometheus. Staging has no monitoring.coreos.com CRDs, so
   # rendering it failed every Helm upgrade and pinned staging at v1.20.2.
