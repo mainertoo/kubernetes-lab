@@ -13,11 +13,13 @@
 # airupnp discovers renderers by SSDP only (it cannot be pointed at an IP), so this host must sit on
 # the fans' L2 and its firewall must admit unicast SSDP replies (see nftables.conf).
 #
-# SSDP relay (2026-12-13): a second NIC, net1 = eth1 on vmbr0 tag=90, static 192.168.90.5/24 with NO
-# gateway (added by hand in the Proxmox UI; outside the VLAN 90 DHCP pool .6-.254). smcroute relays
-# only 239.255.255.250:1900 between eth0 and eth1 so Music Assistant (192.168.90.165) discovers the
-# fans as DLNA renderers; the UniFi policy bathroom_fans_to_music_assistant lets the fans answer it
-# and pull audio. airupnp stays bound to eth0 (-b eth0:49152).
+# SSDP proxy (2026-12-13): a second NIC, net1 = eth1 on vmbr0 tag=90, static 192.168.90.5/24 with NO
+# gateway (added by hand in the Proxmox UI; outside the VLAN 90 DHCP pool .6-.254). The fans ignore
+# M-SEARCH from outside their subnet, so a plain multicast relay can't help: ssdp-proxy searches for
+# them on eth0 and answers/announces them on eth1, with their real LOCATION, so Music Assistant
+# (192.168.90.165) discovers them as DLNA renderers and then talks to them directly. The UniFi policy
+# bathroom_fans_to_music_assistant lets the fans reach MA (GENA callbacks, audio on 8097).
+# airupnp stays bound to eth0 (-b eth0:49152).
 
 - name: Provision airconnect LXC
   hosts: ct703-airconnect
@@ -31,7 +33,7 @@
   tasks:
     - name: Install packages
       ansible.builtin.apt:
-        name: [nftables, unzip, smcroute]
+        name: [nftables, unzip, python3]
         state: present
         update_cache: true
 
@@ -49,18 +51,38 @@
         enabled: true
         state: started
 
-    - name: SSDP relay config (smcroute)
-      ansible.builtin.copy:
-        src: ../files/airconnect/smcroute.conf
-        dest: /etc/smcroute.conf
-        mode: "0644"
-      notify: Restart smcroute
-
-    - name: smcroute enabled
-      ansible.builtin.systemd:
+    # Superseded by ssdp-proxy (the fans ignore off-subnet M-SEARCH). Remove once applied everywhere.
+    - name: Remove the old smcroute SSDP relay
+      ansible.builtin.apt:
         name: smcroute
+        state: absent
+        purge: true
+
+    - name: Remove smcroute config
+      ansible.builtin.file:
+        path: /etc/smcroute.conf
+        state: absent
+
+    - name: ssdp-proxy script
+      ansible.builtin.copy:
+        src: ../files/airconnect/ssdp-proxy.py
+        dest: /usr/local/bin/ssdp-proxy
+        mode: "0755"
+      notify: Restart ssdp-proxy
+
+    - name: ssdp-proxy unit
+      ansible.builtin.copy:
+        src: ../files/airconnect/ssdp-proxy.service
+        dest: /etc/systemd/system/ssdp-proxy.service
+        mode: "0644"
+      notify: Restart ssdp-proxy
+
+    - name: ssdp-proxy enabled
+      ansible.builtin.systemd:
+        name: ssdp-proxy
         enabled: true
         state: started
+        daemon_reload: true
 
     - name: airconnect system user
       ansible.builtin.user:
@@ -153,7 +175,8 @@
         state: restarted
         daemon_reload: true
 
-    - name: Restart smcroute
+    - name: Restart ssdp-proxy
       ansible.builtin.systemd:
-        name: smcroute
+        name: ssdp-proxy
         state: restarted
+        daemon_reload: true

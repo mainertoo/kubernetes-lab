@@ -172,9 +172,9 @@ resource "unifi_firewall_zone_policy" "airconnect_to_internal" {
 
 # --- Homewerks bathroom fans (LinkPlay/MUZO UPnP renderers) -> Music Assistant.
 #     MA (hostNetwork, pinned to k3s worker-2 = 192.168.90.165) discovers them as DLNA
-#     renderers through the SSDP relay on CT 703 (eth1 = 192.168.90.5). The fans then
-#     need IoT->Internal to MA only: unicast SSDP replies (UDP, from an ephemeral port),
-#     GENA event callbacks (TCP) and pulling the audio stream (TCP 8097). Matched by
+#     renderers through ssdp-proxy on CT 703 (eth1 = 192.168.90.5; the fans ignore
+#     off-subnet M-SEARCH). The fans then need IoT->Internal to MA only: GENA event
+#     callbacks (TCP) and pulling the audio stream (TCP 8097). Matched by
 #     the fans' MACs, destination pinned to MA's node IP. Wiki smart-home/devices/bathroom-fans-homewerks.
 resource "unifi_firewall_zone_policy" "bathroom_fans_to_music_assistant" {
   name   = "Bathroom fans to Music Assistant (DLNA)"
