@@ -17,9 +17,10 @@ spec:
   routes:
     - match: Host(`music-assistant.lab.mainertoo.com`)
       kind: Rule
-      middlewares:
-        - name: authentik-sso
-          namespace: traefik-system
+      # No authentik-sso: Music Assistant 2.10 has mandatory built-in login (own
+      # accounts / "Sign in with Home Assistant"). Forward-auth in front would mean
+      # two logins, overwrite the Authorization header the app may use, and block
+      # the non-browser MA apps. Internal-only *.lab host (LAN/tailnet).
       services:
         - name: music-assistant
           port: 8095
