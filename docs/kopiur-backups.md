@@ -106,8 +106,9 @@ day's scheduled one.
 
 ## Restore a volume to its newest backup
 
-Tested on production with `memos` (2026-11-28; the app was down for under a
-minute).
+Tested on production with `memos` (2026-11-28), `mealie` (2026-12-13, 33 MB:
+app back after 27 seconds) and `jellyfin` (2026-12-13, 22 GB: 9 minutes). The
+restored data was identical each time. Expect roughly 2.3 GB per minute.
 
 ```bash
 kubectl -n <ns> scale deploy <app> --replicas=0

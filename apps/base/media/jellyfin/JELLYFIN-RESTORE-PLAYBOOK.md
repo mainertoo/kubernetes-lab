@@ -7,9 +7,14 @@ and 12 monthly backups. The general guide, with the reasons behind each step,
 is [`docs/kopiur-backups.md`](../../../../docs/kopiur-backups.md).
 
 This page replaced the VolSync + Restic playbook on 2026-12-12. The steps are
-the general kopiur procedures with Jellyfin's names filled in. They were
-tested on production with other apps (newest backup: `memos`, 2026-11-28;
-older backup: three volumes, 2026-12-10), not yet with Jellyfin itself.
+the general kopiur procedures with Jellyfin's names filled in. Both were run
+on Jellyfin itself on 2026-12-13 (22 GB, about 77,000 files):
+
+- Newest backup onto the live volume: the restore took 9 minutes, Jellyfin was
+  down about 10 minutes in all, and the data came back identical.
+- Older backup (2026-08-31) into a second volume, steps 1 to 3: 10 minutes,
+  database intact. Steps 4 and 5 (the rsync Job that overwrites the live
+  volume) have not been run.
 
 ## Before you start
 
@@ -26,8 +31,14 @@ touched by any step here.
 
 ## Restore to the newest backup
 
-Jellyfin is down from the first command until the restore finishes. A 150Gi
-cephfs volume takes a while; watch the Restore rather than guess.
+Jellyfin is down from the first command until the restore finishes, about 10
+minutes for 22 GB (roughly 2.3 GB per minute). Watch the Restore rather than
+the clock.
+
+The newest backup is from the 02:00 hour, so anything Jellyfin recorded since
+then (watch history, new metadata) is lost. To lose nothing, stop Jellyfin
+first and take a backup before deleting the PVC ("Back up now" in the general
+guide); it takes about 2 minutes.
 
 ```bash
 kubectl -n media scale deploy jellyfin --replicas=0
