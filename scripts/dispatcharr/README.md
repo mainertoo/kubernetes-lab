@@ -59,6 +59,20 @@ sources for failover. Edit the block definitions at the top to taste, then:
 existing channels by name — so it can't disturb your other profiles (News/Sports/MLB/…).
 Channel ids are written back into `core.yaml` on commit for idempotent re-apply.
 
+Dispatcharr switches every **new** channel on in **every** profile. Under `--isolate`,
+`apply` therefore also switches the channels it just created off in all other profiles.
+
+## NFL lineup
+
+`nfl.yaml` is the `NFL` profile (51 channels): NFL Network / RedZone / NFL Channel
+(700–702), the weekly game slots `NFL Game 01–16` (710–725, each with its SD stream as
+failover) and the 32 team channels (730–761, both providers merged by `tvg_id`).
+
+RedZone and the 16 game slots are also part of **Core**: they are appended, with their
+ids, at the end of `core.yaml`. `curate_core.py` does not know about them, so after
+regenerating `core.yaml` copy those 17 entries back from `nfl.yaml` before applying, or
+the `--isolate` roster step will drop them from Core.
+
 ## EPG guide data + logos (important)
 
 The REST API create does **not** auto-link EPG/logos like the UI does. After

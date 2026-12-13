@@ -1369,3 +1369,159 @@ channels:
   - 2
   - 3
   id: 633
+- name: NFL RedZone
+  number: 701
+  group: Sports | NFL
+  tvg_id: NFLRedZone.us
+  streams:
+  - 13020
+  - 15990
+  - 10189
+  - 13021
+  - 32564
+  enabled: true
+  id: 635
+- name: NFL Game 01
+  number: 710
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17961
+  - 32565
+  enabled: true
+  id: 637
+- name: NFL Game 02
+  number: 711
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17962
+  - 32566
+  enabled: true
+  id: 638
+- name: NFL Game 03
+  number: 712
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17963
+  - 32567
+  enabled: true
+  id: 639
+- name: NFL Game 04
+  number: 713
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17964
+  - 32568
+  enabled: true
+  id: 640
+- name: NFL Game 05
+  number: 714
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17965
+  - 32569
+  enabled: true
+  id: 641
+- name: NFL Game 06
+  number: 715
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17966
+  - 32570
+  enabled: true
+  id: 642
+- name: NFL Game 07
+  number: 716
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17967
+  - 32571
+  enabled: true
+  id: 643
+- name: NFL Game 08
+  number: 717
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17968
+  - 32572
+  enabled: true
+  id: 644
+- name: NFL Game 09
+  number: 718
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17969
+  - 32573
+  enabled: true
+  id: 645
+- name: NFL Game 10
+  number: 719
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17970
+  - 32574
+  enabled: true
+  id: 646
+- name: NFL Game 11
+  number: 720
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17971
+  - 32575
+  enabled: true
+  id: 647
+- name: NFL Game 12
+  number: 721
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17972
+  - 32576
+  enabled: true
+  id: 648
+- name: NFL Game 13
+  number: 722
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17973
+  - 32577
+  enabled: true
+  id: 649
+- name: NFL Game 14
+  number: 723
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17974
+  - 32578
+  enabled: true
+  id: 650
+- name: NFL Game 15
+  number: 724
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17975
+  - 32579
+  enabled: true
+  id: 651
+- name: NFL Game 16
+  number: 725
+  group: Sports | NFL Games
+  tvg_id: BossSports.NFL.19
+  streams:
+  - 17976
+  - 32580
+  enabled: true
+  id: 652

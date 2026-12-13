@@ -240,6 +240,7 @@ def cmd_apply(c: Client, a):
     existing = {ch["name"]: ch["id"] for ch in c.paginate("/api/channels/channels/")}
     gcache: dict = {}
     assigned_ids: list[int] = []
+    new_ids: list[int] = []
     created = updated = 0
 
     print(f"{'COMMIT' if commit else 'DRY-RUN'}: profile '{profile_name}', "
@@ -272,6 +273,7 @@ def cmd_apply(c: Client, a):
                 res = c.post("/api/channels/channels/", payload)
                 cid = res["id"]
                 ch["id"] = cid  # write back for exact re-apply
+                new_ids.append(cid)
             created += 1
         if isinstance(cid, int):
             assigned_ids.append(cid)
@@ -294,6 +296,19 @@ def cmd_apply(c: Client, a):
         )
         print(f"  = profile '{profile_name}': {len(want)} enabled, "
               f"{len(all_ids) - len(want)} disabled")
+        # Dispatcharr also enables every NEW channel in EVERY other profile. Under
+        # --isolate the channels belong to this profile only, so switch the ones we
+        # just created off everywhere else (pre-existing memberships are left alone).
+        if a.isolate and new_ids:
+            for name, other in profiles.items():
+                if other == pid:
+                    continue
+                c.patch(
+                    f"/api/channels/profiles/{other}/channels/bulk-update/",
+                    {"channels": [{"channel_id": i, "enabled": False} for i in new_ids]},
+                )
+            print(f"  = {len(new_ids)} new channels disabled in "
+                  f"{len(profiles) - (1 if profile_name in profiles else 0)} other profiles")
         Path(a.spec).write_text(
             yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, width=200)
         )

@@ -1,0 +1,466 @@
+profile: NFL
+channels:
+- name: NFL Network
+  number: 700
+  group: Sports | NFL
+  tvg_id: NFLNetwork.us
+  streams:
+  - 13019
+  - 15989
+  - 10182
+  - 15642
+  - 2627
+  enabled: true
+  id: 634
+- name: NFL RedZone
+  number: 701
+  group: Sports | NFL
+  tvg_id: NFLRedZone.us
+  streams:
+  - 13020
+  - 15990
+  - 10189
+  - 13021
+  - 32564
+  enabled: true
+  id: 635
+- name: NFL Channel
+  number: 702
+  group: Sports | NFL
+  tvg_id: NFLChannel.peacocktv
+  streams:
+  - 15988
+  enabled: true
+  id: 636
+- name: NFL Game 01
+  number: 710
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17961
+  - 32565
+  enabled: true
+  id: 637
+- name: NFL Game 02
+  number: 711
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17962
+  - 32566
+  enabled: true
+  id: 638
+- name: NFL Game 03
+  number: 712
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17963
+  - 32567
+  enabled: true
+  id: 639
+- name: NFL Game 04
+  number: 713
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17964
+  - 32568
+  enabled: true
+  id: 640
+- name: NFL Game 05
+  number: 714
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17965
+  - 32569
+  enabled: true
+  id: 641
+- name: NFL Game 06
+  number: 715
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17966
+  - 32570
+  enabled: true
+  id: 642
+- name: NFL Game 07
+  number: 716
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17967
+  - 32571
+  enabled: true
+  id: 643
+- name: NFL Game 08
+  number: 717
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17968
+  - 32572
+  enabled: true
+  id: 644
+- name: NFL Game 09
+  number: 718
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17969
+  - 32573
+  enabled: true
+  id: 645
+- name: NFL Game 10
+  number: 719
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17970
+  - 32574
+  enabled: true
+  id: 646
+- name: NFL Game 11
+  number: 720
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17971
+  - 32575
+  enabled: true
+  id: 647
+- name: NFL Game 12
+  number: 721
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17972
+  - 32576
+  enabled: true
+  id: 648
+- name: NFL Game 13
+  number: 722
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17973
+  - 32577
+  enabled: true
+  id: 649
+- name: NFL Game 14
+  number: 723
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17974
+  - 32578
+  enabled: true
+  id: 650
+- name: NFL Game 15
+  number: 724
+  group: Sports | NFL Games
+  tvg_id: ''
+  streams:
+  - 17975
+  - 32579
+  enabled: true
+  id: 651
+- name: NFL Game 16
+  number: 725
+  group: Sports | NFL Games
+  tvg_id: BossSports.NFL.19
+  streams:
+  - 17976
+  - 32580
+  enabled: true
+  id: 652
+- name: Arizona Cardinals
+  number: 730
+  group: Sports | NFL Teams
+  tvg_id: ArizonaCardinals.nfl
+  streams:
+  - 21494
+  - 10161
+  enabled: true
+  id: 653
+- name: Atlanta Falcons
+  number: 731
+  group: Sports | NFL Teams
+  tvg_id: AtlantaFalcons.nfl
+  streams:
+  - 21495
+  - 10162
+  enabled: true
+  id: 654
+- name: Baltimore Ravens
+  number: 732
+  group: Sports | NFL Teams
+  tvg_id: BaltimoreRavens.nfl
+  streams:
+  - 21496
+  - 10163
+  enabled: true
+  id: 655
+- name: Buffalo Bills
+  number: 733
+  group: Sports | NFL Teams
+  tvg_id: BuffaloBills.nfl
+  streams:
+  - 21497
+  - 10164
+  enabled: true
+  id: 656
+- name: Carolina Panthers
+  number: 734
+  group: Sports | NFL Teams
+  tvg_id: CarolinaPanthers.nfl
+  streams:
+  - 21498
+  - 10165
+  enabled: true
+  id: 657
+- name: Chicago Bears
+  number: 735
+  group: Sports | NFL Teams
+  tvg_id: ChicagoBears.nfl
+  streams:
+  - 21499
+  - 10166
+  enabled: true
+  id: 658
+- name: Cincinnati Bengals
+  number: 736
+  group: Sports | NFL Teams
+  tvg_id: CincinnatiBengals.nfl
+  streams:
+  - 21500
+  - 10167
+  enabled: true
+  id: 659
+- name: Cleveland Browns
+  number: 737
+  group: Sports | NFL Teams
+  tvg_id: ClevelandBrowns.nfl
+  streams:
+  - 21501
+  - 10168
+  enabled: true
+  id: 660
+- name: Dallas Cowboys
+  number: 738
+  group: Sports | NFL Teams
+  tvg_id: DallasCowboys.nfl
+  streams:
+  - 21502
+  - 10169
+  enabled: true
+  id: 661
+- name: Denver Broncos
+  number: 739
+  group: Sports | NFL Teams
+  tvg_id: DenverBroncos.nfl
+  streams:
+  - 21503
+  - 10170
+  enabled: true
+  id: 662
+- name: Detroit Lions
+  number: 740
+  group: Sports | NFL Teams
+  tvg_id: DetroitLions.nfl
+  streams:
+  - 21504
+  - 10171
+  enabled: true
+  id: 663
+- name: Green Bay Packers
+  number: 741
+  group: Sports | NFL Teams
+  tvg_id: GreenBayPackers.nfl
+  streams:
+  - 21505
+  - 10172
+  enabled: true
+  id: 664
+- name: Houston Texans
+  number: 742
+  group: Sports | NFL Teams
+  tvg_id: HoustonTexans.nfl
+  streams:
+  - 21506
+  - 10173
+  enabled: true
+  id: 665
+- name: Indianapolis Colts
+  number: 743
+  group: Sports | NFL Teams
+  tvg_id: IndianapolisColts.nfl
+  streams:
+  - 21507
+  - 10174
+  enabled: true
+  id: 666
+- name: Jacksonville Jaguars
+  number: 744
+  group: Sports | NFL Teams
+  tvg_id: JacksonvilleJaguars.nfl
+  streams:
+  - 21508
+  - 10175
+  enabled: true
+  id: 667
+- name: Kansas City Chiefs
+  number: 745
+  group: Sports | NFL Teams
+  tvg_id: KansasCityChiefs.nfl
+  streams:
+  - 21509
+  - 10176
+  enabled: true
+  id: 668
+- name: Las Vegas Raiders
+  number: 746
+  group: Sports | NFL Teams
+  tvg_id: LasVegasRaiders.nfl
+  streams:
+  - 21510
+  - 10177
+  enabled: true
+  id: 669
+- name: Los Angeles Chargers
+  number: 747
+  group: Sports | NFL Teams
+  tvg_id: LosAngelesChargers.nfl
+  streams:
+  - 21511
+  - 10178
+  enabled: true
+  id: 670
+- name: Los Angeles Rams
+  number: 748
+  group: Sports | NFL Teams
+  tvg_id: LosAngelesRams.nfl
+  streams:
+  - 21512
+  - 10179
+  enabled: true
+  id: 671
+- name: Miami Dolphins
+  number: 749
+  group: Sports | NFL Teams
+  tvg_id: MiamiDolphins.nfl
+  streams:
+  - 21513
+  - 10180
+  enabled: true
+  id: 672
+- name: Minnesota Vikings
+  number: 750
+  group: Sports | NFL Teams
+  tvg_id: MinnesotaVikings.nfl
+  streams:
+  - 21514
+  - 10181
+  enabled: true
+  id: 673
+- name: New England Patriots
+  number: 751
+  group: Sports | NFL Teams
+  tvg_id: NewEnglandPatriots.nfl
+  streams:
+  - 21515
+  - 10183
+  enabled: true
+  id: 674
+- name: New Orleans Saints
+  number: 752
+  group: Sports | NFL Teams
+  tvg_id: NewOrleansSaints.nfl
+  streams:
+  - 21516
+  - 10184
+  enabled: true
+  id: 675
+- name: New York Giants
+  number: 753
+  group: Sports | NFL Teams
+  tvg_id: NewYorkGiants.nfl
+  streams:
+  - 21517
+  - 10185
+  enabled: true
+  id: 676
+- name: New York Jets
+  number: 754
+  group: Sports | NFL Teams
+  tvg_id: NewYorkJets.nfl
+  streams:
+  - 21518
+  - 10186
+  enabled: true
+  id: 677
+- name: Philadelphia Eagles
+  number: 755
+  group: Sports | NFL Teams
+  tvg_id: PhiladelphiaEagles.nfl
+  streams:
+  - 21519
+  - 10187
+  enabled: true
+  id: 678
+- name: Pittsburgh Steelers
+  number: 756
+  group: Sports | NFL Teams
+  tvg_id: PittsburghSteelers.nfl
+  streams:
+  - 21520
+  - 10188
+  enabled: true
+  id: 679
+- name: San Francisco 49ers
+  number: 757
+  group: Sports | NFL Teams
+  tvg_id: SanFrancisco49ers.nfl
+  streams:
+  - 21521
+  - 10190
+  enabled: true
+  id: 680
+- name: Seattle Seahawks
+  number: 758
+  group: Sports | NFL Teams
+  tvg_id: SeattleSeahawks.nfl
+  streams:
+  - 21522
+  - 10191
+  enabled: true
+  id: 681
+- name: Tampa Bay Buccaneers
+  number: 759
+  group: Sports | NFL Teams
+  tvg_id: TampaBayBuccaneers.nfl
+  streams:
+  - 21523
+  - 10192
+  enabled: true
+  id: 682
+- name: Tennessee Titans
+  number: 760
+  group: Sports | NFL Teams
+  tvg_id: TennesseeTitans.nfl
+  streams:
+  - 21524
+  - 10193
+  enabled: true
+  id: 683
+- name: Washington Commanders
+  number: 761
+  group: Sports | NFL Teams
+  tvg_id: WashingtonCommanders.nfl
+  streams:
+  - 21525
+  - 10194
+  enabled: true
+  id: 684
