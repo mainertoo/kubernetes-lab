@@ -170,6 +170,25 @@ resource "unifi_firewall_zone_policy" "airconnect_to_internal" {
   destination = { zone_id = data.unifi_firewall_zone.internal.id }
 }
 
+# --- Homewerks bathroom fans (LinkPlay/MUZO UPnP renderers) -> Music Assistant.
+#     MA (hostNetwork, pinned to k3s worker-2 = 192.168.90.165) discovers them as DLNA
+#     renderers through the SSDP relay on CT 703 (eth1 = 192.168.90.5). The fans then
+#     need IoT->Internal to MA only: unicast SSDP replies (UDP, from an ephemeral port),
+#     GENA event callbacks (TCP) and pulling the audio stream (TCP 8097). Matched by
+#     the fans' MACs, destination pinned to MA's node IP. Wiki smart-home/devices/bathroom-fans-homewerks.
+resource "unifi_firewall_zone_policy" "bathroom_fans_to_music_assistant" {
+  name   = "Bathroom fans to Music Assistant (DLNA)"
+  action = "ALLOW"
+  source = {
+    zone_id = unifi_firewall_zone.iot.id
+    client_macs = [
+      "00:22:6c:0a:b2:ec", # Master Bathroom fan (192.168.20.70)
+      "00:22:6c:2c:79:32", # Main Bathroom fan (192.168.20.247)
+    ]
+  }
+  destination = { zone_id = data.unifi_firewall_zone.internal.id, ips = ["192.168.90.165"] }
+}
+
 locals {
   # Traefik's MetalLB address (metallb-system/mainertoo-l2-pool 192.168.90.180-.199).
   # Everything on *.lab.mainertoo.com is fronted here, so this one host is all a
