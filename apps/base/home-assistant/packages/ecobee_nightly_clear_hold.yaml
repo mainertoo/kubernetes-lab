@@ -1,0 +1,44 @@
+# ecobee_nightly_clear_hold.yaml — HA package: clear any ecobee temperature hold at 23:00.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# Main Floor thermostat only (ecobee EB-STATE5, Main Floor Hallway). The Studio ecobee is
+# deliberately NOT touched.
+#
+# Paired through HomeKit Controller, which exposes:
+#   select.main_floor_current_mode — home / sleep / away while the schedule is in control;
+#                                    goes `unknown` when a hold overrides it
+#   button.main_floor_clear_hold   — ecobee "resume schedule"
+#
+# At 23:00, if the thermostat is heating/cooling and current_mode is not home/sleep/away
+# (i.e. on hold), press clear_hold so the schedule (sleep comfort setting) takes over.
+# Limit: right after an HA restart current_mode can read `unknown` before the first poll;
+# pressing clear_hold with no hold is harmless.
+# ─────────────────────────────────────────────────────────────────────────────
+
+automation:
+  - id: ecobee_nightly_clear_hold
+    alias: "Main Floor thermostat — clear hold at 11 pm"
+    description: >-
+      At 23:00, resume the ecobee schedule on the Main Floor thermostat if a temperature
+      hold is active (current mode not home/sleep/away). Skips it when off or unavailable.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "23:00:00"
+    conditions:
+      - condition: state
+        entity_id: climate.main_floor
+        state: [heat, cool, heat_cool, auto]
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: select.main_floor_current_mode
+            state: [home, sleep, away, unavailable]
+    actions:
+      - action: button.press
+        target:
+          entity_id: button.main_floor_clear_hold
