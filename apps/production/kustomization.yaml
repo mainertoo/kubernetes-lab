@@ -34,6 +34,8 @@ resources:
   - home-assistant/esphome/kustomization.yaml
   - home-assistant/matter-server/kustomization.yaml
   - home-assistant/ratgdo-logger/kustomization.yaml
+  - home-assistant/music-assistant/kustomization.yaml
+  - home-assistant/wyoming/kustomization.yaml
   - media/tracearr/
   - sparky-fitness/
   - ui-toolkit/kustomization.yaml

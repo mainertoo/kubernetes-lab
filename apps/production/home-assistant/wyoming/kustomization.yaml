@@ -1,0 +1,22 @@
+# Flux Kustomization for the Wyoming speech services (Piper TTS + faster-whisper STT).
+# Health checks are TCP endpoints in apps/base/home-assistant/wyoming/wyoming-gatus.yaml
+# (components/gatus only does HTTP).
+#
+# yaml-language-server: $schema=https://kube-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: wyoming
+  namespace: flux-system
+spec:
+  interval: 1h
+  path: ./apps/base/home-assistant/wyoming
+  targetNamespace: home-assistant
+  prune: true
+  retryInterval: 2m
+  timeout: 5m
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system

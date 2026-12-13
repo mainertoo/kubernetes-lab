@@ -1,0 +1,27 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: music-assistant-ingressroute
+  annotations:
+    gethomepage.dev/href: "https://music-assistant.lab.mainertoo.com"
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Music Assistant"
+    gethomepage.dev/description: "Music Assistant"
+    gethomepage.dev/app: music-assistant
+    gethomepage.dev/group: "Home"
+    gethomepage.dev/icon: "sh-music-assistant.png"
+spec:
+  entryPoints:
+    - websecure
+    - web
+  routes:
+    - match: Host(`music-assistant.lab.mainertoo.com`)
+      kind: Rule
+      middlewares:
+        - name: authentik-sso
+          namespace: traefik-system
+      services:
+        - name: music-assistant
+          port: 8095
+          scheme: http
+  tls: {}
