@@ -1,0 +1,83 @@
+# music_dashboard.yaml — HA package: room picker + quick-play/stop scripts for the Music dashboard.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# The "Music" sidebar dashboard (UI storage, /music-assistant) is native HA cards over the
+# Music Assistant players, so every HA user gets music without Music Assistant's own login
+# (MA's web UI only works with its login: no Supervisor ingress here). Everything acts as
+# the single MA account HA's music_assistant integration is authorised as — household
+# level, not per person. Per-person favourites/playlists need an individual MA login
+# (personal in MA 2.11+).
+#
+# input_select.music_room picks the target room; script.music_quick_play plays a media
+# item there; script.music_stop_all stops every MA player that is playing.
+# ─────────────────────────────────────────────────────────────────────────────
+
+input_select:
+  music_room:
+    name: "Music room"
+    icon: mdi:speaker
+    options:
+      - Kitchen
+      - Living Room
+      - Entertainment Room
+      - Sonos Arc
+      - Master Bathroom
+      - Main Bathroom
+
+script:
+  music_quick_play:
+    alias: "Music — quick play in the selected room"
+    icon: mdi:play-circle
+    mode: queued
+    fields:
+      media_id:
+        description: Music Assistant URI or name (e.g. library://playlist/4)
+        example: library://playlist/4
+        required: true
+        selector:
+          text:
+      media_type:
+        description: playlist, album, artist, track or radio (optional with a URI)
+        example: playlist
+        selector:
+          text:
+    variables:
+      rooms:
+        Kitchen: media_player.kitchen_kitchen
+        Living Room: media_player.living_room_living_room
+        Entertainment Room: media_player.family_room_entertainment_room
+        Sonos Arc: media_player.family_room_sonos_arc
+        Master Bathroom: media_player.master_bathroom_master_bathroom
+        Main Bathroom: media_player.main_floor_bathroom_main_bathroom
+      target_player: "{{ rooms.get(states('input_select.music_room')) }}"
+    sequence:
+      - if: "{{ target_player is none }}"
+        then:
+          - stop: "No room selected"
+      - action: music_assistant.play_media
+        target:
+          entity_id: "{{ target_player }}"
+        data:
+          media_id: "{{ media_id }}"
+          media_type: "{{ media_type | default('playlist', true) }}"
+          enqueue: replace
+
+  music_stop_all:
+    alias: "Music — stop all rooms"
+    icon: mdi:stop-circle
+    mode: single
+    sequence:
+      - variables:
+          playing: >-
+            {{ integration_entities('music_assistant')
+               | select('match', 'media_player\.')
+               | select('is_state', 'playing') | list }}
+      - if: "{{ playing | count > 0 }}"
+        then:
+          - action: media_player.media_stop
+            target:
+              entity_id: "{{ playing }}"

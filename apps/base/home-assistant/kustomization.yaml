@@ -24,6 +24,7 @@ configMapGenerator:
       - upstairs_bathroom_fan.yaml=./packages/upstairs_bathroom_fan.yaml
       - master_ceiling_fan.yaml=./packages/master_ceiling_fan.yaml
       - ecobee_thermostats.yaml=./packages/ecobee_thermostats.yaml
+      - music_dashboard.yaml=./packages/music_dashboard.yaml
 
 # Hash suffix ON so a template edit produces a new ConfigMap name, which
 # kustomizeconfig.yaml propagates into the HelmRelease and rolls the pod.
