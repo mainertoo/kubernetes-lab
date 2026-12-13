@@ -1,8 +1,126 @@
 # Skylight Family Calendar — DIY Build Plan
 
-> Status: **Planning** (2026-06-18). A self-hosted "Skylight clone" — a wall-mounted
-> touchscreen family calendar driven by Home Assistant, integrating the apps already
-> running in the homelab (Google Calendar, Grocy, Donetick, DumbDo, Immich).
+> Status: **Planning — revision 2** (2026-12-12; first written 2026-06-18). A self-hosted
+> "Skylight clone": a wall-mounted touchscreen family calendar **with a voice assistant**,
+> driven by Home Assistant and the apps already running in the homelab (Google Calendar,
+> Grocy, Donetick, DumbDo, Immich, Mealie) plus **Music Assistant**.
+>
+> **Revision 2 supersedes** the architecture diagram, "HA stays on its VM", and the open-items
+> list below — see [Revision 2](#revision-2--voice-siri-and-music-2026-12-12).
+
+## Revision 2 — voice, Siri and music (2026-12-12)
+
+Prompted by NetworkChuck's build ([video](https://www.youtube.com/watch?v=qiE3QlP8YDc),
+2026-11-30: Raspberry Pi 5 + Waveshare 27" touch, custom web app, a voice assistant via
+`linux-voice-assistant` + a Hermes agent, a "Marauder's Map" presence floor plan, drawing board).
+
+### What changed
+
+| Topic | Rev 1 (June) | Rev 2 |
+|---|---|---|
+| HA hosting | VM/HAOS | **In-cluster** (`apps/base/home-assistant`, `hostNetwork: true`) — no add-ons; side services are their own apps |
+| Voice | not planned | **Required.** Wall unit doubles as an Assist voice satellite |
+| Siri | not planned | **Second front door** to the same Assist agent (iPhone / Watch / HomePod) |
+| Music | not planned | **Music Assistant** — Apple Music + the QNAP library → HomePods, Apple TV, Sonos, the wall unit |
+| Front end | HA dashboard | HA dashboard for v1; a custom web app (and a presence floor plan) is a possible phase 2 |
+| Drawing board | markdown note card | Add a touch drawing board (most-used feature in the reference build) |
+| Compute | N100 mini PC preferred | Pi 5 + mic HAT **or** N100 + USB speakerphone — choose with the audio hardware (below) |
+| Screen | ViewSonic TD2760 (matte) | Unchanged. The Waveshare 27" from the video is glossy, Amazon US is down to third-party sellers (~$560+, Dec 2026), and it's ~$200–300 over the TD2760 |
+
+### Decision: HA is the hub for screen **and** voice
+
+```
+ Kitchen wall unit ──────────────┐        iPhone / Watch / HomePod
+  (mic + speaker, satellite)     │         "Hey Siri, Assist …"
+                                 ▼                 │ (HA Companion app shortcut)
+                 ┌──────────── HA Assist pipeline (PREFERRED) ◄──┘
+                 │ wake word (on device) → STT → agent → TTS
+                 │   agent: local intents first ("lights off" ~0.5 s, works offline)
+                 │          └─ fallback LLM: Spark vLLM, or Hermes (OpenAI-compatible :8642)
+                 │             tools = HA's LLM API → only entities exposed to Assist
+                 └───────────────────────────────────────────────
+ Wall screen: HA dashboard (calendar · chores · meals · music player · drawing · Immich idle)
+ Music Assistant ⇄ HA integration → AirPlay (HomePods, Apple TV, fan speakers) · Sonos · satellite
+```
+
+Why not a Hermes-first front end calling the HA API directly:
+- **Latency.** Every command would go through an LLM tool loop. Local intents answer
+  device commands in under a second with no LLM at all.
+- **Availability.** With the Spark or Hermes down, local intents (lights, timers) still work.
+- **Blast radius.** The Assist LLM only sees entities exposed to Assist, a list curated in
+  `scripts/home-assistant/registry-overrides.yaml` (locks, water main and the printer plug
+  are excluded). A Hermes agent holding a full HA token could do anything.
+- **Effort.** The dashboard is configuration; the apps already have HA integrations.
+
+A phase-2 custom front end can still call HA's conversation API (`/api/conversation/process`),
+so it would talk to the same agent with the same entity scope.
+
+### Siri as a front door
+
+- HA Companion app → Shortcuts **Assist** action, invoked as "Hey Siri, Assist" on iPhone /
+  Watch, or on HomePod via Personal Requests.
+- ⚠️ The shortcut **always uses HA's preferred (default) pipeline** and can't select an agent,
+  so **the LLM pipeline must be the preferred one.** Then Siri, the wall unit and the phone app
+  all share one agent. If a separate agent is ever needed, the community workaround is a
+  shortcut that dictates text → `POST /api/conversation/process` with an `agent_id` → speaks the reply.
+- ⚠️ One report says audioOS 26.4 HomePod minis wouldn't run custom shortcuts by voice. Verify
+  on our HomePods before relying on it.
+- HomeKit bridges keep handling plain Siri device commands ("turn off the kitchen lights")
+  natively. The Assist route is for questions and LLM requests.
+- Answers come back as Siri speech on the device asked; they don't show on the wall screen.
+
+### Voice pipeline components (none exist in HA today)
+
+| Piece | Choice | Where |
+|---|---|---|
+| Wake word | on-device (microWakeWord / openWakeWord) — custom name optional | satellite |
+| STT | Wyoming **faster-whisper** | Spark GPU (fast) or cluster CPU (`base-int8` is fine for commands) |
+| TTS | Wyoming **Piper** (or a nicer neural voice later) | cluster |
+| Agent | HA conversation with **"prefer handling commands locally"** + OpenAI-compatible LLM | LLM = Spark vLLM (`spark-llm.spark-egress.svc:8000/v1`) or Hermes `:8642` |
+| Satellite | OHF `linux-voice-assistant` (Pi) — appears in HA as an Assist satellite + media player | wall unit |
+
+- ⚠️ **Latency:** the agent must run with thinking disabled
+  (`chat_template_kwargs: {enable_thinking: false}`). Otherwise the model reasons before every
+  answer. The Spark's Dec-2026 Flash-Next trial (~40 tok/s) is slow for voice, and the planned
+  Qwen4-35B-A3B swap (~100+ tok/s) would help.
+- Verify which HA integration supports a custom OpenAI-compatible base URL before choosing
+  between the Spark and Hermes as the agent.
+
+### Audio hardware
+
+The reference build's ReSpeaker 2-Mic HAT and tiny speaker sounded poor in its own test, and
+it has no echo cancellation, so it can't hear you while music plays. Options:
+- **USB speakerphone** (Jabra Speak / Anker PowerConf class): hardware echo cancellation and
+  far-field mics. Works with a Pi or an N100. **Preferred**, since the unit also plays Music
+  Assistant audio.
+- **ReSpeaker HAT + a small powered speaker:** cheapest, Pi-only, no echo cancellation.
+
+### Music Assistant
+
+- **Deploy** as its own app (`new-app`): `ghcr.io/music-assistant/server`, `hostNetwork: true`
+  (AirPlay/Sonos discovery and streaming, same reason HA runs that way), config PVC on
+  ceph-rbd with `backup: daily` + `backup-engine: kopia`. Add the HA core `music_assistant` integration.
+- **Sources:**
+  - **Apple Music:** MA's provider, signed in with the Apple ID; subscription required. MA's
+    docs warn that *audio playback is not officially supported by Apple*. Treat it as best-effort.
+  - **Local library:** QNAP `192.168.1.252:/QNAS/data/media/music`, mounted **read-only**.
+    It's the same export as the `media` namespace's `qnap-media` volume.
+- **Players:** HomePod minis ×3 + Apple TV (AirPlay), Sonos Arc / Move, Homewerks fan speakers
+  (AirPlay via AirConnect), the wall-unit satellite.
+- **Voice:** "play <artist> in the kitchen" via Assist using MA's intents / `music_assistant.play_media`.
+- **Wall:** an MA player card on the dashboard. MA's own web UI is the fallback.
+
+### Revised build order
+
+1. **Voice pipeline in HA first** (no hardware needed; test from the phone's Assist and the
+   Siri shortcut): Piper + faster-whisper → LLM conversation agent → make it preferred.
+2. **Music Assistant** (deploy, Apple Music + QNAP library, HA integration, voice play).
+3. **Calendar backbone:** per-member Google Calendars + the HA integration; Donetick / Grocy /
+   Mealie integrations.
+4. **Dashboard** (calendar, chores, meals, MA player, drawing board, Immich idle).
+5. **Hardware:** screen (Tier 1) + compute + speakerphone; kiosk (Appendix A); satellite;
+   wake-on-motion (Appendix B: MQTT path; the mini PC is the MQTT client, so HA's hosting doesn't matter).
+6. *(Phase 2, optional)* custom front end / presence floor plan via HA's API.
 
 ## Goal
 
@@ -29,7 +147,7 @@ no vendor lock-in.
                  └───────────────┬─────────────────────┘
                                  │ (LAN / WiFi)
                  ┌───────────────▼─────────────────────┐
-                 │   Home Assistant (VM/HAOS — hub)      │
+                 │   Home Assistant (in-cluster — hub)   │
                  │   Lovelace "Skylight" dashboard       │
                  └──┬────────┬────────┬────────┬────────┘
                     │        │        │        │
@@ -40,7 +158,7 @@ no vendor lock-in.
              maintenance chores)
 ```
 
-HA stays on its current VM/HAOS deployment (Matter/Thread + macvlan). The touchscreen is a
+*(Rev 2: HA now runs in-cluster — see [Revision 2](#revision-2--voice-siri-and-music-2026-12-12).)* The touchscreen is a
 dumb client pointed at the HA dashboard. New supporting apps go into the K8s cluster via the
 **`new-app` skill** (two-Kustomization split + label-driven backups).
 
@@ -175,6 +293,8 @@ manage screensaver/dimming carefully.
   no dust intake behind a wall).
 
 ## Open items / next steps
+
+> Rev 2: superseded by the [revised build order](#revised-build-order). Kept for detail.
 
 1. Pick the physical mount location and confirm in-wall power + cable routing.
 2. Choose the specific 27–32" touch monitor (verify Linux USB-touch support if using a Pi/mini PC).
@@ -326,6 +446,11 @@ at an Immich shared-album slideshow URL on a longer idle timer, and DPMS-off onl
 
 ## Sources
 
+- [Skylight Calendar? I Built My Own (and It's Better) — NetworkChuck (2026-11-30)](https://www.youtube.com/watch?v=qiE3QlP8YDc) · [the-burrow](https://github.com/theNetworkChuck/the-burrow) · [linux-voice-assistant](https://github.com/OHF-Voice/linux-voice-assistant)
+- [Assist on Apple devices — Home Assistant](https://www.home-assistant.io/voice_control/apple)
+- [Talk to your HA Voice Assistant via Siri (agent workaround) — HA Community](https://community.home-assistant.io/t/talk-to-your-ha-voice-assistant-via-siri/905997)
+- [WTH can't we choose a voice pipeline on iOS/Siri Shortcuts — HA Community](https://community.home-assistant.io/t/wth-cant-we-choose-a-voice-pipeline-on-ios-siri-shortcuts/805035)
+- [Music Assistant — Apple Music provider](https://www.music-assistant.io/music-providers/apple-music/) · [HA Music Assistant integration](https://www.home-assistant.io/integrations/music_assistant)
 - [I built a Skylight calendar clone thanks to Home Assistant — XDA](https://www.xda-developers.com/i-built-a-skylight-calendar-clone-thanks-to-home-assistant/)
 - [DIY Family Calendar (Skylight) — HA Community](https://community.home-assistant.io/t/diy-family-calendar-skylight/844830)
 - [Skylight Calendar Card — HA Community](https://community.home-assistant.io/t/skylight-calendar-card-a-family-friendly-schedule-card/981221)
