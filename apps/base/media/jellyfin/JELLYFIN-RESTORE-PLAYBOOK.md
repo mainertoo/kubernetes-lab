@@ -12,9 +12,10 @@ on Jellyfin itself on 2026-12-13 (22 GB, about 77,000 files):
 
 - Newest backup onto the live volume: the restore took 9 minutes, Jellyfin was
   down about 10 minutes in all, and the data came back identical.
-- Older backup (2026-08-31) into a second volume, steps 1 to 3: 10 minutes,
-  database intact. Steps 4 and 5 (the rsync Job that overwrites the live
-  volume) have not been run.
+- Older backup into a second volume and copied over the live volume, all
+  five steps: 9 to 10 minutes to fill the second volume while Jellyfin keeps
+  running, then about 1 minute for the rsync Job. Jellyfin started cleanly on
+  the older data.
 
 ## Before you start
 
