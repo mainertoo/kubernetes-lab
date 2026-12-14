@@ -291,6 +291,13 @@ entities:
   # "Office Fan Light" rendered as "Office Fan Office Fan Light" (and went to HomeKit so).
   light.office_fan:
     name: Light
+  # The VZM31-SN wall switch's own dimmer output. Its load terminal is empty (line and
+  # load share the LINE terminal so the canopy module keeps power); the paddle drives
+  # the module over direct Zigbee bindings. This entity controls nothing — hidden and
+  # kept out of Assist so it isn't mistaken for the fan light.
+  light.office_fan_switch:
+    expose: false
+    hidden_by: user
   lock.studio_smart_door_lock:
     name: Studio Door Lock
   vacuum.dreamebot_l30_ultra:
