@@ -1,0 +1,24 @@
+# music_assistant_panel.yaml — HA package: Music Assistant as a sidebar panel, proxied by HA.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# What HA OS's MA add-on gives (a sidebar panel behind HA's own login) comes from
+# Supervisor ingress, which this in-cluster HA doesn't have. The `ingress` custom
+# integration (lovelylain/hass_ingress 1.4.0, installed by hand in
+# /config/custom_components/ingress on the config PVC) rebuilds it: the panel is
+# served at /api/ingress/music_assistant on HA's own origin, so only signed-in HA
+# users reach it and MA's saved login persists like any HA page (no cross-site iframe).
+#
+# MA still has its own login — its zero-tap ingress auth only trusts the real Supervisor
+# (172.30.32.2 + SUPERVISOR_TOKEN). With MA's "Home Assistant" provider enabled, its login
+# page offers "Sign in with Home Assistant", mapping each HA user to their own MA user.
+# ─────────────────────────────────────────────────────────────────────────────
+ingress:
+  music_assistant:
+    title: Music Assistant
+    icon: mdi:music-box-multiple
+    work_mode: ingress
+    url: http://music-assistant.home-assistant.svc.cluster.local:8095
