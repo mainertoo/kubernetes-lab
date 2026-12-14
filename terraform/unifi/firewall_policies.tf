@@ -189,6 +189,48 @@ resource "unifi_firewall_zone_policy" "bathroom_fans_to_music_assistant" {
   destination = { zone_id = data.unifi_firewall_zone.internal.id, ips = ["192.168.90.165"] }
 }
 
+# --- Music Assistant must NOT use the bathroom fans' LinkPlay HTTPS API (TCP 443).
+#     MA's WiiM/LinkPlay provider auto-discovers every `_linkplay._tcp` device (it has no
+#     per-device exclude; its only setting is extra IPs) and polls the device's HTTPS API.
+#     On these Homewerks fans (MUZO Cobblestone module) a hung TLS poll stalls the audio
+#     pipeline mid-song (glitch -> silence -> unavailable; proven 2026-12-14 via the MA
+#     pod's TCP send queue on :8097). The fans play from MA as plain DLNA players, which
+#     never touch 443. REJECT (not BLOCK) so the probe fails at once and the provider
+#     logs "not a controllable LinkPlay device" instead of waiting on a timeout.
+#     Source = k3s worker-2 (MA + HA, both hostNetwork). Nothing else there uses 443 on
+#     the fans: the HACS homewerks_smart_fan integration uses 8899/59152/49152 only.
+#     Fan IPs are UniFi fixed-IP reservations. Lets MA's WiiM provider be re-enabled for
+#     real WiiM devices. Drop this once MA's WiiM provider can exclude devices.
+#     Wiki smart-home/devices/bathroom-fans-homewerks.
+resource "unifi_firewall_zone_policy" "music_assistant_reject_fan_linkplay_https" {
+  name     = "Reject Music Assistant to bathroom fans HTTPS (LinkPlay)"
+  action   = "REJECT"
+  protocol = "tcp"
+  source = {
+    zone_id = data.unifi_firewall_zone.internal.id
+    ips     = ["192.168.90.165"] # k3s worker-2 (Music Assistant, hostNetwork)
+  }
+  destination = {
+    zone_id = unifi_firewall_zone.iot.id
+    ips = [
+      "192.168.20.70",  # Master Bathroom fan (fixed IP)
+      "192.168.20.247", # Main Bathroom fan (fixed IP)
+    ]
+    port = "443"
+  }
+}
+
+# Internal -> IoT has two custom policies; the reject must be evaluated before the
+# broad "Internal to IoT" allow, or the allow matches first and the reject never fires.
+resource "unifi_firewall_zone_policy_order" "internal_to_iot" {
+  source_zone_id      = data.unifi_firewall_zone.internal.id
+  destination_zone_id = unifi_firewall_zone.iot.id
+  before_predefined_ids = [
+    unifi_firewall_zone_policy.music_assistant_reject_fan_linkplay_https.id,
+    unifi_firewall_zone_policy.internal_to_iot.id,
+  ]
+}
+
 locals {
   # Traefik's MetalLB address (metallb-system/mainertoo-l2-pool 192.168.90.180-.199).
   # Everything on *.lab.mainertoo.com is fronted here, so this one host is all a
