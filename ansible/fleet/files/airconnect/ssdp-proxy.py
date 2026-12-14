@@ -7,7 +7,11 @@ discover them as DLNA renderers, even with multicast relayed. This proxy runs on
 CT 703, which has a leg in both VLANs:
 
   * every SEARCH_INTERVAL s it M-SEARCHes on eth0 (VLAN 20), where the fans DO answer,
-    and keeps the latest response per USN for the fans listed in FAN_UUIDS;
+    and keeps the latest response per USN for the fans listed in FAN_UUIDS. The search
+    goes to the multicast group AND unicast to each FAN_IPS address: a fan's Wi-Fi
+    multicast reception can silently die (Main Bathroom, 2026-12-14: no reply to
+    multicast M-SEARCH or mDNS from 08:05 until a power cycle) while it still answers
+    unicast M-SEARCH, so without the unicast probe it would age out of Music Assistant;
   * it answers M-SEARCH arriving on eth1 (VLAN 90) with those responses, unchanged
     (LOCATION still points at the fan, so the control point talks to the fan directly);
   * it multicasts ssdp:alive NOTIFYs for them on eth1 every NOTIFY_INTERVAL s, and
@@ -30,6 +34,9 @@ FAN_UUIDS = {                 # match by device UUID, not IP (survives re-addres
     "uuid:FF97F005-02B7-64F3-EA80-52EDFF97F005",  # Master Bathroom
     "uuid:FF97F005-9B08-61C8-C523-47B5FF97F005",  # Main Bathroom
 }
+# Unicast M-SEARCH targets (UniFi fixed-IP reservations; also nftables set fans4).
+# Matching stays by UUID above, so a wrong IP here only costs the unicast fallback.
+FAN_IPS = ("192.168.20.70", "192.168.20.247")
 SEARCH_INTERVAL = 60
 NOTIFY_INTERVAL = 60
 MAX_AGE = 300                 # what we advertise; a dead fan ages out of MA in 5 min
@@ -55,6 +62,11 @@ def search_iot(sock):
         msg = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n"
                'MAN: "ssdp:discover"\r\nMX: 2\r\nST: %s\r\n\r\n' % st).encode()
         sock.sendto(msg, GROUP)
+        for ip in FAN_IPS:
+            try:
+                sock.sendto(msg, (ip, GROUP[1]))
+            except OSError as e:  # e.g. no route while the fan is off; keep going
+                log("unicast M-SEARCH to", ip, "failed:", e)
 
 def handle_iot_response(data, addr):
     first, h = parse(data)
