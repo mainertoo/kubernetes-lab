@@ -53,12 +53,43 @@ devices:
   - comment: Garage Front Overhead Light — Meross MSS510 wall switch
     mac: "48:e1:e9:b2:d8:52"
     area: garage
+  # Outdoor 3-outlet plug used indoors for the tree. Its three outlets are child
+  # devices with no MAC (not matchable here) and their entities take the device
+  # name, so HA refuses an entity-level area: after a re-add, set the outlet
+  # devices' names (Christmas Tree / Christmas Tree Plug Outlet 2 / Angel) and
+  # area Living Room by hand.
+  - comment: Christmas Tree Plug (living room) — Meross MSS630 outdoor 3-outlet plug
+    mac: "48:e1:e9:7a:a4:0e"
+    area: living_room
+    name_by_user: Christmas Tree Plug
 
 # ── Sliding door locks ───────────────────────────────────────────────────────
 # ⚠️ Names are place-based, never numbered: Assist drops a trailing number and
 # will answer about the wrong door. See wiki 278.
 # ⚠️ The relays report intent, not bolt state — hidden and never exposed.
 entities:
+  # ── Christmas Tree Plug (Meross MSS630, added 2026-12-13) ──────────────────
+  # Outlet 1 = tree, outlet 3 = angel (both in the HomeKit Living Room bridge);
+  # outlet 2 unused (hidden). "All Outlets" is the plug's master switch.
+  switch.christmas_tree:
+    device_class: outlet
+    expose: true
+    icon: mdi:pine-tree
+  switch.angel:
+    device_class: outlet
+    expose: true
+    icon: mdi:star-shooting
+  switch.christmas_tree_plug_outlet_2:
+    device_class: outlet
+    expose: false
+    hidden_by: user
+  switch.christmas_tree_plug_all_outlets:
+    expose: false
+    icon: mdi:power-socket-us
+    name: All Outlets
+  light.christmas_tree_plug_dnd:
+    expose: false
+    name: DND mode
   binary_sensor.dining_room_sliding_door_lock_2_input_100:
     aliases:
       - Dining Room Sliding Door Position
