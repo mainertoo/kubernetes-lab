@@ -198,7 +198,37 @@ by identity and fills the volume. The full order of operations is in
 Removing the app's Flux Kustomization prunes its policy, schedule and Restore
 with everything else. The backups stay in the repository; nothing deletes them
 automatically. Take the namespace off the allow list in the same change.
-Deleting old backups from the repository is a separate, deliberate step.
+Deleting old backups from the repository is a separate, deliberate step
+(Kopia CLI, then a catalog scan, next section).
+
+## Refresh kopiur's list of backups (catalog scan)
+
+kopiur shows each backup in the repository as a `Snapshot` object. Backups it
+makes itself appear at once. Everything else (older backups, and anything
+changed with the Kopia CLI) is only read when kopiur scans the repository:
+when it first connects, when the `ClusterRepository` spec changes, and after
+a backup failure. It does not scan on a timer (`spec.catalog.periodicRefresh`
+is off by default).
+
+Ask for a scan after deleting backups with the Kopia CLI, or when an older
+backup you expect is not listed:
+
+```bash
+kubectl annotate clusterrepository volsync --overwrite \
+  kopiur.home-operations.com/catalog-scan-requested-at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+# done when scanRequestHonored shows the new value (about 10 seconds)
+kubectl get clusterrepository volsync -o jsonpath='{.status.catalog}{"\n"}'
+```
+
+The annotation is not in git, so Flux leaves it alone. A scan only changes
+the list: it removes objects whose backup is gone and adds ones it can now
+see. The scan itself deletes no backup. One scan lists at most 1,000 backups,
+newest first across all volumes, so freed rows can bring older backups of
+live volumes into view; their policies adopt them, and from then on the
+policy's retention applies to them. Run on production
+2026-12-14: 85 stale objects removed, 17 older backups adopted, nothing else
+changed.
 
 ## Things that have gone wrong
 
