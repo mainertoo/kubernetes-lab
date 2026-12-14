@@ -59,7 +59,7 @@ spec:
           main:
             image:
               repository: ghcr.io/notifiarr/notifiarr
-              tag: v0.10.0
+              tag: v0.10.1
               pullPolicy: IfNotPresent
             env:
               TZ: America/Los_Angeles
