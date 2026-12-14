@@ -115,8 +115,14 @@
       ]
     },
     {
-      "description": "Ignore latest and testing tags — pin to a real version to get updates",
+      "description": "Ignore latest and testing tags — pin to a real version to get updates. The digest-tracked :latest images below are excluded here: enabled:false turns a dependency off before lookup, so a later matchUpdateTypes:digest rule can never re-enable it (that kept pocket-bridge, hermes and qidistudio on stale digests for months).",
       "matchCurrentValue": "/^(latest|testing|stable|main|master|develop)$/",
+      "matchPackageNames": [
+        "*",
+        "!docker.io/nousresearch/hermes-agent",
+        "!ghcr.io/mainertoo/pocket-bridge",
+        "!ghcr.io/mainertoo/qidistudio"
+      ],
       "enabled": false
     },
     {
