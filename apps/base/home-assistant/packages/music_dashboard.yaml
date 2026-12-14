@@ -14,6 +14,11 @@
 #
 # input_select.music_room picks the target room; script.music_quick_play plays a media
 # item there; script.music_stop_all stops every MA player that is playing.
+#
+# The bathroom fans are plain DLNA players in MA (media_player.master_bathroom /
+# main_bathroom), NOT WiiM/LinkPlay ones: MA's LinkPlay provider polls the fans' HTTPS
+# API every 30 s, and a hung TLS poll stalls the fan's audio pipeline mid-song
+# (tested 2026-12-14). With that provider off the same Apple Music test plays cleanly.
 # ─────────────────────────────────────────────────────────────────────────────
 
 input_select:
@@ -51,8 +56,8 @@ script:
         Living Room: media_player.living_room_living_room
         Entertainment Room: media_player.family_room_entertainment_room
         Sonos Arc: media_player.family_room_sonos_arc
-        Master Bathroom: media_player.master_bathroom_master_bathroom
-        Main Bathroom: media_player.main_floor_bathroom_main_bathroom
+        Master Bathroom: media_player.master_bathroom
+        Main Bathroom: media_player.main_bathroom
       target_player: "{{ rooms.get(states('input_select.music_room')) }}"
     sequence:
       - if: "{{ target_player is none }}"
