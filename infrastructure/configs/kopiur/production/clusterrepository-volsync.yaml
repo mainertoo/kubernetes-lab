@@ -120,3 +120,9 @@ spec:
     # limit: adoption can only take over the history it can see. One scan
     # lists at most 1,000 snapshots, newest first across all volumes.
     fallbackNamespace: kopiur-system
+  health:
+    # kopiur warns (IndexBlobHealth) above 1,000 index blobs by default. With
+    # 76 volumes writing every night this repository sits at 1,200 to 1,400
+    # while maintenance succeeds, so the default was always on. At 2,000 the
+    # warning only shows real growth. Informational: nothing reads it.
+    indexBlobWarnThreshold: 2000
