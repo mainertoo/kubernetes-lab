@@ -1,6 +1,7 @@
 # DUMB fsGroup workarounds — loaded via PYTHONPATH (see dumb-release.yaml).
 # 1) setgid on private directories (2.23.x); 2) group bits on private files;
-# 3) group/setgid bits on DUMB's private controller-state trees.
+# 3) group/setgid bits on DUMB's private controller-state trees;
+# 4) group owner and bits on DUMB's runtime-installation receipts.
 #
 # Kubernetes fsGroup makes the kubelet set S_ISGID on every directory of the
 # pod's volumes, so any directory DUMB creates with mode 0o700 inherits setgid
@@ -146,9 +147,64 @@ def _patch_user_management(module):
     module._repair_private_controller_tree = _repair_private_controller_tree
 
 
+# Same root cause for DUMB's runtime-installation receipts (seen 2026-12-17):
+# /config/runtime-installations must be exactly 0700 and its files 0600, owned
+# by DUMB's own uid AND gid, or utils.runtime_install_state raises "Runtime
+# installation authority is unavailable" and no service that needs an install
+# (Sonarr, Radarr, Prowlarr, Plex) starts. The kubelet's fsGroup pass turns the
+# directory into 2770 and the files into 0660 and sets their group to 1000.
+# Before each use we undo exactly that, only on entries DUMB itself owns, in
+# our fsGroup, with no world bits, without following links.
+def _restore_receipt(path, expected_type):
+    try:
+        info = os.lstat(path)
+    except OSError:
+        return
+    mode = stat.S_IMODE(info.st_mode)
+    if (
+        not expected_type(info.st_mode)
+        or info.st_uid != os.geteuid()
+        or info.st_gid not in (_FS_GROUP, os.getegid())
+        or mode & 0o007
+        or (stat.S_ISREG(info.st_mode) and info.st_nlink != 1)
+    ):
+        return
+    try:
+        if info.st_gid != os.getegid():
+            os.chown(path, -1, os.getegid(), follow_symlinks=False)
+        if mode & 0o2070:
+            os.chmod(path, mode & ~0o2070)
+    except OSError:
+        pass
+
+
+def _patch_runtime_install_state(module):
+    state = getattr(module, "RuntimeInstallState", None)
+    name = getattr(module, "ROOT_NAME", None)
+    real = getattr(state, "__init__", None)
+    if not name or real is None or getattr(real, "_fsgroup_shim", False):
+        return
+
+    def __init__(self, config_path, *args, **kwargs):
+        root = os.path.join(os.path.dirname(os.fspath(config_path)), name)
+        _restore_receipt(root, stat.S_ISDIR)
+        try:
+            if stat.S_ISDIR(os.lstat(root).st_mode):
+                for entry in os.listdir(root):
+                    _restore_receipt(os.path.join(root, entry), stat.S_ISREG)
+        except OSError:
+            pass
+        real(self, config_path, *args, **kwargs)
+
+    __init__._fsgroup_shim = True
+    __init__.__wrapped__ = real
+    state.__init__ = __init__
+
+
 _PATCHES = {
     "utils.private_files": _patch_private_files,
     "utils.user_management": _patch_user_management,
+    "utils.runtime_install_state": _patch_runtime_install_state,
 }
 
 
