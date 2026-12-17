@@ -6,6 +6,7 @@ resources:
   # exists before the CNPG cluster targets it; this layer dependsOn that.
   - obico-secret.sops.yaml
   - obico-env-configmap.yaml
+  - obico-settings-override-configmap.yaml
   - obico-media-pvc.yaml
   # Backups and restore-on-create by kopiur.
   - obico-kopiur.yaml
