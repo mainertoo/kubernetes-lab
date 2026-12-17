@@ -32,7 +32,7 @@ spec:
           app:
             image: &image
               repository: henmedia/layerling
-              tag: 1.203.0@sha256:27bab0536ec4c4d7231e52df696e26d6a7932674e279f94fb78a4311aeedee0d
+              tag: 1.204.0@sha256:102b135495fb1bcc166ec4a75374b78ff184d34c106d05a5fb758e1e50b48d46
             env:
               - name: TZ
                 value: America/Los_Angeles
