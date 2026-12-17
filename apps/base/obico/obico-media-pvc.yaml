@@ -27,4 +27,4 @@ spec:
     name: obico-media
   resources:
     requests:
-      storage: 10Gi
+      storage: 30Gi
