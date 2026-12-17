@@ -82,7 +82,24 @@ spec:
             image: *web-image
             command: ["daphne", "-b", "0.0.0.0", "-p", "3334", "config.routing:application"]
             envFrom: *env-from
-            env: *env
+            # *env plus the settings override (obico-settings-override-
+            # configmap.yaml) that turns off persistent DB connections, which
+            # leak under ASGI. PYTHONPATH keeps the image's own ":/moonraker".
+            env:
+              - name: DATABASE_URL
+                valueFrom:
+                  secretKeyRef:
+                    name: obico-db-app
+                    key: uri
+              - name: DJANGO_SECRET_KEY
+                valueFrom:
+                  secretKeyRef:
+                    name: obico-secret
+                    key: DJANGO_SECRET_KEY
+              - name: DJANGO_SETTINGS_MODULE
+                value: obico_k8s_settings
+              - name: PYTHONPATH
+                value: /obico-settings::/moonraker
             securityContext: *nobody
             # Liveness is a socket check: /hc/ queries the DB and Redis, so it
             # would restart the pod on any dependency blip. Readiness uses /hc/.
@@ -249,6 +266,14 @@ spec:
             port: 6379
 
     persistence:
+      settings-override:
+        type: configMap
+        name: obico-settings-override
+        advancedMounts:
+          obico:
+            web:
+              - path: /obico-settings
+                readOnly: true
       # Holds only the Celery beat schedule (the DB is CNPG postgres).
       data:
         type: emptyDir

@@ -1,0 +1,18 @@
+# Settings override for the web (daphne) container only.
+#
+# Upstream hard-codes `conn_max_age=600` in config/settings.py. Django does not
+# support persistent connections under ASGI: each request runs in its own
+# async context, opens a new connection and leaves it idle until garbage
+# collection, so daphne piled up 100+ idle connections and hit the CNPG
+# max_connections of 200 (2026-12-15). CONN_MAX_AGE=0 closes each connection
+# at the end of its request. The Celery container keeps the upstream value:
+# its worker threads reuse their connections normally.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: obico-settings-override
+data:
+  obico_k8s_settings.py: |
+    from config.settings import *  # noqa: F401,F403
+
+    DATABASES["default"]["CONN_MAX_AGE"] = 0  # noqa: F405
