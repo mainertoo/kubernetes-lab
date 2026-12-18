@@ -60,7 +60,7 @@ spec:
               - name: OPENROUTER_URL
                 value: http://spark-llm.spark-egress.svc.cluster.local:8000/v1/chat/completions
               - name: OPENROUTER_LABEL_MODEL
-                value: nvidia/Qwen3.6-35B-A3B-NVFP4
+                value: spark-main
               # vLLM on the Spark has no auth; the namer just requires a
               # non-empty key. Not a secret.
               - name: OPENROUTER_API_KEY

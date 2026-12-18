@@ -66,10 +66,10 @@ spec:
               - name: OPENAI_BASE_URL
                 value: http://spark-llm.spark-egress.svc.cluster.local:8000/v1
               - name: INFERENCE_TEXT_MODEL
-                value: nvidia/Qwen3.6-35B-A3B-NVFP4
+                value: spark-main
               - name: INFERENCE_CONTEXT_LENGTH
                 value: "32768"
-              # Qwen3.6 is a REASONING model: it emits a large <think> block
+              # spark-main (Qwen4) is a REASONING model: it emits a large <think> block
               # before the answer. With too small an output budget the thinking
               # exhausts it and Karakeep gets empty content ("Got no message
               # content from OpenAI") → failed/retried tag jobs. Neither
