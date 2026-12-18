@@ -44,6 +44,12 @@ spec:
               # exposure). Revisit if exposing externally.
               WEBUI_AUTH:
                 value: "false"
+              # Only Open WebUI's own address may read the API from a browser
+              # (and open the websocket). Unset means "*": any site open in
+              # the same browser could read chats, which matters more here
+              # because WEBUI_AUTH is off. Server-side callers are unaffected.
+              CORS_ALLOW_ORIGIN:
+                value: "https://chat.lab.mainertoo.com"
               # Mac-Ollama is reached via the OpenAI-compatible /v1 endpoint
               # (Phase 0c per pocket-bridge plan §5 — F6 single-mode rule).
               # Native Ollama API path explicitly disabled so the UI doesn't
