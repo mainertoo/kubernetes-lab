@@ -1,12 +1,76 @@
 # Skylight Family Calendar — DIY Build Plan
 
-> Status: **Planning — revision 2** (2026-12-12; first written 2026-06-18). A self-hosted
+> Status: **Building — revision 3** (2026-12-18; rev 2 2026-12-12; first written 2026-06-18). A self-hosted
 > "Skylight clone": a wall-mounted touchscreen family calendar **with a voice assistant**,
 > driven by Home Assistant and the apps already running in the homelab (Google Calendar,
 > Grocy, Donetick, DumbDo, Immich, Mealie) plus **Music Assistant**.
 >
+> **Revision 3** records what is live and the decisions taken after an adversarial review —
+> see [Revision 3](#revision-3--voice-live-review-decisions-2026-12-18). It overrides Revision 2
+> where they disagree.
+>
 > **Revision 2 supersedes** the architecture diagram, "HA stays on its VM", and the open-items
 > list below — see [Revision 2](#revision-2--voice-siri-and-music-2026-12-12).
+
+## Revision 3 — voice live, review decisions (2026-12-18)
+
+### Live now
+
+- **Voice pipeline (rev-2 build step 1) — done.** HA pipeline **"Home (local voice)"** is the
+  *preferred* pipeline, so the Siri Assist shortcut uses it too: STT `stt.faster_whisper`
+  (Wyoming, cluster CPU) → **prefer local intents** → fallback agent **`conversation.spark_llm`**
+  → TTS `tts.piper` (`en_US-lessac-medium`). No wake word yet (no satellite).
+- **The LLM is the DGX Spark.** HA's core **LiteLLM** integration is only a generic
+  OpenAI-compatible client (there is no LiteLLM proxy); it points straight at the Spark's vLLM,
+  `http://spark-llm.spark-egress.svc.cluster.local:8000/v1`, model alias
+  `nvidia/Qwen3.6-35B-A3B-NVFP4`. LLM API = Assist ("Device control") only; system prompt asks
+  for short plain-text replies because they are spoken. HA 2026.12 has no core OpenAI
+  integration with a custom base URL; LiteLLM is the one that does.
+- ⚠️ **Not in git:** the LiteLLM config entry, the agent and the pipeline live in HA `.storage`
+  (created through the UI/REST config flow). The HA volume backup covers them; a rebuild from
+  git alone does not. Re-create from this section if lost.
+- **Music Assistant (step 2) — done** (MA 2.11, sidebar panel, Sign in with Home Assistant).
+
+Measured agent latency (agent only, no STT/TTS): plain answers **1.5–2 s**, answers that need a
+tool call (device state, time) **~6 s**. The model always thinks before answering and HA's
+LiteLLM integration can't send `chat_template_kwargs: {enable_thinking: false}` (no
+`extra_body`). Direct vLLM test: 2.8 s thinking on vs 0.9 s off. Never change vLLM's global
+default — Hermes, Open Notebook and Karakeep share it.
+
+### Decisions (owner, 2026-12-18)
+
+| Topic | Decision |
+|---|---|
+| Sliding-door locks (`lock.sliding_door_1..5`) | **Stay voice-controllable** (exposed to Assist, so the LLM can reach them too). The front-door Yale and the 3D-printer plug stay unexposed. |
+| Build order | **Build it all at once.** The review's proposed order (security → prototype → family pilot → voice → hardware) is rejected; no family pilot gate. |
+| Launch scope | **All five apps at launch:** Google Calendar, Donetick, Grocy, Mealie, DumbDo (+ Immich idle). |
+| Family adoption | Not a design driver — build the dashboard as planned; how the family uses it is up to them. |
+| Voice latency | **Fix on the Spark side** (model/serving work on the DGX Spark), not with an HA-side proxy first. |
+
+### Adversarial review (Codex, 2026-12-18) — what we took
+
+The review read the NetworkChuck transcript, then attacked this plan. Taken:
+
+- **code-server had no auth** on HA's host network (`:8081` reachable on the node IP,
+  bypassing Authentik) — fixed by `--auth password` (PR on `fix/home-assistant-code-server-auth`).
+- **This plan was wrong about locks**: it said locks were excluded from Assist; the five
+  sliding-door locks are exposed (now a recorded decision, above).
+- **Draft dashboard bugs to fix while building** (`skylight-calendar-dashboard.yaml`):
+  the add-event button calls `calendar.create_event` with no data; chore cards lack complete
+  buttons; Grocy entity types don't match `custom-components/grocy`; Mealie creates one calendar
+  **per meal type**, not one; `auto-entities` is missing from the resources; `kiosk_mode` belongs
+  at dashboard root, not in a view.
+- **Kiosk auth:** the wall browser holds a long-lived HA session — give it a dedicated
+  non-admin HA user, never an admin login or a token in the URL.
+- **Wake-on-motion MQTT:** the mini PC needs its own Mosquitto user + topic ACL; keep the
+  password out of scripts and process arguments.
+- **Verify on each device:** Siri via the Assist shortcut (iPhone, Watch, HomePod separately);
+  speakerphone echo cancellation + music ducking with the satellite.
+- **Facts corrected:** the TD2760 is an MVA panel with a light anti-glare coating, not matte
+  IPS, and may cost more than the BOM says (re-price before buying); HA, Music Assistant and
+  Wyoming all run on worker-2 (one failure domain — accepted for now).
+
+Not taken: the reordered build, the family pilot, launching with fewer apps.
 
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
@@ -25,7 +89,7 @@ Prompted by NetworkChuck's build ([video](https://www.youtube.com/watch?v=qiE3Ql
 | Front end | HA dashboard | HA dashboard for v1; a custom web app (and a presence floor plan) is a possible phase 2 |
 | Drawing board | markdown note card | Add a touch drawing board (most-used feature in the reference build) |
 | Compute | N100 mini PC preferred | Pi 5 + mic HAT **or** N100 + USB speakerphone — choose with the audio hardware (below) |
-| Screen | ViewSonic TD2760 (matte) | Unchanged. The Waveshare 27" from the video is glossy, Amazon US is down to third-party sellers (~$560+, Dec 2026), and it's ~$200–300 over the TD2760 |
+| Screen | ViewSonic TD2760 (anti-glare MVA — see Rev 3) | Unchanged. The Waveshare 27" from the video is glossy, Amazon US is down to third-party sellers (~$560+, Dec 2026), and it's ~$200–300 over the TD2760 |
 
 ### Decision: HA is the hub for screen **and** voice
 
@@ -48,8 +112,8 @@ Why not a Hermes-first front end calling the HA API directly:
   device commands in under a second with no LLM at all.
 - **Availability.** With the Spark or Hermes down, local intents (lights, timers) still work.
 - **Blast radius.** The Assist LLM only sees entities exposed to Assist, a list curated in
-  `scripts/home-assistant/registry-overrides.yaml` (locks, water main and the printer plug
-  are excluded). A Hermes agent holding a full HA token could do anything.
+  `scripts/home-assistant/registry-overrides.yaml` (the front-door lock and the printer plug
+  are excluded; the sliding-door locks are exposed by decision — see Revision 3). A Hermes agent holding a full HA token could do anything.
 - **Effort.** The dashboard is configuration; the apps already have HA integrations.
 
 A phase-2 custom front end can still call HA's conversation API (`/api/conversation/process`),
@@ -69,7 +133,7 @@ so it would talk to the same agent with the same entity scope.
   natively. The Assist route is for questions and LLM requests.
 - Answers come back as Siri speech on the device asked; they don't show on the wall screen.
 
-### Voice pipeline components (none exist in HA today)
+### Voice pipeline components (STT/TTS/agent live since 2026-12-18 — see Revision 3)
 
 | Piece | Choice | Where |
 |---|---|---|
@@ -106,7 +170,7 @@ it has no echo cancellation, so it can't hear you while music plays. Options:
   - **Local library:** QNAP `192.168.1.252:/QNAS/data/media/music`, mounted **read-only**.
     It's the same export as the `media` namespace's `qnap-media` volume.
 - **Players:** HomePod minis ×3 + Apple TV (AirPlay), Sonos Arc / Move, Homewerks fan speakers
-  (AirPlay via AirConnect), the wall-unit satellite.
+  (DLNA via AirConnect), the wall-unit satellite.
 - **Voice:** "play <artist> in the kitchen" via Assist using MA's intents / `music_assistant.play_media`.
 - **Wall:** an MA player card on the dashboard. MA's own web UI is the fallback.
 
@@ -160,7 +224,7 @@ no vendor lock-in.
 
 *(Rev 2: HA now runs in-cluster — see [Revision 2](#revision-2--voice-siri-and-music-2026-12-12).)* The touchscreen is a
 dumb client pointed at the HA dashboard. New supporting apps go into the K8s cluster via the
-**`new-app` skill** (two-Kustomization split + label-driven backups).
+**`new-app` skill** (two-Kustomization split + kopiur backups).
 
 ## Home Assistant dashboard
 
@@ -358,7 +422,7 @@ exec chromium \
   --disable-session-crashed-bubble \
   --check-for-update-interval=31536000 \
   --autoplay-policy=no-user-gesture-required \
-  --app="https://homeassistant.lab.mainertoo.com/lovelace-family/calendar"
+  --app="https://home-assistant.lab.mainertoo.com/lovelace-family/calendar"
 ```
 
 ### 5. Auth
