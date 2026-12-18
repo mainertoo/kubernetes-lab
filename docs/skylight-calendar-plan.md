@@ -22,20 +22,31 @@
   → TTS `tts.piper` (`en_US-lessac-medium`). No wake word yet (no satellite).
 - **The LLM is the DGX Spark.** HA's core **LiteLLM** integration is only a generic
   OpenAI-compatible client (there is no LiteLLM proxy); it points straight at the Spark's vLLM,
-  `http://spark-llm.spark-egress.svc.cluster.local:8000/v1`, model alias
-  `nvidia/Qwen3.6-35B-A3B-NVFP4`. LLM API = Assist ("Device control") only; system prompt asks
-  for short plain-text replies because they are spoken. HA 2026.12 has no core OpenAI
+  `http://spark-llm.spark-egress.svc.cluster.local:8000/v1`, model **`spark-main`**
+  (Qwen4-35B-A3B NVFP4, reasoning on, since 2026-12-18). LLM API = Assist ("Device control");
+  the system prompt asks for short plain-text replies because they are spoken, tells the model
+  to search instead of answering current questions from memory, and names the home town for
+  location questions (the town is only in HA, not in this public repo).
+- **Voice tools** (package `apps/base/home-assistant/packages/web_search.yaml`, #2844 + #2847),
+  exposed to Assist so the agent can call them:
+  - `script.web_search(query)`: in-cluster Firecrawl `/v2/search` with the top 3 pages' text,
+    cleaned and capped at ~2000 characters each.
+  - `script.weather_forecast(kind)`: `weather.get_forecasts` on `weather.forecast_home`
+    (HA's own `HassGetWeather` tool only reports current conditions). HA 2026.12 has no core OpenAI
   integration with a custom base URL; LiteLLM is the one that does.
 - ⚠️ **Not in git:** the LiteLLM config entry, the agent and the pipeline live in HA `.storage`
   (created through the UI/REST config flow). The HA volume backup covers them; a rebuild from
   git alone does not. Re-create from this section if lost.
 - **Music Assistant (step 2) — done** (MA 2.11, sidebar panel, Sign in with Home Assistant).
 
-Measured agent latency (agent only, no STT/TTS): plain answers **1.5–2 s**, answers that need a
-tool call (device state, time) **~6 s**. The model always thinks before answering and HA's
-LiteLLM integration can't send `chat_template_kwargs: {enable_thinking: false}` (no
-`extra_body`). Direct vLLM test: 2.8 s thinking on vs 0.9 s off. Never change vLLM's global
-default — Hermes, Open Notebook and Karakeep share it.
+Measured agent latency with Qwen4 (agent only, no STT/TTS, 2026-12-18): plain answers and
+device or forecast tool calls **0.2–3.7 s** (0.7–2.6 s with 8 other streams on the Spark); web
+questions **6–10 s** (one with a very large result page still ~15 s). The model always reasons and
+HA's LiteLLM integration can't send `chat_template_kwargs: {enable_thinking: false}` (no
+`extra_body`); with Qwen4 that no longer matters. A separate reasoning-off model ("spark-fast",
+Qwen3.6) was tried the same day and removed: faster, but it got kitchen arithmetic and the time
+of day wrong. Never change vLLM's global default — Hermes, Open Notebook and Karakeep share it.
+The earlier Qwen3.6 figures (1.5–2 s plain, ~6 s with a tool) are superseded.
 
 ### Decisions (owner, 2026-12-18)
 
@@ -45,7 +56,8 @@ default — Hermes, Open Notebook and Karakeep share it.
 | Build order | **Build it all at once.** The review's proposed order (security → prototype → family pilot → voice → hardware) is rejected; no family pilot gate. |
 | Launch scope | **All five apps at launch:** Google Calendar, Donetick, Grocy, Mealie, DumbDo (+ Immich idle). |
 | Family adoption | Not a design driver — build the dashboard as planned; how the family uses it is up to them. |
-| Voice latency | **Fix on the Spark side** (model/serving work on the DGX Spark), not with an HA-side proxy first. |
+| Voice latency | **Fix on the Spark side** (model/serving work on the DGX Spark), not with an HA-side proxy first. Done 2026-12-18: Qwen4 `spark-main` (see "Live now"). |
+| Google Calendar | **HA's own Google Calendar integration** (Calendar REST API, an ordinary OAuth client not marked "agentic"), set up after the app integrations. Not Google's Calendar MCP server: see below. |
 
 ### Adversarial review (Codex, 2026-12-18) — what we took
 
@@ -71,6 +83,50 @@ The review read the NetworkChuck transcript, then attacked this plan. Taken:
   Wyoming all run on worker-2 (one failure domain — accepted for now).
 
 Not taken: the reordered build, the family pilot, launching with fewer apps.
+
+### Google Calendar and Google's MCP rule (checked 2026-12-18)
+
+Google made its Calendar MCP server generally available on 2026-11-24 and announced that from
+**2027-02-01** "external AI agents or similar access tools" must reach Workspace data through its
+MCP servers (or `gwscli`); agents that keep calling the REST API directly are held to Standard
+Tier quotas. Its October note says apps "that only call Google Workspace REST APIs" are not
+affected, and nothing deprecates the REST API itself.
+
+- **Sync and the dashboard:** HA's Google Calendar integration polls a few calendars through
+  the REST API: the unaffected case. The dashboard needs calendar *entities*, which only this
+  integration provides; an MCP server gives the agent tools, not entities.
+- **Voice "add an event":** the LLM asks HA, and HA calls the REST API. Google's addendum
+  covers tools "driven by an AI model", so this part is a grey area; its stated consequence is a
+  quota cap far above a family's use, not a block.
+- **Fallback:** if Google enforces against that case, move only the agent's calendar *writes* to
+  Google's Calendar MCP, attached to the agent through HA's MCP client integration (needs a
+  separate OAuth client marked agentic; Google's server asks the user to approve actions; HA's
+  support for both is unverified). The dashboard path doesn't change.
+
+Sources: [Calendar API release notes](https://developers.google.com/workspace/calendar/release-notes),
+[usage tiers](https://developers.google.com/workspace/guides/quota-usage-tiers),
+[Workspace AI Tools Addendum](https://workspace.google.com/terms/ai-tools).
+
+### Build step 3 — app integrations (in progress, 2026-12-18)
+
+- **Mealie:** HA core integration; needs a Mealie API token (Mealie login is Authentik OIDC
+  only, so a person creates it in Mealie → profile → API tokens). URL
+  `http://mealie.mealie.svc.cluster.local:9000`. Core integration, nothing to install.
+- **Grocy:** custom integration **`iamkarlson/grocy` v2.4.1**, installed via Marketplace
+  2026-12-18 (`custom-components/grocy` is unmaintained and points to this fork). Needs a Grocy
+  API key (Grocy → Manage API keys). URL `http://grocy.grocy.svc.cluster.local`, port 80. A
+  valid key works despite reverse-proxy auth (Grocy checks the key first on `/api` routes; a
+  missing or wrong key answers 500 "header is missing", not 401).
+  Grocy trusts the `X-authentik-username` header; inside the cluster that header isn't
+  checked by Traefik, so it is never used to mint keys.
+- **Donetick:** official custom integration `donetick/donetick-hass-integration` 2.0.1 (no
+  tagged releases; installed at commit `3e8cdea` via Marketplace as a custom repository,
+  2026-12-18). Needs a Donetick API token (Donetick → user settings). URL
+  `http://donetick.donetick.svc.cluster.local:2021`.
+- **Marketplace** (HA 2026.12's built-in successor to HACS, `marketplace` integration) manages
+  the custom integrations and frontend cards; GitHub is connected. HA was restarted once to
+  load the two new integrations; their setup forms are ready and wait only for the keys.
+- **Google Calendar:** after these, per the section above.
 
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
