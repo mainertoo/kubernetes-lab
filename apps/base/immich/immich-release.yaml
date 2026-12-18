@@ -50,7 +50,9 @@ spec:
             env:
               - name: TZ
                 value: America/Los_Angeles
-              - name: IMMICH_MACHINE_LEARNING_URL
+              # v4 name for the ML address (IMMICH_MACHINE_LEARNING_URL is
+              # deprecated). A setting given by env is read-only in the admin UI.
+              - name: IMMICH_CONFIG_MACHINE_LEARNING_URLS
                 value: "http://immich-ml:3003"
               - name: REDIS_HOSTNAME
                 value: "immich-redis"
@@ -223,6 +225,16 @@ spec:
               - path: /usr/src/app/upload
 
       # ML model cache (ceph-rbd).
+      # v4 asks for /cache on the server: data it can download again
+      # (reverse geocoding first), so node-local scratch that is refilled
+      # after a restart is enough.
+      server-cache:
+        type: emptyDir
+        advancedMounts:
+          server:
+            app:
+              - path: /cache
+
       model-cache:
         existingClaim: immich-model-cache
         advancedMounts:
