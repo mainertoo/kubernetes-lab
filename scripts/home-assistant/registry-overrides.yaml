@@ -68,6 +68,38 @@ devices:
 # will answer about the wrong door. See wiki 278.
 # ⚠️ The relays report intent, not bolt state — hidden and never exposed.
 entities:
+  # ── Voice agent + Skylight apps (2026-12-18) ───────────────────────────────
+  # One owner per job, so a spoken request has exactly one exposed target
+  # (docs/skylight-calendar-plan.md, Revision 3 → app roles):
+  #   shopping list + meals = Mealie · all chores = Donetick · Grocy not in HA.
+  # HA exposes every new todo entity by default, so the lists that must NOT answer
+  # to voice are declared here too. "add milk to the shopping list" is the local
+  # HassListAddItem intent, matched by NAME among exposed todo entities.
+  script.web_search:
+    expose: true
+  script.weather_forecast:
+    expose: true
+  weather.forecast_home:
+    expose: true
+  todo.shopping_list:
+    # HA's built-in list: the voice shopping list until Mealie's list exists
+    # (Mealie owns the list; Grocy was removed from HA 2026-12-18).
+    # Trap when switching: give the Mealie list the ALIAS "Shopping list", not a
+    # registry `name` — the entity has has_entity_name, so a name keeps the device
+    # prefix ("Mealie Shopping list") and "add milk to the shopping list" falls to
+    # HassShoppingListAddItem, which always writes to THIS list, exposed or not.
+    expose: true
+  calendar.kitchen_mealie_dinner:
+    aliases:
+      - Dinner
+    expose: true
+  todo.all_tasks:
+    name: Chores
+    aliases:
+      - Chore list
+    expose: true
+  todo.darcy_mainville_s_tasks:
+    expose: true    # per-member Donetick list; add each member's as they join
   # ── Christmas Tree Plug (Meross MSS630, added 2026-12-13) ──────────────────
   # Outlet 1 = tree, outlet 3 = angel (both in the HomeKit Living Room bridge);
   # outlet 2 unused (hidden). "All Outlets" is the plug's master switch.
