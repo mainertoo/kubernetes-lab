@@ -70,8 +70,8 @@ devices:
 entities:
   # ── Voice agent + Skylight apps (2026-12-18) ───────────────────────────────
   # One owner per job, so a spoken request has exactly one exposed target
-  # (docs/skylight-calendar-plan.md → Mealie ↔ Grocy overlap):
-  #   shopping list = Grocy · meals = Mealie · family chores = Donetick.
+  # (docs/skylight-calendar-plan.md, Revision 3 → app roles):
+  #   shopping list + meals = Mealie · all chores = Donetick · Grocy not in HA.
   # HA exposes every new todo entity by default, so the lists that must NOT answer
   # to voice are declared here too. "add milk to the shopping list" is the local
   # HassListAddItem intent, matched by NAME among exposed todo entities.
@@ -82,20 +82,13 @@ entities:
   weather.forecast_home:
     expose: true
   todo.shopping_list:
-    expose: true    # HA's built-in list — the voice shopping list FOR NOW (see below)
-  todo.grocy_shopping_list:
-    # NOT the voice list: grocy 2.4.1's todo raises NotImplementedError on create for
-    # the shopping list ("requires nested IDs" = a Grocy product), so "add paper
-    # towels to the shopping list" errors. Which app owns the list is undecided.
-    # Trap if it is re-exposed: use ALIASES, not `name` — the entity has
-    # has_entity_name, so a registry name still gets the device prefix ("Grocy
-    # Shopping list") and "add milk to the shopping list" falls to
-    # HassShoppingListAddItem, which always writes to HA's built-in list.
-    expose: false
-  todo.grocy_stock:
-    expose: false   # pantry stock as a todo list; the dashboard shows stock instead
-  todo.grocy_chores:
-    expose: false   # household-maintenance chores; voice "chores" = Donetick
+    # HA's built-in list: the voice shopping list until Mealie's list exists
+    # (Mealie owns the list; Grocy was removed from HA 2026-12-18).
+    # Trap when switching: give the Mealie list the ALIAS "Shopping list", not a
+    # registry `name` — the entity has has_entity_name, so a name keeps the device
+    # prefix ("Mealie Shopping list") and "add milk to the shopping list" falls to
+    # HassShoppingListAddItem, which always writes to THIS list, exposed or not.
+    expose: true
   calendar.kitchen_mealie_dinner:
     aliases:
       - Dinner

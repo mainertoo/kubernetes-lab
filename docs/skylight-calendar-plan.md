@@ -54,7 +54,8 @@ The earlier Qwen3.6 figures (1.5–2 s plain, ~6 s with a tool) are superseded.
 |---|---|
 | Sliding-door locks (`lock.sliding_door_1..5`) | **Stay voice-controllable** (exposed to Assist, so the LLM can reach them too). The front-door Yale and the 3D-printer plug stay unexposed. |
 | Build order | **Build it all at once.** The review's proposed order (security → prototype → family pilot → voice → hardware) is rejected; no family pilot gate. |
-| Launch scope | **All five apps at launch:** Google Calendar, Donetick, Grocy, Mealie, DumbDo (+ Immich idle). |
+| Launch scope | **All five apps at launch:** Google Calendar, Donetick, Grocy, Mealie, DumbDo (+ Immich idle). *Superseded 2026-12-18:* Grocy is out of HA (see "App roles", below). |
+| App roles (2026-12-18) | **Mealie owns the shopping list** as well as recipes and the meal plan; **Donetick owns all chores**, household maintenance included (label "Maintenance"). **Grocy is removed from HA** but stays deployed in the cluster: it had no data (0 products, stock, chores, list items) and its HA integration can't add free-text shopping-list items. Pantry stock and expiry tracking are dropped until someone wants them. This replaces "Mealie ↔ Grocy overlap" below. |
 | Family adoption | Not a design driver — build the dashboard as planned; how the family uses it is up to them. |
 | Voice latency | **Fix on the Spark side** (model/serving work on the DGX Spark), not with an HA-side proxy first. Done 2026-12-18: Qwen4 `spark-main` (see "Live now"). |
 | Google Calendar | **HA's own Google Calendar integration** (Calendar REST API, an ordinary OAuth client not marked "agentic"), set up after the app integrations. Not Google's Calendar MCP server: see below. |
@@ -107,25 +108,26 @@ Sources: [Calendar API release notes](https://developers.google.com/workspace/ca
 [usage tiers](https://developers.google.com/workspace/guides/quota-usage-tiers),
 [Workspace AI Tools Addendum](https://workspace.google.com/terms/ai-tools).
 
-### Build step 3 — app integrations (in progress, 2026-12-18)
+### Build step 3 — app integrations (2026-12-18)
 
-- **Mealie:** HA core integration; needs a Mealie API token (Mealie login is Authentik OIDC
-  only, so a person creates it in Mealie → profile → API tokens). URL
-  `http://mealie.mealie.svc.cluster.local:9000`. Core integration, nothing to install.
-- **Grocy:** custom integration **`iamkarlson/grocy` v2.4.1**, installed via Marketplace
-  2026-12-18 (`custom-components/grocy` is unmaintained and points to this fork). Needs a Grocy
-  API key (Grocy → Manage API keys). URL `http://grocy.grocy.svc.cluster.local`, port 80. A
-  valid key works despite reverse-proxy auth (Grocy checks the key first on `/api` routes; a
-  missing or wrong key answers 500 "header is missing", not 401).
-  Grocy trusts the `X-authentik-username` header; inside the cluster that header isn't
-  checked by Traefik, so it is never used to mint keys.
+- **Mealie:** HA core integration, connected (API token; URL
+  `http://mealie.mealie.svc.cluster.local:9000`). Seven meal-plan calendars; the dinner one
+  (alias "Dinner") is exposed to Assist. Its to-do entities support free-text items, so it can
+  own the shopping list; Mealie has no shopping list yet. ⚠️ Mealie's Authentik login was
+  found broken the same day: fix it before the family is pointed at Mealie.
 - **Donetick:** official custom integration `donetick/donetick-hass-integration` 2.0.1 (no
-  tagged releases; installed at commit `3e8cdea` via Marketplace as a custom repository,
-  2026-12-18). Needs a Donetick API token (Donetick → user settings). URL
-  `http://donetick.donetick.svc.cluster.local:2021`.
+  tagged releases; commit `3e8cdea`, via Marketplace as a custom repository), connected.
+  `todo.all_tasks` is exposed as "Chores".
+- **Grocy:** connected and then **removed from HA** the same day (entry deleted, integration
+  uninstalled). Its HA integration (`iamkarlson/grocy` 2.4.1) raises `NotImplementedError` when
+  asked to add a shopping-list item, because Grocy items need a product. Grocy itself stays
+  deployed. The iCal route added for HA (#2849) was removed again with it.
+- **Shopping list for voice:** HA's built-in `todo.shopping_list` until Mealie's list exists;
+  then the Mealie list gets the alias "Shopping list" and the built-in one is unexposed.
 - **Marketplace** (HA 2026.12's built-in successor to HACS, `marketplace` integration) manages
-  the custom integrations and frontend cards; GitHub is connected. HA was restarted once to
-  load the two new integrations; their setup forms are ready and wait only for the keys.
+  the custom integrations and frontend cards; GitHub is connected.
+- **Assist exposure** is declared in `scripts/home-assistant/registry-overrides.yaml`; HA exposes
+  every new to-do list by default, so unwanted ones are declared `expose: false` there.
 - **Google Calendar:** after these, per the section above.
 
 ## Revision 2 — voice, Siri and music (2026-12-12)
@@ -336,6 +338,9 @@ already present (just needs using). DumbPad is the only optional new deploy, and
 markdown card covers the same "leave a note" need without it.
 
 ### Mealie ↔ Grocy overlap
+
+> **Superseded 2026-12-18:** Mealie owns the shopping list and Grocy is out of HA (Revision 3 →
+> Decisions → App roles). Kept for history.
 
 Both can do recipes, meal plans, and shopping lists — keep one owner per function to avoid
 drift on the wall display:

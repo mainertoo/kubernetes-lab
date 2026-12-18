@@ -16,20 +16,6 @@ spec:
     - websecure
     - web
   routes:
-    # Grocy's iCal feed, without Authentik. Calendar clients (HA's grocy integration, a
-    # phone subscribing to the feed) fetch the URL Grocy hands out, which is built from
-    # GROCY_BASE_URL (this host), and they can't do an SSO login: through authentik-sso
-    # they got the login page's HTML. Grocy authenticates this one route by the `secret`
-    # query parameter (a special-purpose calendar key, ApiKeyAuthMiddleware), so it is
-    # still gated; a missing or wrong secret falls through to the reverse-proxy auth and
-    # gets HTTP 500. Path, not PathPrefix, so .../sharing-link (which mints that secret)
-    # stays behind SSO.
-    - match: Host(`grocy.lab.mainertoo.com`) && Path(`/api/calendar/ical`)
-      kind: Rule
-      priority: 100
-      services:
-        - name: grocy
-          port: 80
     - match: Host(`grocy.lab.mainertoo.com`)
       kind: Rule
       middlewares:
