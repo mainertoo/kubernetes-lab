@@ -82,12 +82,16 @@ entities:
   weather.forecast_home:
     expose: true
   todo.shopping_list:
-    # HA's built-in list: the voice shopping list until Mealie's list exists
-    # (Mealie owns the list; Grocy was removed from HA 2026-12-18).
-    # Trap when switching: give the Mealie list the ALIAS "Shopping list", not a
-    # registry `name` — the entity has has_entity_name, so a name keeps the device
+    expose: false   # HA's built-in list (default_config); Mealie owns the list
+  todo.kitchen_mealie_shopping_list:
+    # THE shopping list (Mealie "Shopping list", created 2026-12-18). ALIASES, not
+    # `name`: the entity has has_entity_name, so a registry name keeps the device
     # prefix ("Mealie Shopping list") and "add milk to the shopping list" falls to
-    # HassShoppingListAddItem, which always writes to THIS list, exposed or not.
+    # HassShoppingListAddItem, which always writes to todo.shopping_list above,
+    # exposed or not.
+    aliases:
+      - Shopping list
+      - Grocery list
     expose: true
   calendar.kitchen_mealie_dinner:
     aliases:

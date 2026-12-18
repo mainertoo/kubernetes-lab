@@ -113,7 +113,7 @@ Sources: [Calendar API release notes](https://developers.google.com/workspace/ca
 - **Mealie:** HA core integration, connected (API token; URL
   `http://mealie.mealie.svc.cluster.local:9000`). Seven meal-plan calendars; the dinner one
   (alias "Dinner") is exposed to Assist. Its to-do entities support free-text items, so it can
-  own the shopping list; Mealie has no shopping list yet. ⚠️ Mealie's Authentik login was
+  own the shopping list (it does since 2026-12-18; see below). ⚠️ Mealie's Authentik login was
   found broken the same day: fix it before the family is pointed at Mealie.
 - **Donetick:** official custom integration `donetick/donetick-hass-integration` 2.0.1 (no
   tagged releases; commit `3e8cdea`, via Marketplace as a custom repository), connected.
@@ -122,8 +122,10 @@ Sources: [Calendar API release notes](https://developers.google.com/workspace/ca
   uninstalled). Its HA integration (`iamkarlson/grocy` 2.4.1) raises `NotImplementedError` when
   asked to add a shopping-list item, because Grocy items need a product. Grocy itself stays
   deployed. The iCal route added for HA (#2849) was removed again with it.
-- **Shopping list for voice:** HA's built-in `todo.shopping_list` until Mealie's list exists;
-  then the Mealie list gets the alias "Shopping list" and the built-in one is unexposed.
+- **Shopping list for voice: Mealie** (list "Shopping list", created via the API 2026-12-18;
+  `todo.kitchen_mealie_shopping_list`, aliases "Shopping list" and "Grocery list"). HA's built-in
+  `todo.shopping_list` is unexposed. Tested: local intent adds in 1.6 s, the LLM agent in 2.9 s,
+  read-back in 0.7 s; items appear in Mealie.
 - **Marketplace** (HA 2026.12's built-in successor to HACS, `marketplace` integration) manages
   the custom integrations and frontend cards; GitHub is connected.
 - **Assist exposure** is declared in `scripts/home-assistant/registry-overrides.yaml`; HA exposes
