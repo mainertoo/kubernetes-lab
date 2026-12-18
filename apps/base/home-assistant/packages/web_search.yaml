@@ -1,4 +1,4 @@
-# web_search.yaml — HA package: a `web_search` script the voice agent can call as a tool.
+# web_search.yaml — HA package: tools for the voice LLM agent: `web_search` and `weather_forecast`.
 #
 # GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
 # ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
@@ -13,7 +13,9 @@
 #
 # Backend: the in-cluster Firecrawl (ns firecrawl, no auth, USE_DB_AUTHENTICATION=false),
 # which searches through the QNAS SearXNG. One POST to /v2/search (v1 answers 410) with
-# scrapeOptions returns the top 3 results WITH each page's markdown, in ~2-5 s.
+# scrapeOptions returns the top 3 results WITH each page's markdown. Search alone is ~2 s;
+# the page scrapes are what take time (6-12 s measured with a 10 s per-page limit), so each
+# page gets 5 s and a slow page just falls back to its search snippet.
 # The markdown is big and link-heavy (a Wikipedia list page is ~250 kB), so the template
 # below strips images and link targets, keeps only lines longer than 50 characters
 # (menus and nav items are short) and caps each page at ~2000 characters. The model gets
@@ -25,7 +27,8 @@
 #
 # Limits: some sites block the scraper or render their data with JavaScript (weather.com
 # came back empty), so the answer then rests on the other results and the snippets. The
-# local weather forecast should come from HA's weather tool, not from here.
+# local forecast comes from `script.weather_forecast` below: HA's own HassGetWeather tool
+# only reports CURRENT conditions.
 # ─────────────────────────────────────────────────────────────────────────────
 rest_command:
   firecrawl_search:
@@ -33,10 +36,10 @@ rest_command:
     method: POST
     content_type: "application/json"
     timeout: 30
-    # Build the body in a {% set %}: a nested dict literal inside {{ }} ends in "}}",
+    # Build the body in a {% set %}: a nested dict literal inside a print expression ends in two closing braces,
     # which closes the expression early.
     payload: >-
-      {% set scrape = {"formats": ["markdown"], "onlyMainContent": true, "timeout": 10000} %}
+      {% set scrape = {"formats": ["markdown"], "onlyMainContent": true, "timeout": 5000} %}
       {% set body = {"query": query, "limit": 3, "scrapeOptions": scrape} %}
       {{ body | to_json }}
 
@@ -105,5 +108,59 @@ script:
                    'page_text': page.t[:2000]}] %}
             {% endfor %}
             {{ {'query': query, 'results': ns.items} }}
+      - stop: "done"
+        response_variable: result
+
+  # HassGetWeather (Assist API) returns only current conditions, so "will it rain
+  # tomorrow?" had no tool. weather.get_forecasts on the met.no home entity does.
+  weather_forecast:
+    alias: "Weather forecast"
+    icon: mdi:weather-partly-cloudy
+    description: >-
+      Get the weather forecast for home: daily for the next 7 days, or hourly for the
+      next 24 hours. Use this for any question about later today, tonight, tomorrow or
+      the coming days. Times are local; temperatures and units are in the result.
+    mode: parallel
+    max: 5
+    fields:
+      kind:
+        name: Kind
+        description: "daily (default) for days ahead, hourly for later today or tonight."
+        required: false
+        selector:
+          select:
+            options: [daily, hourly]
+    sequence:
+      - variables:
+          fc_type: "{{ kind if kind is defined and kind in ['daily', 'hourly'] else 'daily' }}"
+      - action: weather.get_forecasts
+        target:
+          entity_id: weather.forecast_home
+        data:
+          type: "{{ fc_type }}"
+        response_variable: fc
+      - variables:
+          result:
+            kind: "{{ fc_type }}"
+            now: "{{ now().strftime('%A %Y-%m-%d %H:%M') }}"
+            units:
+              temperature: "{{ state_attr('weather.forecast_home', 'temperature_unit') }}"
+              wind_speed: "{{ state_attr('weather.forecast_home', 'wind_speed_unit') }}"
+              precipitation: "{{ state_attr('weather.forecast_home', 'precipitation_unit') }}"
+            forecast: >-
+              {% set n = 7 if fc_type == 'daily' else 24 %}
+              {% set ns = namespace(out=[]) %}
+              {% for f in fc['weather.forecast_home'].forecast[:n] %}
+                {% set t = as_local(as_datetime(f.datetime)) %}
+                {% set ns.out = ns.out + [{
+                     'when': t.strftime('%A %b %d') if fc_type == 'daily' else t.strftime('%a %H:%M'),
+                     'condition': f.condition,
+                     'temperature': f.temperature,
+                     'low': f.get('templow'),
+                     'precipitation': f.get('precipitation'),
+                     'precipitation_probability': f.get('precipitation_probability'),
+                     'wind_speed': f.get('wind_speed')}] %}
+              {% endfor %}
+              {{ ns.out }}
       - stop: "done"
         response_variable: result
