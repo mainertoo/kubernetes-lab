@@ -57,15 +57,27 @@ spec:
             env:
               TZ: America/Los_Angeles
 
-          # VS Code in the browser, sharing /config with HA
+          # VS Code in the browser, sharing /config with HA.
+          # ⚠️ Password auth is REQUIRED, not belt-and-braces: the pod is hostNetwork,
+          # so :8081 listens on worker-2's node IP and is reachable from the LAN
+          # without passing Traefik/Authentik. `--auth none` meant an open shell with
+          # /config (secrets.yaml included) for anyone who could reach the node.
+          # A NetworkPolicy can't close it (hostNetwork pods aren't covered), and
+          # binding to 127.0.0.1 would cut Traefik off too.
           code:
             dependsOn: app
             image:
               repository: ghcr.io/coder/code-server
               tag: 4.151.0
+            env:
+              PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: home-assistant-secret
+                    key: CODE_SERVER_PASSWORD
             args:
               - --auth
-              - "none"
+              - "password"
               - --user-data-dir
               - "/config/.vscode"
               - --extensions-dir
