@@ -1,10 +1,10 @@
 ---
-# Stable in-cluster names for the DGX Spark's two vLLM chat/completions servers
-# so consumers don't hardcode the LAN IP:
-#   spark-llm       :8000  model `spark-main` — Qwen4-35B-A3B, thinking ON (default for apps)
-#   spark-llm-fast  :8001  model `spark-fast` — Qwen3.6-35B-A3B, thinking OFF (Home Assistant voice)
-# Use the model NAMES above, never a concrete model id, so a model swap on the
-# Spark (home_server docker-spark/vllm*) needs no consumer change.
+# Stable in-cluster name for the DGX Spark's vLLM chat/completions server
+# (:8000, model `spark-main` — Qwen4-35B-A3B, thinking on) so consumers don't
+# hardcode the LAN IP. Use the model NAME `spark-main`, never a concrete model
+# id, so a model swap on the Spark (home_server docker-spark/vllm) needs no
+# consumer change. Callers that need thinking off send
+# {"chat_template_kwargs":{"enable_thinking":false}} per request.
 #
 # Same shape as spark-embed (:8081): the Spark sits on the LAN at 192.168.1.94
 # and is reachable directly from cluster Pods over 10GbE, so this is a plain
@@ -38,28 +38,3 @@ subsets:
       - name: http
         protocol: TCP
         port: 8000
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: spark-llm-fast
-  namespace: spark-egress
-spec:
-  ports:
-    - name: http
-      protocol: TCP
-      port: 8001
-      targetPort: 8001
----
-apiVersion: v1
-kind: Endpoints
-metadata:
-  name: spark-llm-fast
-  namespace: spark-egress
-subsets:
-  - addresses:
-      - ip: 192.168.1.94
-    ports:
-      - name: http
-        protocol: TCP
-        port: 8001
