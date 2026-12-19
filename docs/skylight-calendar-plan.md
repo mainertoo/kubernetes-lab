@@ -180,6 +180,16 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
 - **Still to buy:** micro-HDMI to HDMI cable, storage for the Pi, a passive stylus. After the bench
   test: low-profile mount and recessed box, once the port positions and VESA screw size are known.
 
+### Build step 6 — dashboard, first version (2026-12-19)
+
+- **Built from HA cards** (owner's choice over Family Hub and The Burrow, because it keeps Mealie and
+  Donetick). Live at `/family-wall/home`; backup copy in `skylight-calendar-dashboard.yaml`.
+- **On it:** seven-day calendar from today with weather, tonight's dinner, chores, shopping list,
+  kitchen music, and live scores (Canadiens, Oilers, Packers, Dodgers) through Team Tracker.
+- **Next:** live game page (Jellyfin Live TV, which Dispatcharr already feeds; Dispatcharr's own page
+  refuses embedding), Hermes as a second HA conversation agent (not its admin UI), Immich idle
+  photos, whiteboard, light by day and dark at night.
+
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
 Prompted by NetworkChuck's build ([video](https://www.youtube.com/watch?v=qiE3QlP8YDc),

@@ -1,126 +1,165 @@
-# Skylight Family Calendar — Home Assistant Lovelace dashboard (DRAFT / template)
+# Skylight "Family" dashboard — copy of the LIVE Home Assistant config (2026-12-19).
 #
-# Paste into a new dashboard (Settings → Dashboards → + Add → "Edit in YAML"),
-# or drop under lovelace.dashboards in configuration.yaml as a separate file.
+# The dashboard is UI-managed (HA .storage, url /family-wall/home). This file is a backup
+# copy, not applied by Flux: after editing in HA, re-export it here. To restore: Settings →
+# Dashboards → add "Family" (url family-wall) → Edit → Raw configuration editor → paste.
 #
-# This is the COMPOSED build (Week Planner Card + standard cards) — most flexible
-# and fully config-driven. If you prefer the all-in-one card, swap the calendar
-# block for `custom:skylight-calendar-card` (see docs/skylight-calendar-plan.md).
+# Needs (HA Marketplace): superdingo101/daylight-calendar-card, piitaya/lovelace-mushroom,
+# vasqued2/ha-teamtracker (integration; sensors canadiens, oilers, packers, dodgers) and
+# vasqued2/ha-teamtracker-card.
 #
-# ── REQUIRED HACS cards ───────────────────────────────────────────────────────
-#   week-planner-card · kiosk-mode · button-card · bubble-card
-#   config-template-card · better-moment-card · weather-card (or core weather-forecast)
-#
-# ── REPLACE these entity IDs with your real ones ──────────────────────────────
-#   calendar.family_*            per-member Google calendars
-#   weather.home                 your weather entity
-#   todo.grocy_shopping_list     Grocy shopping list (todo or sensor.grocy_shopping_list)
-#   sensor.grocy_expiring_products
-#   calendar.mealie_meal_plan    Mealie meal-plan calendar (or todo.mealie_*)
-#   sensor.donetick_chore_*      Donetick per-chore sensors
-#   button.complete_*            Donetick complete buttons
-#   input_text.family_note       a text helper for the footer message board
-# ──────────────────────────────────────────────────────────────────────────────
-
+# Laid out for 1920x1080 with the sidebar collapsed and HA's top bar hidden.
+# rolling_days_week_compact counts the days AFTER today: 6 = seven columns.
+# A team card hides itself while Team Tracker finds no game (state NOT_FOUND).
 title: Family
 views:
-  - title: Calendar
-    path: calendar
-    type: sections
-    max_columns: 3
-    # kiosk-mode: hide HA chrome on the wall panel (per-view; targets this device)
-    kiosk_mode:
-      hide_header: true
-      hide_sidebar: true
-    sections:
-      # ── Header: date/time + weather ────────────────────────────────────────
-      - type: grid
-        column_span: 3
-        cards:
-          - type: custom:better-moment-card
-            format: "dddd, MMMM Do"
-            size: 2
-          - type: weather-forecast
-            entity: weather.home
-            forecast_type: daily
-            show_current: true
-            show_forecast: true
-
-      # ── Main calendar (week view, all family members color-coded) ───────────
-      - type: grid
-        column_span: 2
-        cards:
-          - type: custom:week-planner-card
-            title: This Week
-            days: 7
-            startingDay: today
-            weather:
-              entity: weather.home
-            calendars:
-              - entity: calendar.family_shared
-                color: "#3b82f6"
-              - entity: calendar.family_parent1
-                color: "#10b981"
-              - entity: calendar.family_parent2
-                color: "#f59e0b"
-              - entity: calendar.family_kids
-                color: "#ec4899"
-          # Oversized "add event" button → opens the more-info create dialog
-          - type: custom:button-card
-            name: + Add Event
-            size: 30px
-            styles:
-              card: [height: 64px, font-size: 20px]
-            tap_action:
-              action: perform-action
-              perform_action: calendar.create_event
-              # NOTE: a more-info/popup flow (browser_mod) is friendlier on touch —
-              # wire a bubble-card pop-up with start/end input_datetime helpers.
-
-      # ── Right rail: chores · shopping · meals ───────────────────────────────
-      - type: grid
-        column_span: 1
-        cards:
-          # Donetick assigned chores — auto-list every donetick chore sensor
-          - type: custom:auto-entities
-            card:
-              type: entities
-              title: Chores
-            filter:
-              include:
-                - entity_id: sensor.donetick_chore_*
-            sort:
-              method: state
-
-          # Grocy shopping list (todo card if exposed as a todo entity)
-          - type: todo-list
-            title: Shopping List
-            entity: todo.grocy_shopping_list
-
-          # Grocy expiring soon
-          - type: entities
-            title: Expiring Soon
-            entities:
-              - entity: sensor.grocy_expiring_products
-
-          # Mealie — what's for dinner this week
-          - type: calendar
-            title: Meals
-            initial_view: listWeek
-            entities:
-              - calendar.mealie_meal_plan
-
-      # ── Footer: family message board ────────────────────────────────────────
-      - type: grid
-        column_span: 3
-        cards:
-          - type: entities
-            title: Family Notes
-            entities:
-              - entity: input_text.family_note
-                name: " "
-
-  # ── Optional second view: per-person tap-through (Bubble pop-ups) ───────────
-  # Tap a person chip on the header to filter the calendar to just their events.
-  # Implement with bubble-card pop-ups + config-template-card binding an
-  # input_select.active_member to the week-planner-card `calendars` list.
+- title: Family
+  path: home
+  icon: mdi:calendar-heart
+  type: sections
+  max_columns: 4
+  dense_section_placement: true
+  sections:
+  - type: grid
+    column_span: 3
+    cards:
+    - type: custom:daylight-calendar-card
+      entities:
+      - calendar.family_calendar
+      - calendar.darcy_calendar
+      - calendar.preya_calendar
+      - calendar.mason_calendar
+      - calendar.birthdays
+      - calendar.holidays_in_united_states
+      title: Family Calendar
+      default_view: week
+      rolling_days_week_compact: 6
+      first_day_of_week: 0
+      color_scheme: auto
+      preference_storage_key: family-wall
+      calendar_names:
+        calendar.family_calendar: Family
+        calendar.darcy_calendar: Darcy
+        calendar.preya_calendar: Preya
+        calendar.mason_calendar: Mason
+        calendar.birthdays: Birthdays
+        calendar.holidays_in_united_states: Holidays
+      colors:
+        calendar.family_calendar: '#E07A5F'
+        calendar.darcy_calendar: '#3D7EA6'
+        calendar.preya_calendar: '#8E6BBF'
+        calendar.mason_calendar: '#4C9F70'
+        calendar.birthdays: '#E9A23B'
+        calendar.holidays_in_united_states: '#8A8F98'
+      event_color_mode: left-tint
+      event_tint_opacity: 25
+      event_color_bar_width: 8
+      header_color: match-card-background
+      event_font_size: 16
+      event_time_font_size: 13
+      event_location_font_size: 12
+      header_weather_sensor: weather.forecast_home
+      readonly_calendars:
+      - calendar.birthdays
+      - calendar.holidays_in_united_states
+      past_event_mode: none
+      event_time_step: 15
+      shorten_event_times: true
+      compact_height: true
+      grid_options:
+        columns: full
+        rows: 10
+  - type: grid
+    column_span: 1
+    cards:
+    - type: heading
+      heading: Tonight's dinner
+      icon: mdi:silverware-fork-knife
+    - type: markdown
+      content: '{% set d = ''calendar.kitchen_mealie_dinner'' %}{% set m = state_attr(d,''message'') %}{% set s
+        = state_attr(d,''start_time'') %}{% if m and s and as_datetime(s).date() == now().date() %}## {{ m }}{%
+        else %}Nothing planned yet. Add it in Mealie.{% endif %}'
+    - type: heading
+      heading: Chores
+      icon: mdi:broom
+    - type: todo-list
+      entity: todo.all_tasks
+      hide_create: true
+      hide_completed: true
+      grid_options:
+        columns: full
+        rows: 3
+    - type: heading
+      heading: Shopping list
+      icon: mdi:cart
+    - type: todo-list
+      entity: todo.kitchen_mealie_shopping_list
+      hide_completed: true
+      grid_options:
+        columns: full
+        rows: 3
+    - type: custom:mushroom-media-player-card
+      entity: media_player.kitchen_kitchen
+      name: Kitchen music
+      icon: mdi:music
+      use_media_info: true
+      show_volume_level: true
+      media_controls:
+      - play_pause_stop
+      - previous
+      - next
+      volume_controls:
+      - volume_set
+      grid_options:
+        columns: 12
+  - type: grid
+    column_span: 4
+    cards:
+    - type: custom:teamtracker-card
+      entity: sensor.canadiens
+      show_league: true
+      grid_options:
+        columns: 12
+      visibility:
+      - condition: state
+        entity: sensor.canadiens
+        state_not:
+        - NOT_FOUND
+        - unavailable
+        - unknown
+    - type: custom:teamtracker-card
+      entity: sensor.oilers
+      show_league: true
+      grid_options:
+        columns: 12
+      visibility:
+      - condition: state
+        entity: sensor.oilers
+        state_not:
+        - NOT_FOUND
+        - unavailable
+        - unknown
+    - type: custom:teamtracker-card
+      entity: sensor.packers
+      show_league: true
+      grid_options:
+        columns: 12
+      visibility:
+      - condition: state
+        entity: sensor.packers
+        state_not:
+        - NOT_FOUND
+        - unavailable
+        - unknown
+    - type: custom:teamtracker-card
+      entity: sensor.dodgers
+      show_league: true
+      grid_options:
+        columns: 12
+      visibility:
+      - condition: state
+        entity: sensor.dodgers
+        state_not:
+        - NOT_FOUND
+        - unavailable
+        - unknown
