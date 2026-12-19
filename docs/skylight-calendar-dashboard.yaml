@@ -10,7 +10,12 @@
 #
 # Laid out for 1920x1080 with the sidebar collapsed and HA's top bar hidden.
 # rolling_days_week_compact counts the days AFTER today: 6 = seven columns.
-# A team card hides itself while Team Tracker finds no game (state NOT_FOUND).
+# A team card shows only while its UI-made template helper binary_sensor.<team>_game_soon is on:
+# game live, next game within 7 days, or finished in the last 2 days. Template, per team:
+#   {% set s = states('sensor.TEAM') %}{% set d = as_datetime(state_attr('sensor.TEAM','date'), none) %}
+#   {{ s == 'IN' or (d is not none and ((s == 'PRE' and d < now() + timedelta(days=7))
+#      or (s == 'POST' and d > now() - timedelta(days=2)))) }}
+# The "watch" subview embeds Jellyfin Live TV; each device signs in to Jellyfin once.
 title: Family
 views:
 - title: Family
@@ -104,14 +109,26 @@ views:
       icon: mdi:music
       use_media_info: true
       show_volume_level: true
+      layout: horizontal
       media_controls:
       - play_pause_stop
-      - previous
       - next
-      volume_controls:
-      - volume_set
       grid_options:
-        columns: 12
+        columns: full
+    - type: tile
+      entity: media_player.kitchen_kitchen
+      name: Watch live TV
+      icon: mdi:television-play
+      color: red
+      hide_state: true
+      tap_action:
+        action: navigate
+        navigation_path: /family-wall/watch
+      icon_tap_action:
+        action: navigate
+        navigation_path: /family-wall/watch
+      grid_options:
+        columns: full
   - type: grid
     column_span: 4
     cards:
@@ -122,11 +139,8 @@ views:
         columns: 12
       visibility:
       - condition: state
-        entity: sensor.canadiens
-        state_not:
-        - NOT_FOUND
-        - unavailable
-        - unknown
+        entity: binary_sensor.canadiens_game_soon
+        state: 'on'
     - type: custom:teamtracker-card
       entity: sensor.oilers
       show_league: true
@@ -134,11 +148,8 @@ views:
         columns: 12
       visibility:
       - condition: state
-        entity: sensor.oilers
-        state_not:
-        - NOT_FOUND
-        - unavailable
-        - unknown
+        entity: binary_sensor.oilers_game_soon
+        state: 'on'
     - type: custom:teamtracker-card
       entity: sensor.packers
       show_league: true
@@ -146,11 +157,8 @@ views:
         columns: 12
       visibility:
       - condition: state
-        entity: sensor.packers
-        state_not:
-        - NOT_FOUND
-        - unavailable
-        - unknown
+        entity: binary_sensor.packers_game_soon
+        state: 'on'
     - type: custom:teamtracker-card
       entity: sensor.dodgers
       show_league: true
@@ -158,8 +166,15 @@ views:
         columns: 12
       visibility:
       - condition: state
-        entity: sensor.dodgers
-        state_not:
-        - NOT_FOUND
-        - unavailable
-        - unknown
+        entity: binary_sensor.dodgers_game_soon
+        state: 'on'
+- title: Live TV
+  path: watch
+  icon: mdi:television-play
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: iframe
+    url: https://jellyfin.lab.mainertoo.com/web/#/livetv?tab=1
+    aspect_ratio: 53%
