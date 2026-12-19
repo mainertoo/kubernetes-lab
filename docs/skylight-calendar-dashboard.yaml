@@ -18,7 +18,13 @@
 # Also needs lucayunxiao/whiteboard-canvas-card, v1.3.0 ONLY: that version's code was reviewed
 # (2026-12-19); review again before updating. Keep enable_sync off: sync wants a shell_command and
 # stores drawings under /local, which HA serves without login. Drawings live in each browser.
-# The "photos" and "house" subviews are placeholders.
+# The "house" subview is a placeholder.
+# Photos: j-a-n/lovelace-wallpanel (v4.69.1) + HA's Immich integration, signed in as a separate
+# non-admin Immich user that only sees the albums shared with it. The Immich IDs are removed below;
+# find them in Media > Immich > Albums. Traps: the trailing "?" in screensaver_stop_navigation_path
+# is needed (else wp_idle_time=1 sticks and the slideshow restarts), and enabled_on_views keeps the
+# slideshow off the TV and whiteboard pages. Do not put idle_time in the user profile: it would
+# override the Photos button.
 # The "watch" subview embeds Jellyfin Live TV; each device signs in to Jellyfin once.
 title: Family
 views:
@@ -38,10 +44,10 @@ views:
       color: orange
       tap_action:
         action: navigate
-        navigation_path: /family-wall/photos
+        navigation_path: /family-wall/photos?wp_idle_time=1
       icon_tap_action:
         action: navigate
-        navigation_path: /family-wall/photos
+        navigation_path: /family-wall/photos?wp_idle_time=1
       hold_action:
         action: none
       grid_options:
@@ -358,7 +364,8 @@ views:
   - type: markdown
     content: '# Photos
 
-      Not set up yet. Shared family albums will appear here once Immich is connected.'
+      Starting the slideshow. Tap the middle of a photo to go back to the calendar, or the left and right edges
+      to flip through. Add photos to the **Family Wall** album in Immich.'
 - title: House Control
   path: house
   icon: mdi:home-lightning-bolt
@@ -370,3 +377,29 @@ views:
     content: '# House Control
 
       Coming next. We are designing this page.'
+wallpanel:
+  enabled: true
+  enabled_on_views:
+  - home
+  - photos
+  idle_time: 300
+  alert_errors: false
+  image_url: media-source://immich/<immich-user-id>|albums|<album-id>
+  media_order: random
+  exclude_media_types:
+  - video
+  display_time: 20
+  crossfade_time: 2
+  media_list_update_interval: 600
+  image_fit_landscape: cover
+  image_fit_portrait: contain
+  image_background: image
+  fetch_address_data: false
+  show_image_info: false
+  stop_screensaver_on_mouse_move: false
+  screensaver_stop_navigation_path: /family-wall/home?
+  profiles:
+    user.family_wall:
+      hide_toolbar: true
+      hide_sidebar: true
+      keep_screen_on_time: 86400
