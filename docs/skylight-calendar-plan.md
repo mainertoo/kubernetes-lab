@@ -189,7 +189,11 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
 - **Live TV page:** a "Watch live TV" button opens Jellyfin Live TV (fed by Dispatcharr, whose own page
   refuses embedding) in a subview with a back arrow. Plays with sound on the Mac; Pi 5 playback untested.
 - **Scores hide** unless a game is live, within 7 days, or finished in the last 2 days.
-- **Next:** score card to channel buttons, a live-TV-only Jellyfin user for the wall, Hermes as a second HA conversation agent (not its admin UI), Immich idle
+- **Top bar:** Photos, House Control, Whiteboard, Live TV, Chat. Chat opens the existing voice agent
+  (`Home (local voice)`). Photos and House Control are placeholders.
+- **Photos** cannot embed Immich (it refuses framing); use HA's Immich integration with a limited key.
+- **Score buttons:** Oilers and Dodgers open their channel page; Canadiens and Packers open the guide.
+- **Next:** House Control page, Photos, a live-TV-only Jellyfin user for the wall, Hermes as a second HA conversation agent (not its admin UI), Immich idle
   photos, whiteboard, light by day and dark at night.
 
 ## Revision 2 — voice, Siri and music (2026-12-12)
