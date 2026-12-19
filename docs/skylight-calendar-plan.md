@@ -186,8 +186,10 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
   Donetick). Live at `/family-wall/home`; backup copy in `skylight-calendar-dashboard.yaml`.
 - **On it:** seven-day calendar from today with weather, tonight's dinner, chores, shopping list,
   kitchen music, and live scores (Canadiens, Oilers, Packers, Dodgers) through Team Tracker.
-- **Next:** live game page (Jellyfin Live TV, which Dispatcharr already feeds; Dispatcharr's own page
-  refuses embedding), Hermes as a second HA conversation agent (not its admin UI), Immich idle
+- **Live TV page:** a "Watch live TV" button opens Jellyfin Live TV (fed by Dispatcharr, whose own page
+  refuses embedding) in a subview with a back arrow. Plays with sound on the Mac; Pi 5 playback untested.
+- **Scores hide** unless a game is live, within 7 days, or finished in the last 2 days.
+- **Next:** score card to channel buttons, a live-TV-only Jellyfin user for the wall, Hermes as a second HA conversation agent (not its admin UI), Immich idle
   photos, whiteboard, light by day and dark at night.
 
 ## Revision 2 — voice, Siri and music (2026-12-12)
