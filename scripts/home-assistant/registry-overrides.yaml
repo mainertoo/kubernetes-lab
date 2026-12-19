@@ -109,6 +109,11 @@ entities:
   # (packages/skylight_calendar.yaml). The account's primary calendar is not used.
   script.add_calendar_event:
     expose: true
+  script.undo_calendar_event:
+    expose: true    # "undo that": deletes only the last voice-added event
+  input_text.skylight_last_calendar_add:
+    hidden_by: user # internal memory for undo, not a control
+    expose: false
   calendar.family_calendar:
     aliases:
       - Family

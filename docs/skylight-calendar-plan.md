@@ -151,8 +151,11 @@ Sources: [Calendar API release notes](https://developers.google.com/workspace/ca
   agent reads them through HA's calendar tool. Adding goes through `script.add_calendar_event`
   (package `skylight_calendar.yaml`): whose calendar, title, local start/end or an all-day date,
   and a spoken confirmation with weekday and date so a misheard request is caught.
-- **Not yet:** "undo that". HA has no action that deletes a calendar event (only a frontend
-  WebSocket command), so voice undo needs a small custom integration.
+- **Undo:** "undo that" runs `script.undo_calendar_event`, which deletes the last event added
+  by voice and nothing else (title and start must match exactly one event). HA has no action
+  that deletes a calendar event, so a small git-managed custom integration
+  (`apps/base/home-assistant/custom_components/skylight_calendar`, mounted read-only from a
+  ConfigMap) adds `skylight_calendar.delete_event`.
 
 ## Revision 2 — voice, Siri and music (2026-12-12)
 

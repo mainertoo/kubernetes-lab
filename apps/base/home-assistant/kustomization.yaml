@@ -28,6 +28,13 @@ configMapGenerator:
       - music_assistant_panel.yaml=./packages/music_assistant_panel.yaml
       - web_search.yaml=./packages/web_search.yaml
       - skylight_calendar.yaml=./packages/skylight_calendar.yaml
+  # Git-managed custom integration (no Marketplace source): mounted read-only at
+  # /config/custom_components/skylight_calendar. Adds skylight_calendar.delete_event.
+  - name: home-assistant-cc-skylight-calendar
+    files:
+      - __init__.py=./custom_components/skylight_calendar/__init__.py
+      - manifest.json=./custom_components/skylight_calendar/manifest.json
+      - services.yaml=./custom_components/skylight_calendar/services.yaml
 
 # Hash suffix ON so a template edit produces a new ConfigMap name, which
 # kustomizeconfig.yaml propagates into the HelmRelease and rolls the pod.

@@ -1,0 +1,15 @@
+delete_event:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          domain: calendar
+    summary:
+      required: true
+      selector:
+        text:
+    start:
+      required: true
+      selector:
+        text:
