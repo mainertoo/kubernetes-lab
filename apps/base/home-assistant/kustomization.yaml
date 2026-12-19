@@ -27,6 +27,7 @@ configMapGenerator:
       - music_dashboard.yaml=./packages/music_dashboard.yaml
       - music_assistant_panel.yaml=./packages/music_assistant_panel.yaml
       - web_search.yaml=./packages/web_search.yaml
+      - skylight_calendar.yaml=./packages/skylight_calendar.yaml
 
 # Hash suffix ON so a template edit produces a new ConfigMap name, which
 # kustomizeconfig.yaml propagates into the HelmRelease and rolls the pod.

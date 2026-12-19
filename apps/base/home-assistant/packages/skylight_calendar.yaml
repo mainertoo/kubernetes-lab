@@ -1,0 +1,134 @@
+# skylight_calendar.yaml — HA package: voice "add an event" tool for the family Google calendars.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# The calendars come from HA's Google Calendar integration, linked to the household
+# Google account (set up 2026-12-18; docs/skylight-calendar-plan.md → Build step 4).
+# Reading them by voice needs no script: exposed calendars are readable by the LLM
+# agent through HA's own calendar tool. Creating needs this script, because the
+# Assist API has no "add event" intent. Exposure + aliases live in
+# scripts/home-assistant/registry-overrides.yaml.
+#
+# Times are local wall-clock strings ("2026-12-22 15:00"); HA's calendar.create_event
+# reads a naive time as the HA time zone. An aware ISO string is converted to local.
+# Not here yet: undo. HA has no action that deletes a calendar event (only the
+# frontend's WebSocket command), so "undo that" needs a small custom integration.
+# ─────────────────────────────────────────────────────────────────────────────
+script:
+  add_calendar_event:
+    alias: Add calendar event
+    description: >-
+      Add an event to one of the family's Google calendars. Use it whenever someone
+      asks to add, put or schedule something on a calendar. Pick the calendar of the
+      person it is for; use "family" for shared or household events, or when unsure.
+      For an event at a time, give start as local time "YYYY-MM-DD HH:MM" (and end if
+      they said one; it defaults to one hour later). For an all-day event leave start
+      empty and give date as "YYYY-MM-DD" (and days for several days). Work out the
+      real date from today's date; never leave a relative word like "Tuesday" in a
+      field. After it succeeds, tell them what was added, using the confirmation text,
+      so a mistake can be caught.
+    icon: mdi:calendar-plus
+    mode: queued
+    max: 5
+    fields:
+      calendar:
+        description: Whose calendar.
+        required: true
+        default: family
+        selector:
+          select:
+            options: [family, darcy, preya, mason]
+      title:
+        description: Event title, short, e.g. "Dentist".
+        required: true
+        selector:
+          text:
+      start:
+        description: Start, local time "YYYY-MM-DD HH:MM". Leave empty for all-day.
+        selector:
+          text:
+      end:
+        description: End, local time "YYYY-MM-DD HH:MM". Optional; default start + 1 hour.
+        selector:
+          text:
+      date:
+        description: All-day event date "YYYY-MM-DD" (only when start is empty).
+        selector:
+          text:
+      days:
+        description: Number of days for an all-day event. Default 1.
+        selector:
+          number:
+            min: 1
+            max: 14
+      location:
+        description: Optional place.
+        selector:
+          text:
+    sequence:
+      - variables:
+          cal_map:
+            family: calendar.family_calendar
+            darcy: calendar.darcy_calendar
+            preya: calendar.preya_calendar
+            mason: calendar.mason_calendar
+          who: "{{ (calendar | default('family') | string | lower) }}"
+          target: "{{ cal_map.get(who, 'calendar.family_calendar') }}"
+          cal_name: "{{ state_attr(target, 'friendly_name') or target }}"
+          start_in: "{{ start | default('', true) | string | trim }}"
+          end_in: "{{ end | default('', true) | string | trim }}"
+          date_in: "{{ date | default('', true) | string | trim }}"
+          n_days: "{{ days | default(1, true) | int(1) }}"
+      # Script variables are stored rendered (strings), so each template below
+      # parses the input itself instead of passing datetimes between variables.
+      - if: "{{ as_datetime(start_in, none) is none and as_datetime(date_in, none) is none }}"
+        then:
+          - variables:
+              result:
+                ok: false
+                error: "Need a start time (YYYY-MM-DD HH:MM) or an all-day date (YYYY-MM-DD)."
+          - stop: "no start or date"
+            response_variable: result
+      - if: "{{ as_datetime(start_in, none) is not none }}"
+        then:
+          - variables:
+              start_str: >-
+                {% set s = as_datetime(start_in) %}{% set s = (s | as_local) if s.tzinfo else s %}
+                {{ s.strftime('%Y-%m-%d %H:%M:%S') }}
+              end_str: >-
+                {% set s = as_datetime(start_str) %}{% set e = as_datetime(end_in, none) %}
+                {% set e = (e | as_local) if (e is not none and e.tzinfo) else e %}
+                {% set e = as_datetime(e.strftime('%Y-%m-%d %H:%M:%S')) if e is not none else none %}
+                {{ (e if (e is not none and e > s) else s + timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S') }}
+              when: >-
+                {% set s = as_datetime(start_str) %}{% set e = as_datetime(end_str) %}
+                {{ s.strftime('%A, %B %-d at %-I:%M %p') }} to
+                {{ e.strftime('%-I:%M %p') if e.date() == s.date() else e.strftime('%A %-I:%M %p') }}
+          - action: calendar.create_event
+            target:
+              entity_id: "{{ target }}"
+            data: >-
+              {% set d = {"summary": title, "start_date_time": start_str, "end_date_time": end_str} %}
+              {{ dict(d, location=location) if location | default('', true) else d }}
+        else:
+          - variables:
+              d_start: "{{ as_datetime(date_in).date().isoformat() }}"
+              # Google's all-day end date is exclusive: one day = date .. date + 1.
+              d_end: "{{ (as_datetime(date_in) + timedelta(days=n_days | int)).date().isoformat() }}"
+              when: >-
+                {{ as_datetime(date_in).strftime('%A, %B %-d') }}{{ ' for ' ~ n_days ~ ' days' if n_days | int > 1 else '' }}, all day
+          - action: calendar.create_event
+            target:
+              entity_id: "{{ target }}"
+            data: >-
+              {% set d = {"summary": title, "start_date": d_start, "end_date": d_end} %}
+              {{ dict(d, location=location) if location | default('', true) else d }}
+      - variables:
+          result:
+            ok: true
+            confirmation: "Added {{ title }} to {{ cal_name }}, {{ when }}."
+      - stop: "added"
+        response_variable: result
