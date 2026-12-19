@@ -1,0 +1,9 @@
+# house_map.yaml — HA package: turns on the House Control touch map.
+#
+# GIT IS THE SOURCE OF TRUTH for the code (custom_components/house_map). The floor plan,
+# pictures and device list are PRIVATE and live in /config/house_map on the HA volume:
+# this repo is public, so never add them here. Built on the Mac in ~/house-3d.
+#
+# The card needs a dashboard resource: /house_map/house-map-card.js?v=1 (JavaScript module).
+# ─────────────────────────────────────────────────────────────────────────────
+house_map:

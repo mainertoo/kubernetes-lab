@@ -352,6 +352,15 @@ spec:
           - path: /config/custom_components/skylight_calendar
             readOnly: true
 
+      # House Control touch map (custom_components/house_map). Pictures and the device
+      # list are private and stay on the PVC in /config/house_map, never in git.
+      cc-house-map:
+        type: configMap
+        name: home-assistant-cc-house-map
+        globalMounts:
+          - path: /config/custom_components/house_map
+            readOnly: true
+
     defaultPodOptions:
       automountServiceAccountToken: false
       hostNetwork: true
