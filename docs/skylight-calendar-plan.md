@@ -174,8 +174,11 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
   haze, glossier than the TD2760), speakers, and that the screen sleeps and wakes with the Pi.
 - **Wall:** power and Ethernet are being added at the spot. Recessed box clear of the mount's bolt
   holes, three plugs plus a spare, two Cat6 runs, mount fixed to studs or blocking.
-- **Still to buy:** low-profile mount, micro-HDMI to HDMI cable, USB A-to-B cable (if not in the
-  box), storage for the Pi, a passive stylus.
+- **In the box** (per the listing): power, HDMI and USB A-to-B (touch) cables. No mount or screws.
+- **Refurbished terms** (per the listing's warranty field): 30-day DOA full refund, then a 90-day
+  repair warranty, not the 3 years a new unit gets.
+- **Still to buy:** micro-HDMI to HDMI cable, storage for the Pi, a passive stylus. After the bench
+  test: low-profile mount and recessed box, once the port positions and VESA screw size are known.
 
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
