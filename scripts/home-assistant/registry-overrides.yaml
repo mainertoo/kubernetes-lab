@@ -104,6 +104,35 @@ entities:
     expose: true
   todo.darcy_mainville_s_tasks:
     expose: true    # per-member Donetick list; add each member's as they join
+  # Google Calendar (household Google account, linked 2026-12-18). One calendar per
+  # member + Family for shared events; script.add_calendar_event writes to them
+  # (packages/skylight_calendar.yaml). The account's primary calendar is not used.
+  script.add_calendar_event:
+    expose: true
+  calendar.family_calendar:
+    aliases:
+      - Family
+    expose: true
+  calendar.darcy_calendar:
+    aliases:
+      - Darcy's calendar
+    expose: true
+  calendar.preya_calendar:
+    aliases:
+      - Preya's calendar
+    expose: true
+  calendar.mason_calendar:
+    aliases:
+      - Mason's calendar
+    expose: true
+  calendar.birthdays:
+    expose: true
+  calendar.holidays_in_united_states:
+    aliases:
+      - Holidays
+    expose: true
+  calendar.mainvillehome_gmail_com:
+    expose: false
   # ── Christmas Tree Plug (Meross MSS630, added 2026-12-13) ──────────────────
   # Outlet 1 = tree, outlet 3 = angel (both in the HomeKit Living Room bridge);
   # outlet 2 unused (hidden). "All Outlets" is the plug's master switch.

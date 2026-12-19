@@ -130,7 +130,29 @@ Sources: [Calendar API release notes](https://developers.google.com/workspace/ca
   the custom integrations and frontend cards; GitHub is connected.
 - **Assist exposure** is declared in `scripts/home-assistant/registry-overrides.yaml`; HA exposes
   every new to-do list by default, so unwanted ones are declared `expose: false` there.
-- **Google Calendar:** after these, per the section above.
+- **Google Calendar:** done the same day; see Build step 4.
+
+### Build step 4 — Google Calendar (2026-12-18)
+
+- **Account:** a dedicated household Google account, not anyone's personal one. It owns the
+  Google Cloud project, the OAuth client (type **Web application**, redirect
+  `https://my.home-assistant.io/redirect/oauth`, not marked agentic) and the calendars. The
+  consent screen is **External** and **published** ("In production"): in Testing, Google blocks
+  sign-in for non-test users (Error 403 access_denied) and tokens expire every 7 days. No logo
+  (a logo makes a published app need verification).
+- **Calendars** (all owned by that account, so they appear as entities): Family, plus one per
+  member (Darcy, Preya, Mason). Each is shared to the members' own accounts with "Make changes
+  to events". The account's primary calendar is unexposed. Birthdays and US holidays are
+  exposed read-only. Calendars shared *into* the account (e.g. a personal calendar) are not
+  guaranteed to show up: HA's docs only promise "My calendars".
+- **Integration:** HA core `google`, Read/Write. Verified: create, read back and delete
+  (WebSocket) on the Family calendar.
+- **Voice:** calendars are exposed to Assist with aliases ("Family", "Mason's calendar", …), so the
+  agent reads them through HA's calendar tool. Adding goes through `script.add_calendar_event`
+  (package `skylight_calendar.yaml`): whose calendar, title, local start/end or an all-day date,
+  and a spoken confirmation with weekday and date so a misheard request is caught.
+- **Not yet:** "undo that". HA has no action that deletes a calendar event (only a frontend
+  WebSocket command), so voice undo needs a small custom integration.
 
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
