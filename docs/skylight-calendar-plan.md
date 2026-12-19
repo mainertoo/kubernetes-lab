@@ -157,6 +157,26 @@ Sources: [Calendar API release notes](https://developers.google.com/workspace/ca
   (`apps/base/home-assistant/custom_components/skylight_calendar`, mounted read-only from a
   ConfigMap) adds `skylight_calendar.delete_event`.
 
+### Build step 5 — hardware ordered (2026-12-19)
+
+Replaces the screen, compute and audio picks in Revision 2 and the parts lists below.
+
+| Part | Choice | Status | Why |
+|---|---|---|---|
+| Screen | **ViewSonic TD3207**, 32" 1080p, 10-point PCAP, refurbished | Ordered | Rated for 24/7 use, 450 nits, plenty of wall space. The TD2760 (27") was the cheaper fallback. |
+| Computer | **Raspberry Pi 5** with power supply and cooler; 3D-printed case | Ordered | N100 mini PCs rose from ~$150 to ~$330+, and voice no longer runs on this computer, so it only shows a web page. |
+| Voice | **Home Assistant Voice Preview Edition** | Ordered, backordered to about the end of January 2027 | Finished product with mics, speaker, wake word and an echo-cancellation chip. Talks to HA directly, so voice works with the wall computer off. Replaces the USB speakerphone and `linux-voice-assistant`. |
+
+- **Screen facts:** 29.4 x 17.8 x 2.5 in, 28.2 lb, VESA 400 x 200 or 200 x 100, HDMI and DisplayPort
+  in, touch over USB Type-B, external power supply, 2 x 2 W speakers, no microphone listed.
+- **Bench-test before any wall work**, inside the return window: ViewSonic lists Windows and macOS
+  touch support, not Linux. Check touch and multi-touch on the Pi, a passive pen, reflections (2%
+  haze, glossier than the TD2760), speakers, and that the screen sleeps and wakes with the Pi.
+- **Wall:** power and Ethernet are being added at the spot. Recessed box clear of the mount's bolt
+  holes, three plugs plus a spare, two Cat6 runs, mount fixed to studs or blocking.
+- **Still to buy:** low-profile mount, micro-HDMI to HDMI cable, USB A-to-B cable (if not in the
+  box), storage for the Pi, a passive stylus.
+
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
 Prompted by NetworkChuck's build ([video](https://www.youtube.com/watch?v=qiE3QlP8YDc),
@@ -393,6 +413,8 @@ drift on the wall display:
   video). Confirm the chosen monitor exposes USB touch on Linux/Windows.
 
 ## Bills of materials (3 tiers)
+
+> **Superseded 2026-12-19:** parts are ordered (Revision 3 → Build step 5). Prices here are out of date.
 
 All three are **27–32" capacitive touch monitor + small fanless mini PC** running Chromium
 (or Chrome on Windows) in kiosk mode, pointed at the HA dashboard. Prices are ballpark USD,
