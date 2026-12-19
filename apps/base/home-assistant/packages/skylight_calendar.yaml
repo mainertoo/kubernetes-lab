@@ -14,9 +14,23 @@
 #
 # Times are local wall-clock strings ("2026-12-22 15:00"); HA's calendar.create_event
 # reads a naive time as the HA time zone. An aware ISO string is converted to local.
-# Not here yet: undo. HA has no action that deletes a calendar event (only the
-# frontend's WebSocket command), so "undo that" needs a small custom integration.
+#
+# Undo: HA has no action that deletes a calendar event (only the frontend's WebSocket
+# command), so the git-managed custom integration `skylight_calendar`
+# (../custom_components/skylight_calendar, loaded by the key below) adds
+# skylight_calendar.delete_event. add_calendar_event remembers the last event it
+# added in input_text.skylight_last_calendar_add; script.undo_calendar_event deletes
+# exactly that event (title + start must match one event) and forgets it. It can
+# never delete anything voice didn't add, and only the most recent add.
 # ─────────────────────────────────────────────────────────────────────────────
+skylight_calendar:
+
+input_text:
+  skylight_last_calendar_add:
+    name: Skylight last voice calendar add
+    max: 255          # JSON {e: entity, t: title, s: start, w: spoken when}; "" = nothing to undo
+    icon: mdi:calendar-undo
+
 script:
   add_calendar_event:
     alias: Add calendar event
@@ -127,8 +141,69 @@ script:
               {% set d = {"summary": title, "start_date": d_start, "end_date": d_end} %}
               {{ dict(d, location=location) if location | default('', true) else d }}
       - variables:
+          undo_payload: >-
+            {{ {"e": target, "t": title, "s": start_str if start_str is defined else d_start,
+                "w": cal_name ~ ", " ~ when} | to_json }}
           result:
             ok: true
             confirmation: "Added {{ title }} to {{ cal_name }}, {{ when }}."
+      # Remember it for "undo that". Too long for an input_text (255) = no undo, but
+      # the add itself already succeeded, so never fail the script here.
+      - action: input_text.set_value
+        continue_on_error: true
+        target:
+          entity_id: input_text.skylight_last_calendar_add
+        data:
+          value: "{{ undo_payload if undo_payload | length <= 255 else '' }}"
       - stop: "added"
+        response_variable: result
+
+  undo_calendar_event:
+    alias: Undo calendar event
+    description: >-
+      Undo the most recent event that was added to a family calendar by voice
+      (add_calendar_event). Use it when someone says "undo that", "remove what you just
+      added", "that's wrong" or "cancel that" right after adding an event. It removes only
+      that one event and cannot delete anything else. Tell them what was removed using the
+      confirmation text; if it reports nothing to undo, say so.
+    icon: mdi:calendar-remove
+    mode: queued
+    max: 2
+    sequence:
+      - variables:
+          last: "{{ states('input_text.skylight_last_calendar_add') | from_json(default={}) }}"
+      - if: "{{ not (last is mapping and last.get('e') and last.get('t') and last.get('s')) }}"
+        then:
+          - variables:
+              result:
+                ok: false
+                error: "Nothing to undo: no event added by voice is remembered."
+          - stop: "nothing to undo"
+            response_variable: result
+      - action: skylight_calendar.delete_event
+        continue_on_error: true
+        data:
+          entity_id: "{{ last.e }}"
+          summary: "{{ last.t }}"
+          start: "{{ last.s }}"
+        response_variable: deleted
+      - if: "{{ deleted is defined and deleted.deleted | default(false) }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.skylight_last_calendar_add
+            data:
+              value: ""
+          - variables:
+              result:
+                ok: true
+                confirmation: "Removed {{ last.t }} from {{ last.w }}."
+        else:
+          - variables:
+              result:
+                ok: false
+                error: >-
+                  Could not remove {{ last.t }} ({{ deleted.error | default('delete failed') if deleted is defined else 'delete failed' }}).
+                  It may already have been changed or removed in Google Calendar.
+      - stop: "done"
         response_variable: result

@@ -1,0 +1,10 @@
+{
+  "domain": "skylight_calendar",
+  "name": "Skylight Calendar helpers",
+  "codeowners": [],
+  "dependencies": ["calendar"],
+  "documentation": "https://github.com/mainertoo/kubernetes-lab/tree/master/apps/base/home-assistant/custom_components/skylight_calendar",
+  "iot_class": "calculated",
+  "requirements": [],
+  "version": "1.0.0"
+}

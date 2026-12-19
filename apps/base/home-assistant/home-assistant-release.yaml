@@ -342,6 +342,16 @@ spec:
           - path: /config/packages
             readOnly: true
 
+      # Git-managed custom integration (apps/base/home-assistant/custom_components/
+      # skylight_calendar): voice "undo" needs a calendar delete action HA lacks.
+      # Read-only over a directory on the PVC; Marketplace never manages it.
+      cc-skylight-calendar:
+        type: configMap
+        name: home-assistant-cc-skylight-calendar
+        globalMounts:
+          - path: /config/custom_components/skylight_calendar
+            readOnly: true
+
     defaultPodOptions:
       automountServiceAccountToken: false
       hostNetwork: true
