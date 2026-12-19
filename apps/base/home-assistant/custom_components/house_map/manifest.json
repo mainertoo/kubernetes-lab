@@ -1,0 +1,10 @@
+{
+  "domain": "house_map",
+  "name": "House map",
+  "codeowners": [],
+  "dependencies": ["http"],
+  "documentation": "https://github.com/mainertoo/kubernetes-lab",
+  "integration_type": "system",
+  "iot_class": "local_push",
+  "version": "1.0.0"
+}
