@@ -15,6 +15,10 @@
 #   {% set s = states('sensor.TEAM') %}{% set d = as_datetime(state_attr('sensor.TEAM','date'), none) %}
 #   {{ s == 'IN' or (d is not none and ((s == 'PRE' and d < now() + timedelta(days=7))
 #      or (s == 'POST' and d > now() - timedelta(days=2)))) }}
+# Also needs lucayunxiao/whiteboard-canvas-card, v1.3.0 ONLY: that version's code was reviewed
+# (2026-12-19); review again before updating. Keep enable_sync off: sync wants a shell_command and
+# stores drawings under /local, which HA serves without login. Drawings live in each browser.
+# The "photos" and "house" subviews are placeholders.
 # The "watch" subview embeds Jellyfin Live TV; each device signs in to Jellyfin once.
 title: Family
 views:
@@ -28,6 +32,83 @@ views:
   - type: grid
     column_span: 3
     cards:
+    - type: custom:mushroom-template-card
+      primary: Photos
+      icon: mdi:image-multiple
+      color: orange
+      tap_action:
+        action: navigate
+        navigation_path: /family-wall/photos
+      icon_tap_action:
+        action: navigate
+        navigation_path: /family-wall/photos
+      hold_action:
+        action: none
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:mushroom-template-card
+      primary: House Control
+      icon: mdi:home-lightning-bolt
+      color: green
+      tap_action:
+        action: navigate
+        navigation_path: /family-wall/house
+      icon_tap_action:
+        action: navigate
+        navigation_path: /family-wall/house
+      hold_action:
+        action: none
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:mushroom-template-card
+      primary: Whiteboard
+      icon: mdi:draw
+      color: purple
+      tap_action:
+        action: navigate
+        navigation_path: /family-wall/whiteboard
+      icon_tap_action:
+        action: navigate
+        navigation_path: /family-wall/whiteboard
+      hold_action:
+        action: none
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:mushroom-template-card
+      primary: Live TV
+      icon: mdi:television-play
+      color: red
+      tap_action:
+        action: navigate
+        navigation_path: /family-wall/watch
+      icon_tap_action:
+        action: navigate
+        navigation_path: /family-wall/watch
+      hold_action:
+        action: none
+      grid_options:
+        columns: 6
+        rows: 1
+    - type: custom:mushroom-template-card
+      primary: Chat
+      icon: mdi:chat-processing
+      color: blue
+      tap_action:
+        action: assist
+        pipeline_id: 01m9pzrt3k29jzz3t5r5hex9n7
+        start_listening: false
+      icon_tap_action:
+        action: assist
+        pipeline_id: 01m9pzrt3k29jzz3t5r5hex9n7
+        start_listening: false
+      hold_action:
+        action: none
+      grid_options:
+        columns: 12
+        rows: 1
     - type: custom:daylight-calendar-card
       entities:
       - calendar.family_calendar
@@ -73,7 +154,7 @@ views:
       compact_height: true
       grid_options:
         columns: full
-        rows: 10
+        rows: 9
   - type: grid
     column_span: 1
     cards:
@@ -115,59 +196,113 @@ views:
       - next
       grid_options:
         columns: full
-    - type: tile
-      entity: media_player.kitchen_kitchen
-      name: Watch live TV
-      icon: mdi:television-play
-      color: red
-      hide_state: true
-      tap_action:
-        action: navigate
-        navigation_path: /family-wall/watch
-      icon_tap_action:
-        action: navigate
-        navigation_path: /family-wall/watch
-      grid_options:
-        columns: full
   - type: grid
     column_span: 4
     cards:
-    - type: custom:teamtracker-card
-      entity: sensor.canadiens
-      show_league: true
+    - type: vertical-stack
       grid_options:
         columns: 12
       visibility:
       - condition: state
         entity: binary_sensor.canadiens_game_soon
         state: 'on'
-    - type: custom:teamtracker-card
-      entity: sensor.oilers
-      show_league: true
+      cards:
+      - type: custom:teamtracker-card
+        entity: sensor.canadiens
+        show_league: true
+      - type: custom:mushroom-template-card
+        primary: Open TV guide
+        icon: mdi:television-play
+        color: red
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/watch
+        icon_tap_action:
+          action: navigate
+          navigation_path: /family-wall/watch
+        hold_action:
+          action: none
+        grid_options:
+          columns: 12
+          rows: 1
+    - type: vertical-stack
       grid_options:
         columns: 12
       visibility:
       - condition: state
         entity: binary_sensor.oilers_game_soon
         state: 'on'
-    - type: custom:teamtracker-card
-      entity: sensor.packers
-      show_league: true
+      cards:
+      - type: custom:teamtracker-card
+        entity: sensor.oilers
+        show_league: true
+      - type: custom:mushroom-template-card
+        primary: Watch Sportsnet Oilers
+        icon: mdi:television-play
+        color: red
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/watch-oilers
+        icon_tap_action:
+          action: navigate
+          navigation_path: /family-wall/watch-oilers
+        hold_action:
+          action: none
+        grid_options:
+          columns: 12
+          rows: 1
+    - type: vertical-stack
       grid_options:
         columns: 12
       visibility:
       - condition: state
         entity: binary_sensor.packers_game_soon
         state: 'on'
-    - type: custom:teamtracker-card
-      entity: sensor.dodgers
-      show_league: true
+      cards:
+      - type: custom:teamtracker-card
+        entity: sensor.packers
+        show_league: true
+      - type: custom:mushroom-template-card
+        primary: Open TV guide
+        icon: mdi:television-play
+        color: red
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/watch
+        icon_tap_action:
+          action: navigate
+          navigation_path: /family-wall/watch
+        hold_action:
+          action: none
+        grid_options:
+          columns: 12
+          rows: 1
+    - type: vertical-stack
       grid_options:
         columns: 12
       visibility:
       - condition: state
         entity: binary_sensor.dodgers_game_soon
         state: 'on'
+      cards:
+      - type: custom:teamtracker-card
+        entity: sensor.dodgers
+        show_league: true
+      - type: custom:mushroom-template-card
+        primary: Watch SportsNet LA
+        icon: mdi:television-play
+        color: red
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/watch-dodgers
+        icon_tap_action:
+          action: navigate
+          navigation_path: /family-wall/watch-dodgers
+        hold_action:
+          action: none
+        grid_options:
+          columns: 12
+          rows: 1
 - title: Live TV
   path: watch
   icon: mdi:television-play
@@ -178,3 +313,60 @@ views:
   - type: iframe
     url: https://jellyfin.lab.mainertoo.com/web/#/livetv?tab=1
     aspect_ratio: 53%
+- title: Oilers
+  path: watch-oilers
+  icon: mdi:hockey-puck
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: iframe
+    url: https://jellyfin.lab.mainertoo.com/web/#/details?id=6be4c10c00342ac00fb6d33b90fda55a&serverId=e0659b7ce3fb403798df351ef1ae3012
+    aspect_ratio: 53%
+- title: Dodgers
+  path: watch-dodgers
+  icon: mdi:baseball
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: iframe
+    url: https://jellyfin.lab.mainertoo.com/web/#/details?id=7c24d14ccd57fdf4d8a01b34ef9e582b&serverId=e0659b7ce3fb403798df351ef1ae3012
+    aspect_ratio: 53%
+- title: Whiteboard
+  path: whiteboard
+  icon: mdi:draw
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: custom:whiteboard-canvas-card
+    title: Family whiteboard
+    enable_sync: false
+    enable_printing: false
+    full_height: true
+    theme_mode: light
+    confirm_discard: true
+    max_history_items: 50
+- title: Photos
+  path: photos
+  icon: mdi:image-multiple
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: markdown
+    content: '# Photos
+
+      Not set up yet. Shared family albums will appear here once Immich is connected.'
+- title: House Control
+  path: house
+  icon: mdi:home-lightning-bolt
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: markdown
+    content: '# House Control
+
+      Coming next. We are designing this page.'
