@@ -87,6 +87,27 @@ spec:
                     name: mealie-sso-secret
                     key: OIDC_CLIENT_SECRET
 
+              # -----------------------
+              # AI features: local Qwen4 on the DGX Spark (vLLM, OpenAI-compatible)
+              # -----------------------
+              # Used for the ingredient parser's "OpenAI" option, recipe import
+              # fallback and creating a recipe from a photo. Tested 2026-12-20:
+              # spark-main returns schema-valid JSON and reads images.
+              - name: OPENAI_BASE_URL
+                value: http://spark-llm.spark-egress.svc.cluster.local:8000/v1
+              # Not a secret: the Spark's vLLM has no auth, but Mealie only
+              # turns its AI features on when a key is present.
+              - name: OPENAI_API_KEY
+                value: unused
+              - name: OPENAI_MODEL
+                value: spark-main
+              - name: OPENAI_ENABLE_IMAGE_SERVICES
+                value: "true"
+              # spark-main is a reasoning model: it thinks before answering, so
+              # allow more than Mealie's 60 s default.
+              - name: OPENAI_REQUEST_TIMEOUT
+                value: "300"
+
 
             probes:
               liveness:
