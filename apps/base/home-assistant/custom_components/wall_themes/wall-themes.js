@@ -1,0 +1,272 @@
+/* wall-themes — switchable looks for the family wall dashboard.
+ * Engine: applies the chosen theme (CSS variables) to /family-wall* only; every other
+ * dashboard keeps the normal Home Assistant look. Themes are data (see __init__.py):
+ * adding one never needs a change here.
+ * Cards: wall-clock-card, wall-nav-card (opens the theme picker), wall-dinner-card,
+ * wall-people-card.
+ * The choice lives in two helpers, so every screen follows it and automations can set it. */
+const PATH = "/family-wall", THEME = "input_text.wall_theme", MODE = "input_select.wall_theme_mode", CACHE = "wall-themes-last";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const getHass = () => document.querySelector("home-assistant")?.hass;
+const getPanel = () => document.querySelector("home-assistant")?.shadowRoot?.querySelector("home-assistant-main")?.shadowRoot?.querySelector("ha-panel-lovelace");
+
+/* ---------- engine ---------- */
+const W = { themes: [], pick: null, on: null, fonts: new Set() };
+
+/** A theme's tokens as CSS variables: --wt-* for the wall's own cards, the rest for HA's and others'. */
+function variables(theme, night) {
+  const t = theme[night ? "night" : "day"], s = theme.shape, font = `${theme.font?.family ? `"${theme.font.family}", ` : ""}system-ui, sans-serif`;
+  const v = { "--wt-font": font, "--wt-mode": night ? "night" : "day", "--wt-ink": night ? "48%, #fff" : "62%, #000" };
+  for (const [k, x] of Object.entries(t)) v[`--wt-${k.replace(/_/g, "-")}`] = x;
+  for (const [k, x] of Object.entries(s)) v[`--wt-${k.replace(/_/g, "-")}`] = x;
+  Object.assign(v, {
+    "--lovelace-background": t.bg, "--view-background": t.bg, "--primary-background-color": t.solid, "--secondary-background-color": t.solid,
+    "--primary-text-color": t.text, "--secondary-text-color": t.muted, "--disabled-text-color": t.muted, "--primary-color": t.accent, "--accent-color": t.accent,
+    "--card-background-color": t.solid, "--ha-card-background": t.card, "--ha-card-border-radius": s.radius, "--ha-card-box-shadow": t.shadow,
+    "--ha-card-border-width": t.border_width || "0px", "--ha-card-border-color": t.border_color || "transparent", "--divider-color": t.track,
+    "--app-header-background-color": t.solid, "--app-header-text-color": t.text, "--app-header-border-bottom": "none",
+    "--state-icon-color": t.muted, "--ha-heading-card-title-color": t.text, "--ha-heading-card-subtitle-color": t.muted,
+    "--ha-color-form-background": t.column, "--ha-color-form-background-hover": t.column, "--ha-color-text-primary": t.text, "--ha-color-text-secondary": t.muted,
+    "--input-fill-color": t.column, "--input-ink-color": t.text, "--input-label-ink-color": t.muted, "--mdc-text-field-fill-color": t.column, "--mdc-theme-primary": t.accent,
+    "--ha-font-family-body": font, "--ha-font-family-heading": font, "--primary-font-family": font, "--paper-font-common-base_-_font-family": font, "--mdc-typography-font-family": font,
+    "--mush-card-primary-font-weight": "700", "--mush-icon-border-radius": s.icon_radius, "font-family": font, color: t.text,
+    "color-scheme": night ? "dark" : "light",
+  }, theme.extra || {}, t.extra || {});
+  return v;
+}
+
+/** The calendar card hard-codes its colours, so it gets a stylesheet of its own (survives its re-renders). */
+const CALENDAR = `
+.calendar-container{--schedule-hour-line-color:var(--wt-track);color:var(--wt-text);background:var(--wt-card)!important}
+.calendar-container .calendar-body::before{background:transparent!important}
+@media(min-width:900px){.calendar-container .week-compact-container{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))!important}}
+.calendar-container .header{background:transparent!important}.calendar-container .header *:not(option):not(.weather-svg-icon *){color:var(--wt-text)}
+.calendar-container :is(.header,.header-compact)::before,.calendar-container :is(.header,.header-compact){background:transparent!important}
+.calendar-container .header-weather{display:none!important}
+.calendar-container .view-mode-select{background:transparent!important}
+.calendar-container .view-mode-buttons,.calendar-container .header button,.calendar-container .nav-button,.calendar-container .today-button{background:var(--wt-column)!important;border-color:transparent!important;border-radius:var(--wt-event-radius)!important}
+.calendar-container .calendar-badges{background:transparent!important;border:0!important}
+.calendar-container .week-compact-container{background:transparent!important;border:0!important;gap:var(--wt-column-gap)!important;padding:0 16px 16px}
+.calendar-container .week-day-column{background:var(--wt-column)!important;border-radius:var(--wt-column-radius);padding:14px 9px;color:var(--wt-text)!important}
+.calendar-container .week-day-column.today{background:var(--wt-today)!important}
+.calendar-container .week-day-header{background:transparent!important;border-bottom-color:transparent!important;margin-bottom:4px!important;padding-bottom:6px!important}
+.calendar-container .week-day-name,.calendar-container .week-day-date{background:transparent!important}
+.calendar-container .week-day-name{color:var(--wt-muted)!important;font-size:16px!important;text-transform:none;letter-spacing:0;font-weight:700}
+.calendar-container .week-day-date{color:var(--wt-text)!important;font-size:32px!important;font-weight:var(--wt-weight)}
+.calendar-container .today .week-day-name,.calendar-container .today .week-day-date{color:var(--wt-accent)!important}
+.calendar-container .forecast-temperatures,.calendar-container .empty-state,.calendar-container .month-year,.calendar-container .day-number{color:var(--wt-muted)!important}
+.calendar-container .empty-state{background:transparent!important}
+.calendar-container .week-compact-event,.calendar-container .event{border-radius:var(--wt-event-radius)!important}
+.calendar-container .week-compact-event-title{font-weight:700}
+.calendar-container :is(.day-cell,.day-header,.week-standard-container,.week-standard-day-column,.week-standard-day-header,.all-day-events,.time-slot-label,.month-week-number-header,.month-week-number-cell){background:var(--wt-column)!important;color:var(--wt-text)!important;border-color:var(--wt-track)!important}
+.calendar-container :is(.week-standard-day-name,.week-standard-day-date):not(.today *){background:transparent!important;color:var(--wt-text)!important}
+.calendar-container .day-cell.other-month{opacity:.55}`;
+const FLAT = `.calendar-container :is(.week-compact-event,.event){background-image:none!important;--combine-left-offset:0px!important}`;
+const CONTRAST = `.calendar-container .week-day-column:not(:last-child){border-right:1px solid var(--wt-track)}`;
+const sheet = (css) => { const x = new CSSStyleSheet(); x.replaceSync(css); return x; };
+const base = sheet(CALENDAR), perTheme = sheet("");
+
+function findAll(root, name, out = []) {
+  for (const e of root.querySelectorAll("*")) { if (e.localName === name) out.push(e); else if (e.shadowRoot) findAll(e.shadowRoot, name, out); }
+  return out;
+}
+function skinCalendars(panel, theme, night) {
+  for (const c of findAll(panel.shadowRoot, "daylight-calendar-card")) {
+    const r = c.shadowRoot || c.getRootNode(), key = `${theme.id}/${night}`;
+    if (!r.adoptedStyleSheets || !c._config) continue;
+    if (!r.adoptedStyleSheets.includes(base)) r.adoptedStyleSheets = [...r.adoptedStyleSheets, base, perTheme];
+    if (c._wallTheme === key && c._isDarkMode === night) continue;
+    try {                                                                  // card internals: losing this only loses event tints
+      const e = theme.events || {};
+      c._config = { ...c._config, event_color_mode: e.style === "solid" ? "classic" : "left-tint", event_tint_opacity: night ? 45 : 72 };
+      c.applyThemeMode(night ? "dark" : "light"); c.render(); c._wallTheme = key;
+    } catch (err) { c._wallTheme = key; console.warn("wall-themes: calendar not fully themed", err); }
+  }
+}
+function unskin(panel) {
+  for (const k of W.on?.keys || []) panel.style.removeProperty(k);
+  W.on = null;
+}
+function chosen() {
+  const st = getHass()?.states || {}, last = JSON.parse(localStorage.getItem(CACHE) || "{}");
+  const id = W.pick?.id || st[THEME]?.state || last.id, mode = W.pick?.mode || st[MODE]?.state || last.mode || "Auto";
+  const theme = W.themes.find((t) => t.id === id) || W.themes[0];
+  const night = mode === "Night" || (mode !== "Day" && st["sun.sun"]?.state === "below_horizon");
+  return { theme, mode, night };
+}
+function apply() {
+  const panel = getPanel(); if (!panel) return;
+  const here = location.pathname === PATH || location.pathname.startsWith(PATH + "/") || location.pathname.startsWith(PATH + "-");
+  if (!here || !W.themes.length) { if (W.on) unskin(W.on.panel); return; }
+  const { theme, mode, night } = chosen(), key = `${theme.id}/${night}/${W.rev}`;
+  if (W.on?.key !== key || W.on.panel !== panel) {
+    if (W.on) unskin(W.on.panel);
+    const v = variables(theme, night);
+    for (const [k, x] of Object.entries(v)) panel.style.setProperty(k, x);
+    W.on = { key, panel, keys: Object.keys(v), vars: v };
+    perTheme.replaceSync((theme.events?.style === "bar" ? "" : FLAT) + (theme.shape.column_lines ? CONTRAST : "") + (theme.calendar_css || ""));
+    if (theme.font?.url && !W.fonts.has(theme.font.url)) {
+      W.fonts.add(theme.font.url);
+      document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: theme.font.url }));
+    }
+    localStorage.setItem(CACHE, JSON.stringify({ id: theme.id, mode }));
+    window.dispatchEvent(new CustomEvent("wall-theme-changed"));
+  }
+  skinCalendars(panel, theme, night);
+}
+async function loadThemes() {
+  const h = getHass(); if (!h) return;
+  const r = window.__wallThemesDev || await h.fetchWithAuth("/api/wall_themes").then((x) => (x.ok ? x.json() : []));
+  if (r.length) { W.themes = r; W.rev = (W.rev || 0) + 1; }
+}
+async function choose(p) {
+  const now = chosen(); W.pick = { id: now.theme.id, mode: now.mode, ...p }; apply();          // shown at once, saved behind it
+  const h = getHass(), mine = W.pick;
+  try {
+    if (p.id && h.states[THEME]) await h.callService("input_text", "set_value", { entity_id: THEME, value: p.id });
+    if (p.mode && h.states[MODE]) await h.callService("input_select", "select_option", { entity_id: MODE, option: p.mode });
+    if (h.states[THEME]) setTimeout(() => { if (W.pick === mine) W.pick = null; }, 1500);
+  } catch (e) { W.pick = null; console.warn("wall-themes: could not save the choice", e); }
+}
+(async function start() {
+  while (!getHass()?.states || !getPanel()) await new Promise((r) => setTimeout(r, 150));
+  try { await loadThemes(); } catch (e) { console.warn("wall-themes: no themes loaded", e); }
+  let n = 0;
+  setInterval(async () => { if (!W.themes.length && ++n % 20 === 0) await loadThemes().catch(() => {}); apply(); }, 500);
+  window.addEventListener("location-changed", () => apply()); apply();
+})();
+
+/* ---------- theme picker ---------- */
+function openPicker() {
+  document.querySelector("wall-theme-picker")?.remove();
+  document.body.append(document.createElement("wall-theme-picker"));
+  loadThemes().then(() => document.querySelector("wall-theme-picker")?.draw()).catch(() => {});   // picks up new drop-in files
+}
+class Picker extends HTMLElement {
+  connectedCallback() {
+    this.attachShadow({ mode: "open" }); this._bye = () => this.remove(); this._key = (e) => e.key === "Escape" && this.remove();
+    this._re = () => this.draw(); window.addEventListener("wall-theme-changed", this._re);
+    window.addEventListener("location-changed", this._bye); window.addEventListener("keydown", this._key); this.draw(); this.bump();
+  }
+  disconnectedCallback() { clearTimeout(this._t); window.removeEventListener("wall-theme-changed", this._re); window.removeEventListener("location-changed", this._bye); window.removeEventListener("keydown", this._key); }
+  bump() { clearTimeout(this._t); this._t = setTimeout(() => this.remove(), 90000); }
+  mini(t, part) {
+    const p = t[part], s = t.shape, dot = (c) => `<i style="flex:1;height:11px;border-radius:${s.event_radius === "8px" ? "3px" : "6px"};background:${c}"></i>`;
+    return `<div class="m" style="background:${esc(p.bg)};background-size:cover;color:${esc(p.text)}"><b>${part === "day" ? "Day" : "Night"}</b>
+      <div class="r">${["#E58A2B", "#4C9F70", "#8E6BBF"].map(dot).join("")}</div>
+      <div class="c" style="background:${esc(p.card)};border-radius:${s.radius === "18px" ? 8 : 13}px">${["#3D7EA6", "#E07A5F", "#8E6BBF", "#4C9F70"].map((c) => `<span style="background:${esc(p.column)}">${dot(c)}</span>`).join("")}</div></div>`;
+  }
+  draw() {
+    if (!W.themes.length || !this.shadowRoot) return;
+    const { theme, mode } = chosen();
+    for (const [k, x] of Object.entries(W.on?.vars || {})) this.style.setProperty(k, x);
+    this.shadowRoot.innerHTML = `<style>
+:host{position:fixed;inset:0;z-index:9;font-family:var(--wt-font);color:var(--wt-text)}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;cursor:pointer;text-align:left}button:focus-visible{outline:3px solid var(--wt-accent);outline-offset:3px}
+#bg{position:absolute;inset:0}
+#p{position:absolute;right:24px;top:24px;bottom:24px;width:min(440px,calc(100% - 48px));padding:24px;border-radius:30px;background:var(--wt-solid);box-shadow:0 20px 70px rgba(0,0,0,.4);overflow-y:auto}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}h2{margin:0;font-size:30px;font-weight:var(--wt-weight)}
+#x{width:52px;height:52px;border-radius:50%;background:var(--wt-track);display:grid;place-items:center}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;border-radius:20px;background:var(--wt-track);margin-bottom:20px}
+.seg button{height:54px;border-radius:15px;background:transparent;font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}.seg .on{background:var(--wt-button);color:var(--wt-button-text)}
+.t{display:block;width:100%;padding:12px;margin-bottom:14px;border-radius:24px;background:var(--wt-column);border:3px solid transparent}.t.on{border-color:var(--wt-accent)}
+.t strong{display:flex;justify-content:space-between;align-items:center;font-size:21px;margin:10px 6px 2px}.t small{display:block;font-size:16px;color:var(--wt-muted);margin:0 6px 2px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.m{border-radius:15px;padding:10px;overflow:hidden}.m b{font-size:15px}.m .r{display:flex;gap:5px;margin:7px 0}
+.c{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;height:62px}.c span{display:flex;align-items:flex-start;padding:4px;border-radius:5px}
+p{font-size:16px;color:var(--wt-muted);margin:4px 6px 0}</style><div id="bg"></div>
+<div id="p" role="dialog" aria-label="Themes"><header><h2>Themes</h2><button id="x" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button></header>
+<div class="seg">${[["Auto", "mdi:theme-light-dark"], ["Day", "mdi:weather-sunny"], ["Night", "mdi:weather-night"]].map(([m, i]) => `<button data-m="${m}" class="${m === mode ? "on" : ""}" aria-pressed="${m === mode}"><ha-icon icon="${i}"></ha-icon>${m}</button>`).join("")}</div>
+${W.themes.map((t) => `<button class="t ${t.id === theme.id ? "on" : ""}" data-t="${esc(t.id)}" aria-pressed="${t.id === theme.id}"><div class="pair">${this.mini(t, "day")}${this.mini(t, "night")}</div><strong>${esc(t.name)}${t.id === theme.id ? '<ha-icon icon="mdi:check-circle"></ha-icon>' : ""}</strong><small>${esc(t.description)}</small></button>`).join("")}
+<p>Auto switches at sunrise and sunset. Every screen showing this dashboard follows your choice.</p></div>`;
+    const $ = (q) => this.shadowRoot.querySelectorAll(q);
+    $("#bg, #x").forEach((e) => (e.onclick = this._bye));
+    $("[data-m]").forEach((e) => (e.onclick = () => { this.bump(); choose({ mode: e.dataset.m }); this.draw(); }));
+    $("[data-t]").forEach((e) => (e.onclick = () => { this.bump(); choose({ id: e.dataset.t }); this.draw(); }));
+  }
+}
+
+/* ---------- cards ---------- */
+const CSS = `:host{display:block;height:100%}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+ha-card,.plain{font-family:var(--wt-font,inherit);color:var(--wt-text,var(--primary-text-color))}button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--wt-accent,var(--primary-color));outline-offset:2px}small{color:var(--wt-muted,var(--secondary-text-color));font-weight:600}
+.h{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:700;color:var(--wt-muted,var(--secondary-text-color))}`;
+class Base extends HTMLElement {
+  setConfig(c) { this._c = c; this._key = null; if (!this.shadowRoot) this.attachShadow({ mode: "open" }); }
+  set hass(h) { this._h = h; this._update(); }
+  _update() { if (!this._h || !this._c) return; const k = JSON.stringify(this.data()); if (k !== this._key) { this._key = k; this.shadowRoot.innerHTML = `<style>${CSS}</style>${this.html(JSON.parse(k))}`; this.bind?.(); } }
+  _act(config) { this.dispatchEvent(new CustomEvent("hass-action", { bubbles: true, composed: true, detail: { config, action: "tap" } })); }
+  getCardSize() { return 2; }
+}
+class Clock extends Base {
+  connectedCallback() { this._t = setInterval(() => this._update(), 1000); this._sub(); }
+  disconnectedCallback() { clearInterval(this._t); this._un?.then((f) => f()).catch(() => {}); this._un = null; }
+  set hass(h) { this._h = h; this._update(); this._sub(); }
+  _sub() {
+    if (this._un || !this._h || !this.isConnected || !this._c?.weather) return;
+    this._un = this._h.connection.subscribeMessage((m) => { this._f = m.forecast?.[0]; this._update(); }, { type: "weather/subscribe_forecast", forecast_type: "daily", entity_id: this._c.weather });
+    this._un.catch(() => { });
+  }
+  data() {
+    const d = new Date(), l = this._h.locale?.language || "en", tz = this._h.config.time_zone, w = this._h.states[this._c.weather];
+    return { t: d.toLocaleTimeString(l, { hour: "numeric", minute: "2-digit", timeZone: tz }), d: d.toLocaleDateString(l, { weekday: "long", month: "long", day: "numeric", timeZone: tz }),
+      w: w && w.state !== "unavailable" ? { s: w.state, n: Math.round(w.attributes.temperature), hi: this._f?.temperature, lo: this._f?.templow } : null };
+  }
+  html({ t, d, w }) {
+    const icon = { "clear-night": "night", partlycloudy: "partly-cloudy", exceptional: "cloudy-alert" }[w?.s] || w?.s;
+    return `<style>.plain{display:flex;justify-content:space-between;align-items:center;height:100%;padding:0 8px}b{font-weight:var(--wt-weight,700);letter-spacing:-1px;line-height:1.05}.t{font-size:52px}small{font-size:21px;display:block}
+.w{display:flex;align-items:center;gap:12px}.w b{font-size:44px}.w ha-icon{--mdc-icon-size:52px;--icon-primary-color:#E9A23B;color:#E9A23B}.w small{font-size:18px;line-height:1.25}</style>
+<div class="plain"><div><b class="t">${esc(t)}</b><small>${esc(d)}</small></div>${w ? `<div class="w"><ha-icon icon="mdi:weather-${esc(icon)}"></ha-icon><b>${w.n}°</b><small>${esc(this._h.localize(`component.weather.entity_component._.state.${w.s}`) || w.s)}${w.hi != null ? `<br>${Math.round(w.hi)}° / ${Math.round(w.lo)}°` : ""}</small></div>` : ""}</div>`;
+  }
+  getGridOptions() { return { columns: "full", rows: "auto" }; }
+}
+class Nav extends Base {
+  data() { return this._c.buttons; }
+  html(bs) {
+    return `<style>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;container-type:inline-size}
+button{display:flex;align-items:center;gap:clamp(8px,.9cqw,13px);height:76px;padding:0 clamp(8px,1cqw,16px);font-size:clamp(16px,1.6cqw,22px);font-weight:700;white-space:nowrap;text-align:left;font-family:var(--wt-font,inherit);color:var(--wt-nav-text,var(--wt-text,inherit));border-radius:var(--wt-button-radius,16px);
+background:color-mix(in srgb,var(--c) var(--wt-nav-tint,15%),var(--wt-nav-base,var(--ha-card-background,#222)));box-shadow:var(--wt-shadow,none);border:var(--wt-border-width,0px) solid var(--wt-border-color,transparent);transition:transform .12s}button:active{transform:scale(.97)}
+i{--mdc-icon-size:clamp(20px,2.3cqw,26px);width:clamp(38px,4cqw,50px);height:clamp(38px,4cqw,50px);flex:none;display:grid;place-items:center;color:#fff;border-radius:var(--wt-icon-radius,50%);background:var(--wt-nav-icon,color-mix(in srgb,var(--c) 88%,#000))}</style>
+<div>${bs.map((b, i) => `<button data-i="${i}" style="--c:${esc(b.color)}"><i><ha-icon icon="${esc(b.icon)}"></ha-icon></i>${esc(b.name)}</button>`).join("")}</div>`;
+  }
+  bind() { this.shadowRoot.querySelectorAll("button").forEach((e) => (e.onclick = () => { const b = this._c.buttons[e.dataset.i]; b.themes ? openPicker() : this._act({ tap_action: b.tap_action }); })); }
+  getGridOptions() { return { columns: "full", rows: "auto" }; }
+}
+class Dinner extends Base {
+  data() {
+    const s = this._h.states[this._c.entity], a = s?.attributes || {}, today = new Date().toDateString();
+    const on = a.message && a.start_time && new Date(a.start_time.replace(" ", "T")).toDateString() === today;
+    const k = on ? a.message + today : null;
+    if (k !== this._asked) { this._asked = k; this._img = null; if (k) this._photo(a.message); }
+    return { m: on ? a.message : null, img: this._img };
+  }
+  async _photo(name) {                                                      // the photo is a bonus: any failure just means no photo
+    if (!this._c.config_entry_id || !this._c.mealie_url) return;
+    try {
+      const r = await this._h.connection.sendMessagePromise({ type: "call_service", domain: "mealie", service: "get_mealplan", service_data: { config_entry_id: this._c.config_entry_id }, return_response: true });
+      const x = (r.response.mealplan || []).map((p) => p.recipe).find((p) => p?.name === name && p.image && /^[0-9a-f-]+$/i.test(p.recipe_id));
+      if (x) { this._img = `${this._c.mealie_url}/api/media/recipes/${x.recipe_id}/images/min-original.webp`; this._update(); }
+    } catch (e) { console.debug("wall-dinner-card: no photo", e); }
+  }
+  html({ m, img }) {
+    return `<style>ha-card{overflow:hidden;height:100%}img{display:block;width:100%;height:150px;object-fit:cover}.x{display:flex;align-items:center;gap:15px;padding:15px 18px}i{width:54px;height:54px;flex:none;border-radius:var(--wt-icon-radius,50%);display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#E9A23B,#E07A5F)}
+b{display:block;font-size:23px;line-height:1.2;font-weight:var(--wt-weight,700)}small{font-size:16px}</style><ha-card>${img ? `<img src="${esc(img)}" alt="">` : ""}<div class="x">${img ? "" : '<i><ha-icon icon="mdi:silverware-fork-knife"></ha-icon></i>'}<div><small>Tonight's dinner</small><b>${m ? esc(m) : "Nothing planned yet"}</b></div></div></ha-card>`;
+  }
+  bind() { const i = this.shadowRoot.querySelector("img"); if (i) i.onerror = () => { this._img = null; this._update(); }; }
+  getGridOptions() { return { columns: "full", rows: "auto" }; }
+}
+class People extends Base {
+  data() {
+    const a = this._h.states[this._c.entity]?.attributes || {}, end = new Date(); end.setHours(24, 0, 0, 0);
+    return this._c.people.map((p) => ({ ...p, pts: Math.round(Number(this._h.states[p.points]?.state) || 0), done: (a.completed_tasks || []).filter((t) => t.completed_by === p.id).length,
+      due: (a.tasks || []).filter((t) => t.assigned_to === p.id && (!t.next_due_date || new Date(t.next_due_date) <= end)).map((t) => t.name) }));
+  }
+  html(ps) {
+    return `<style>ha-card{padding:16px;height:100%}.h{margin:0 4px 12px}button{display:flex;width:100%;align-items:center;gap:13px;padding:11px 13px;margin-bottom:9px;text-align:left;border-radius:var(--wt-row-radius,14px);background:color-mix(in srgb,var(--c) var(--wt-row-tint,15%),transparent)}button:last-child{margin:0}
+i{width:46px;height:46px;flex:none;border-radius:var(--wt-icon-radius,50%);display:grid;place-items:center;color:#fff;font:800 22px var(--wt-font,inherit);background:color-mix(in srgb,var(--c) 88%,#000)}.x{flex:1;min-width:0}.x b{font-size:19px}.x em{float:right;font-style:normal;font-size:16px;font-weight:700;color:color-mix(in srgb,var(--c) var(--wt-ink,48%, #fff))}
+small{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}u{display:block;height:7px;margin-top:6px;border-radius:9px;background:var(--wt-track,rgba(128,128,128,.3));overflow:hidden}u s{display:block;height:100%;border-radius:9px;background:var(--c)}</style>
+<ha-card><div class="h"><ha-icon icon="mdi:broom"></ha-icon>Chores</div>${ps.map((p) => { const n = p.done + p.due.length; return `<button style="--c:${esc(p.color)}"><i>${p.due.length ? esc(p.name[0]) : '<ha-icon icon="mdi:check"></ha-icon>'}</i><div class="x"><em>${p.pts} pts</em><b>${esc(p.name)}</b><small>${p.due.length ? esc(p.due.join(", ")) : "All done for today"}</small><u><s style="width:${n ? (p.done / n) * 100 : 100}%"></s></u></div></button>`; }).join("")}</ha-card>`;
+  }
+  bind() { this.shadowRoot.querySelectorAll("button").forEach((e) => (e.onclick = () => this._act({ tap_action: this._c.tap_action }))); }
+  getGridOptions() { return { columns: "full", rows: "auto" }; }
+}
+for (const [n, c] of [["wall-theme-picker", Picker], ["wall-clock-card", Clock], ["wall-nav-card", Nav], ["wall-dinner-card", Dinner], ["wall-people-card", People]]) if (!customElements.get(n)) customElements.define(n, c);

@@ -1,0 +1,62 @@
+{
+  "id": "modern",
+  "name": "Clean modern",
+  "order": 30,
+  "description": "Plain cards and bold colours",
+  "font": {
+    "family": "Plus Jakarta Sans",
+    "url": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+  },
+  "shape": {
+    "radius": "18px",
+    "button_radius": "18px",
+    "icon_radius": "13px",
+    "column_radius": "10px",
+    "event_radius": "8px",
+    "row_radius": "12px",
+    "column_gap": "0px",
+    "column_lines": true,
+    "weight": "800"
+  },
+  "events": {
+    "style": "solid"
+  },
+  "day": {
+    "bg": "#EEF1F5",
+    "solid": "#FFFFFF",
+    "text": "#12161C",
+    "muted": "#5A6472",
+    "card": "#FFFFFF",
+    "column": "transparent",
+    "today": "#EAF2FF",
+    "accent": "#1763D1",
+    "shadow": "none",
+    "track": "#E1E6ED",
+    "button": "#12161C",
+    "button_text": "#fff",
+    "nav_base": "#000",
+    "nav_tint": "86%",
+    "nav_icon": "rgba(255,255,255,.2)",
+    "nav_text": "#fff",
+    "row_tint": "0%"
+  },
+  "night": {
+    "bg": "#0C0F14",
+    "solid": "#171C24",
+    "text": "#F3F6FA",
+    "muted": "#9AA6B5",
+    "card": "#171C24",
+    "column": "transparent",
+    "today": "#1C2C46",
+    "accent": "#82B4FF",
+    "shadow": "none",
+    "track": "#2B3340",
+    "button": "#F3F6FA",
+    "button_text": "#12161C",
+    "nav_base": "#000",
+    "nav_tint": "78%",
+    "nav_icon": "rgba(255,255,255,.2)",
+    "nav_text": "#fff",
+    "row_tint": "0%"
+  }
+}

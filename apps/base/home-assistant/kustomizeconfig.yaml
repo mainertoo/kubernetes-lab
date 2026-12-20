@@ -15,3 +15,5 @@ nameReference:
         kind: HelmRelease
       - path: spec/values/persistence/cc-house-map/name
         kind: HelmRelease
+      - path: spec/values/persistence/cc-wall-themes/name
+        kind: HelmRelease

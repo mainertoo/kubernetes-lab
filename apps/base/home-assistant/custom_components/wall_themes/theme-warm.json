@@ -1,0 +1,57 @@
+{
+  "id": "warm",
+  "name": "Warm family",
+  "order": 10,
+  "description": "Cream and soft colours, cosy at night",
+  "font": {
+    "family": "Nunito",
+    "url": "https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&display=swap"
+  },
+  "shape": {
+    "radius": "28px",
+    "button_radius": "24px",
+    "icon_radius": "50%",
+    "column_radius": "18px",
+    "event_radius": "13px",
+    "row_radius": "18px",
+    "column_gap": "8px",
+    "weight": "800"
+  },
+  "events": {
+    "style": "tint"
+  },
+  "day": {
+    "bg": "linear-gradient(160deg,#FBF4E9,#F7E6D6 60%,#F3DDD0) fixed",
+    "solid": "#FFFDF9",
+    "text": "#3D332C",
+    "muted": "#75655A",
+    "card": "#FFFDF9",
+    "column": "#FAF3EA",
+    "today": "#FDE7D8",
+    "accent": "#B9502F",
+    "shadow": "0 6px 22px rgba(140,95,60,.12)",
+    "track": "rgba(90,60,40,.13)",
+    "button": "#3D332C",
+    "button_text": "#FFF8EF",
+    "nav_base": "#FFFDF9",
+    "nav_tint": "24%",
+    "row_tint": "15%"
+  },
+  "night": {
+    "bg": "linear-gradient(160deg,#2A2320,#1F1A19 60%,#2A1F1E) fixed",
+    "solid": "#352C28",
+    "text": "#F6EADD",
+    "muted": "#BDAA9A",
+    "card": "#352C28",
+    "column": "#2D2522",
+    "today": "#4A3229",
+    "accent": "#FFB08F",
+    "shadow": "0 6px 22px rgba(0,0,0,.28)",
+    "track": "rgba(255,235,215,.14)",
+    "button": "#F6EADD",
+    "button_text": "#352C28",
+    "nav_base": "#2D2522",
+    "nav_tint": "30%",
+    "row_tint": "26%"
+  }
+}

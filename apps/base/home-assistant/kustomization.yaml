@@ -29,6 +29,7 @@ configMapGenerator:
       - web_search.yaml=./packages/web_search.yaml
       - skylight_calendar.yaml=./packages/skylight_calendar.yaml
       - house_map.yaml=./packages/house_map.yaml
+      - wall_themes.yaml=./packages/wall_themes.yaml
   # Git-managed custom integration (no Marketplace source): mounted read-only at
   # /config/custom_components/skylight_calendar. Adds skylight_calendar.delete_event.
   - name: home-assistant-cc-skylight-calendar
@@ -45,6 +46,19 @@ configMapGenerator:
     options:
       annotations:
         # The card's JavaScript uses ${...}; keep Flux postBuild from substituting it.
+        kustomize.toolkit.fluxcd.io/substitute: disabled
+  # Family wall looks: theme engine, the wall's cards and one JSON file per theme.
+  - name: home-assistant-cc-wall-themes
+    files:
+      - __init__.py=./custom_components/wall_themes/__init__.py
+      - manifest.json=./custom_components/wall_themes/manifest.json
+      - wall-themes.js=./custom_components/wall_themes/wall-themes.js
+      - theme-warm.json=./custom_components/wall_themes/theme-warm.json
+      - theme-glass.json=./custom_components/wall_themes/theme-glass.json
+      - theme-modern.json=./custom_components/wall_themes/theme-modern.json
+    options:
+      annotations:
+        # JavaScript ${...} again: keep Flux postBuild away from it.
         kustomize.toolkit.fluxcd.io/substitute: disabled
 
 # Hash suffix ON so a template edit produces a new ConfigMap name, which

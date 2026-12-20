@@ -1,0 +1,31 @@
+# wall_themes.yaml — HA package: switchable looks for the family wall dashboard.
+#
+# GIT IS THE SOURCE OF TRUTH for the engine, the wall's cards and the built-in themes
+# (custom_components/wall_themes). A change here rolls the HA pod.
+#
+# The Themes button on the wall writes these two helpers; every screen showing
+# /family-wall follows them at once. Other dashboards keep the normal HA look.
+#
+# The engine needs a dashboard resource: /wall_themes/wall-themes.js?v=1 (JavaScript
+# module; raise v= whenever the file changes, so browsers fetch the new one).
+#
+# Adding a theme: copy custom_components/wall_themes/theme-warm.json, change id, name and
+# colours, then either add it to the ConfigMap (kustomization.yaml) or drop it in
+# /config/wall_themes/ on the HA volume (shows up without a restart).
+# ─────────────────────────────────────────────────────────────────────────────
+wall_themes:
+
+input_text:
+  wall_theme:
+    name: Wall theme
+    max: 40           # a theme id; unknown or empty = the first theme
+    icon: mdi:palette
+
+input_select:
+  wall_theme_mode:
+    name: Wall theme day or night
+    options:
+      - Auto          # follows sunrise and sunset
+      - Day
+      - Night
+    icon: mdi:theme-light-dark
