@@ -325,6 +325,9 @@ views:
     column_span: 1
     cards:
     - type: custom:wall-dinner-card
+      tap_action:
+        action: navigate
+        navigation_path: /family-wall/meals
       entity: calendar.kitchen_mealie_dinner
       config_entry_id: 01MA4VARHJ44HWM93492ZMBR05
       mealie_url: https://mealie.lab.mainertoo.com
@@ -349,6 +352,9 @@ views:
     - type: heading
       heading: Shopping list
       icon: mdi:cart
+      tap_action:
+        action: navigate
+        navigation_path: /family-wall/shopping
     - type: todo-list
       entity: todo.kitchen_mealie_shopping_list
       hide_completed: true
@@ -665,6 +671,88 @@ views:
       uri: library://playlist/1
       media_type: playlist
       icon: mdi:heart
+- title: Day
+  path: day
+  icon: mdi:calendar-today
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: custom:wall-day-card
+    people:
+    - name: Family
+      color: '#E07A5F'
+      calendar: calendar.family_calendar
+    - name: Darcy
+      color: '#3D7EA6'
+      calendar: calendar.darcy_calendar
+    - name: Preya
+      color: '#8E6BBF'
+      calendar: calendar.preya_calendar
+    - name: Mason
+      color: '#4C9F70'
+      calendar: calendar.mason_calendar
+    notes:
+    - name: Birthdays
+      color: '#E9A23B'
+      calendar: calendar.birthdays
+      icon: cake-variant
+      readonly: true
+    - name: Holidays
+      color: '#8A8F98'
+      calendar: calendar.holidays_in_united_states
+      icon: party-popper
+      readonly: true
+    - name: Dinner
+      color: '#E07A5F'
+      calendar: calendar.kitchen_mealie_dinner
+      icon: silverware-fork-knife
+      readonly: true
+- title: Shopping list
+  path: shopping
+  icon: mdi:cart
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: custom:wall-shopping-card
+    entity: todo.kitchen_mealie_shopping_list
+- title: Meals
+  path: meals
+  icon: mdi:silverware-fork-knife
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: custom:wall-meals-card
+    config_entry_id: 01MA4VARHJ44HWM93492ZMBR05
+    mealie_url: https://mealie.lab.mainertoo.com
+    shopping_list: todo.kitchen_mealie_shopping_list
+- title: Sports
+  path: sports
+  icon: mdi:trophy
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: custom:wall-sports-card
+    leagues:
+    - name: NHL
+      path: hockey/nhl
+      icon: hockey-sticks
+      teams:
+      - MTL
+      - EDM
+    - name: NFL
+      path: football/nfl
+      icon: football
+      teams:
+      - GB
+    - name: MLB
+      path: baseball/mlb
+      icon: baseball
+      teams:
+      - LAD
 - title: Security
   path: security
   icon: mdi:shield-home

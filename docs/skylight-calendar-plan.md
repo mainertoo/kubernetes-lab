@@ -249,6 +249,17 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
 - The Themes button is now a small palette icon beside the clock.
 - Code: `custom_components/wall_themes/wall-pages.js`, a second dashboard resource.
 
+### Build step 11 — pages behind the tiles (2026-12-20)
+
+- **Day:** tap a day in the calendar. One column per person, all-day events on top, add and delete events.
+- **Shopping:** tap the heading. Add several items at once, rename, reorder, remove, and put bought items back.
+- **Meals:** tap the dinner tile. Seven-day plan, recipes with ingredients, steps, calories and macros (when the recipe has
+  them), import from a web link, ingredients to the shopping list.
+- **Sports:** tap a score. League scores by day (NFL by week) and standings, from ESPN's public feed, asked by the browser.
+- **Chores:** the whole tile opens the Chores page.
+- Code: `custom_components/wall_themes/wall-family.js`, a third dashboard resource. The calendar and score cards have no
+  option to open a page, so the script catches their taps first.
+
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
 Prompted by NetworkChuck's build ([video](https://www.youtube.com/watch?v=qiE3QlP8YDc),

@@ -6,8 +6,9 @@
 # The Themes button on the wall writes these two helpers; every screen showing
 # /family-wall follows them at once. Other dashboards keep the normal HA look.
 #
-# Two dashboard resources (JavaScript modules): /wall_themes/wall-themes.js?v=2 (engine,
-# Family page cards) and /wall_themes/wall-pages.js?v=1 (Security, Weather, Music pages).
+# Three dashboard resources (JavaScript modules): /wall_themes/wall-themes.js?v=3 (engine,
+# Family page cards), /wall_themes/wall-pages.js?v=1 (Security, Weather, Music pages) and
+# /wall_themes/wall-family.js?v=1 (Day, Shopping, Meals, Sports pages).
 # Raise v= whenever a file changes, so browsers fetch the new one.
 #
 # Adding a theme: copy custom_components/wall_themes/theme-warm.json, change id, name and

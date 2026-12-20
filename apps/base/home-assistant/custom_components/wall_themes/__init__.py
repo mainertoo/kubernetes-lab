@@ -2,6 +2,7 @@
 
 - /wall_themes/wall-themes.js   theme engine + the Family page's cards (dashboard resource)
 - /wall_themes/wall-pages.js    Security, Weather and Music pages (dashboard resource)
+- /wall_themes/wall-family.js   Day, Shopping, Meals and Sports pages (dashboard resource)
 - /api/wall_themes              every available theme as one JSON list (login required)
 
 One theme = one JSON file with a day and a night palette. They come from two places:
@@ -71,7 +72,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(f"/wall_themes/{name}", str(HERE / name), False)
-            for name in ("wall-themes.js", "wall-pages.js")
+            for name in ("wall-themes.js", "wall-pages.js", "wall-family.js")
         ]
     )
     hass.http.register_view(WallThemesView(hass))
