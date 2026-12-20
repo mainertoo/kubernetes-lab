@@ -30,6 +30,7 @@ configMapGenerator:
       - skylight_calendar.yaml=./packages/skylight_calendar.yaml
       - house_map.yaml=./packages/house_map.yaml
       - wall_themes.yaml=./packages/wall_themes.yaml
+      - chores_voice.yaml=./packages/chores_voice.yaml
   # Git-managed custom integration (no Marketplace source): mounted read-only at
   # /config/custom_components/skylight_calendar. Adds skylight_calendar.delete_event.
   - name: home-assistant-cc-skylight-calendar

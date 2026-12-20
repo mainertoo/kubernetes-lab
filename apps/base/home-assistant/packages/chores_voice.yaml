@@ -1,0 +1,71 @@
+# chores_voice.yaml — HA package: voice "chores and points" lookup.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# The Assist to-do tool returns only names and due dates, so the LLM agent told the
+# family there were no points (2026-12-20). Donetick keeps the points in the `tasks`
+# attribute of each person's todo entity and the totals in number.<person>_points;
+# unassigned chores appear only as sensors. This script reads those. It never changes
+# anything: ticking a chore off still goes through the to-do tool.
+# Exposure lives in scripts/home-assistant/registry-overrides.yaml.
+# ─────────────────────────────────────────────────────────────────────────────
+script:
+  get_chores:
+    alias: Get chores and points
+    description: >-
+      Look up the family's open chores with the points each one is worth, when it is
+      due, and how many points each person has earned so far. Use this, not the to-do
+      list tool, for any question about chores, tasks, jobs around the house, points
+      or who is ahead. "available" is the total still to be earned from chores due by
+      the end of today (overdue and undated ones included, same as the wall's Chores
+      tile); "upcoming" chores are due later.
+    icon: mdi:broom
+    mode: parallel
+    max: 5
+    fields:
+      person:
+        description: Whose chores. Use "everyone" for the whole family.
+        required: true
+        default: everyone
+        selector:
+          select:
+            options: [everyone, darcy, preya, mason]
+    sequence:
+      - variables:
+          result: >-
+            {%- set who = person | default('everyone', true) | string | lower | trim -%}
+            {%- set names = ['darcy', 'preya', 'mason'] -%}
+            {%- set eod = today_at('00:00') + timedelta(days=1) -%}
+            {%- set ns = namespace(people=[], free=[]) -%}
+            {%- for n in (names if who not in names else [who]) -%}
+              {%- set src = 'todo.' ~ n ~ '_chores' -%}
+              {%- set p = namespace(due=[], later=[], sum=0) -%}
+              {%- for t in state_attr(src, 'tasks') or [] -%}
+                {%- set d = as_datetime(t.next_due_date, none) if t.next_due_date else none -%}
+                {%- set c = {'chore': t.name, 'points': t.points | int(0),
+                             'due': (d | as_local).strftime('%A, %B %-d') if d else 'no date',
+                             'overdue': d is not none and d < now()} -%}
+                {%- if d is none or d <= eod -%}
+                  {%- set p.due = p.due + [c] -%}{%- set p.sum = p.sum + c.points -%}
+                {%- else -%}{%- set p.later = p.later + [c] -%}{%- endif -%}
+              {%- endfor -%}
+              {%- set ns.people = ns.people + [{'person': n | title,
+                    'readable': has_value(src),
+                    'earned_so_far': states('number.' ~ n ~ '_points') | int(0),
+                    'available': p.sum, 'due_today': p.due, 'upcoming': p.later}] -%}
+            {%- endfor -%}
+            {%- if who not in names -%}
+              {%- for s in states.sensor
+                    if s.object_id.startswith('kitchen_donetick_chores_')
+                    and s.attributes.get('is_active') and 'assigned_to' in s.attributes
+                    and not s.attributes.assigned_to and s.attributes.next_due_date -%}
+                {%- set ns.free = ns.free + [{'chore': s.state,
+                      'points': s.attributes.points | int(0)}] -%}
+              {%- endfor -%}
+            {%- endif -%}
+            {{ {'people': ns.people, 'anyone_can_do': ns.free} }}
+      - stop: done
+        response_variable: result
