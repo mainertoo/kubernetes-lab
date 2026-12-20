@@ -1,6 +1,7 @@
 # Wyoming speech services for Home Assistant Assist (Skylight plan rev 2, step 1).
 #   piper   — text-to-speech, tcp/10200
 #   whisper — speech-to-text (faster-whisper, CPU), tcp/10300
+#   spark   — both, on the DGX Spark GPU through a small bridge, tcp/10300
 # HA (hostNetwork + ClusterFirstWithHostNet DNS) adds them as Wyoming Protocol
 # integrations at wyoming-piper.home-assistant.svc.cluster.local:10200 and
 # wyoming-whisper.home-assistant.svc.cluster.local:10300. Plain TCP, no auth: ClusterIP
@@ -115,6 +116,62 @@ spec:
                   periodSeconds: 10
                   failureThreshold: 60
 
+      # Bridge to the DGX Spark (home_server docker-spark/voice): one Wyoming
+      # server offering whisper.cpp large-v3-turbo and Kokoro's af_heart voice.
+      # whisper and piper above stay as the CPU backup assistant.
+      spark:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/roryeckel/wyoming_openai
+              tag: 0.11.0
+            env:
+              WYOMING_URI: tcp://0.0.0.0:10300
+              WYOMING_LANGUAGES: en
+              STT_OPENAI_URL: http://spark-voice.spark-egress.svc.cluster.local:8090/v1
+              # A label only: whisper.cpp serves the one model it was started with.
+              STT_MODELS: whisper-large-v3-turbo
+              STT_BACKEND: OPENAI
+              # Names it should spell right are set on the Spark: this repo is public.
+              TTS_OPENAI_URL: http://spark-voice.spark-egress.svc.cluster.local:8880/v1
+              TTS_STREAMING_MODELS: kokoro
+              TTS_VOICES: af_heart
+              TTS_VOICE_LABELS: '{"af_heart": "Heart"}'
+              TTS_BACKEND: KOKORO_FASTAPI
+            securityContext:
+              runAsUser: 65534
+              runAsGroup: 65534
+              runAsNonRoot: true
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 20m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+            probes:
+              liveness: &spark-probe
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 10300
+                  periodSeconds: 30
+                  failureThreshold: 5
+              readiness: *spark-probe
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket:
+                    port: 10300
+                  periodSeconds: 5
+                  failureThreshold: 60
+
     service:
       piper:
         controller: piper
@@ -123,6 +180,11 @@ spec:
             port: 10200
       whisper:
         controller: whisper
+        ports:
+          wyoming:
+            port: 10300
+      spark:
+        controller: spark
         ports:
           wyoming:
             port: 10300
