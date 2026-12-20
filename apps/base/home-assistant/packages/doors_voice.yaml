@@ -8,8 +8,11 @@
 # Owner's decision 2026-12-20: the assistant may see, lock/unlock and open/close these
 # four, and asks before it unlocks or opens. An exposed lock or cover is operated at once
 # by HA's built-in sentences, so the real entities stay unexposed and Assist gets:
-#   - binary sensors below, for "is the front door locked?" (answered locally);
-#   - script.door_control, for everything that moves.
+#   - the sentences below for "is the front door locked?", answered from the real state
+#     without the language model;
+#   - script.door_control for everything else. It returns finished sentences to repeat.
+# Do not expose on/off sensors for this: the model read them backwards and told the family
+# the unlocked front door was locked (2026-12-20).
 # The question is enforced here, not left to the model: the first unlock/open request only
 # notes it, and it runs when the same request comes back in a LATER chat turn (every turn has
 # its own context id) within a minute. Locking and closing run at once, but a door whose own
@@ -22,29 +25,6 @@ input_text:
     max: 120
     icon: mdi:door
 
-template:
-  - binary_sensor:
-      - name: Front Door Lock status
-        unique_id: voice_front_door_lock
-        device_class: lock       # on = unlocked
-        state: "{{ not is_state('lock.front_door_2', 'locked') }}"
-        availability: "{{ has_value('lock.front_door_2') }}"
-      - name: Studio Door Lock status
-        unique_id: voice_studio_door_lock
-        device_class: lock
-        state: "{{ not is_state('lock.studio_smart_door_lock', 'locked') }}"
-        availability: "{{ has_value('lock.studio_smart_door_lock') }}"
-      - name: Left Garage Door status
-        unique_id: voice_left_garage_door
-        device_class: garage_door
-        state: "{{ not is_state('cover.left_garage_door_door', 'closed') }}"
-        availability: "{{ has_value('cover.left_garage_door_door') }}"
-      - name: Right Garage Door status
-        unique_id: voice_right_garage_door
-        device_class: garage_door
-        state: "{{ not is_state('cover.garage_door_right_door', 'closed') }}"
-        availability: "{{ has_value('cover.garage_door_right_door') }}"
-
 script:
   door_control:
     alias: Control doors and locks
@@ -55,7 +35,9 @@ script:
       close; status works for all. If the user says only "the garage", ask left or right.
       When the result says ask_user, nothing has moved yet: ask that question and stop.
       When the user agrees in their next message, call this again with the same door and
-      action. If they say no, do not call it. Report what "result" says, nothing more.
+      action. If they say no, do not call it. For any question about these doors call
+      this with status first, even if you think you know, and answer with the "result"
+      sentence word for word. Do not put "yes" or "no" in front of it.
     icon: mdi:door
     mode: queued
     max: 5
@@ -92,11 +74,11 @@ script:
             response_variable: answer
       - variables:
           state: "{{ states(d.entity) }}"
-          door_is: "{{ {'on': 'open', 'off': 'closed'}.get(states(d.contact), 'unknown') if is_lock else state }}"
+          door_is: "{{ {'on': 'open', 'off': 'closed'}.get(states(d.contact), 'its door sensor is not reporting') if is_lock else state }}"
       - if: "{{ act == 'status' }}"
         then:
           - variables:
-              answer: "{{ {'door': d.name, 'lock': state, 'door_is': door_is} if is_lock else {'door': d.name, 'door_is': door_is} }}"
+              answer: "{{ {'result': 'The ' ~ d.name ~ (' is ' ~ state ~ ' and ' ~ door_is if is_lock else ' is ' ~ door_is) ~ '.'} if state not in ['unavailable', 'unknown'] else {'result': 'I cannot reach the ' ~ d.name ~ ' right now, so I do not know.'} }}"
           - stop: status
             response_variable: answer
       - if: "{{ state in ['unavailable', 'unknown'] }}"
@@ -149,3 +131,92 @@ script:
                 else 'The ' ~ d.name ~ ' did not confirm; it reports ' ~ after ~ '. Ask the user to check it.'} }}
       - stop: done
         response_variable: answer
+
+automation:
+  - id: doors_voice_status
+    alias: "Doors — answer status questions by voice"
+    description: >-
+      Answers from the real lock and door state, before the language model sees the question.
+    mode: parallel
+    max: 5
+    triggers:
+      - trigger: conversation
+        id: front_door
+        command:
+          - "is [the|our|my] front door [lock] [currently|still] (locked|unlocked|open|closed|shut) [right now|now]"
+          - "did (I|we|someone|anyone) (lock|close|shut) [the|our|my] front door"
+          - "(check|what is|what's) [the] [status of] [the] front door [lock] [status]"
+      - trigger: conversation
+        id: studio_door
+        command:
+          - "is [the|our|my] studio [door] [lock] [currently|still] (locked|unlocked|open|closed|shut) [right now|now]"
+          - "did (I|we|someone|anyone) (lock|close|shut) [the|our|my] studio [door]"
+          - "(check|what is|what's) [the] [status of] [the] studio door [lock] [status]"
+      - trigger: conversation
+        id: left_garage_door
+        command: "is [the|our|my] left garage [door] [currently|still] (open|closed|shut) [right now|now]"
+      - trigger: conversation
+        id: right_garage_door
+        command: "is [the|our|my] right garage [door] [currently|still] (open|closed|shut) [right now|now]"
+      - trigger: conversation
+        id: garage
+        command:
+          - "(is|are) [the|our|my|both] garage [door|doors] [currently|still] (open|closed|shut) [right now|now]"
+          - "did (I|we|someone|anyone) (close|shut) [the|our|my] garage [door|doors]"
+      - trigger: conversation
+        id: all
+        command:
+          - "(is|are) (any|all|all of|any of) [the|our|my] [door|doors|locks] (locked|unlocked|open|closed|shut) [right now|now]"
+          - "are [the|our|my] doors [all] (locked|unlocked|open|closed|shut) [right now|now]"
+          - "is the house locked [up]"
+    actions:
+      - choose:
+          - conditions: "{{ trigger.id == 'all' }}"
+            sequence:
+              - variables:
+                  answer: >-
+                    {%- set locks = {'lock.front_door_2': 'front door', 'lock.studio_smart_door_lock': 'studio door',
+                                     'lock.sliding_door_1': 'kitchen slider', 'lock.sliding_door_2': 'dining room slider',
+                                     'lock.sliding_door_3': 'family room slider', 'lock.sliding_door_4': 'loft slider',
+                                     'lock.sliding_door_5': 'master bedroom slider'} -%}
+                    {%- set open = {'cover.left_garage_door_door': 'left garage door', 'cover.garage_door_right_door': 'right garage door',
+                                    'binary_sensor.front_door_door_2': 'front door', 'binary_sensor.studio_door_contact_contact': 'studio door',
+                                    'binary_sensor.garage_man_door_contact': 'garage side door',
+                                    'binary_sensor.kitchen_sliding_door_lock_1_input_100': 'kitchen slider',
+                                    'binary_sensor.dining_room_sliding_door_lock_2_input_100': 'dining room slider',
+                                    'binary_sensor.family_room_sliding_door_lock_3_input_100': 'family room slider',
+                                    'binary_sensor.loft_sliding_door_lock_4_input_100': 'loft slider',
+                                    'binary_sensor.master_bedroom_sliding_door_lock_5_input_100': 'master bedroom slider'} -%}
+                    {%- set ns = namespace(u=[], o=[], x=[]) -%}
+                    {%- for e, n in locks.items() -%}
+                      {%- if not has_value(e) -%}{%- set ns.x = ns.x + [n] -%}
+                      {%- elif states(e) != 'locked' -%}{%- set ns.u = ns.u + [n] -%}{%- endif -%}
+                    {%- endfor -%}
+                    {%- for e, n in open.items() -%}
+                      {%- if not has_value(e) -%}{%- set ns.x = ns.x + [n] -%}
+                      {%- elif states(e) not in ['off', 'closed'] -%}{%- set ns.o = ns.o + [n] -%}{%- endif -%}
+                    {%- endfor -%}
+                    {%- macro say(l) -%}{{ l[:-1] | join(', ') ~ ' and ' ~ l[-1] if l | length > 1 else l[0] }}{%- endmacro -%}
+                    {%- if ns.u -%}Unlocked: {{ say(ns.u) }}. {% endif -%}
+                    {%- if ns.o -%}Open: {{ say(ns.o) }}. {% endif -%}
+                    {%- if ns.x -%}Not reporting: {{ say(ns.x | unique | list) }}. {% endif -%}
+                    {%- if not ns.u and not ns.o -%}{{ 'Everything else' if ns.x else 'Every door' }} is locked and closed.
+                    {%- elif not ns.u and not ns.x -%}All the locks are locked.
+                    {%- elif not ns.o and not ns.x -%}Every door is closed.{%- endif -%}
+              - set_conversation_response: "{{ answer | trim }}"
+          - conditions: "{{ trigger.id == 'garage' }}"
+            sequence:
+              - action: script.door_control
+                data: {door: left_garage_door, action: status}
+                response_variable: left
+              - action: script.door_control
+                data: {door: right_garage_door, action: status}
+                response_variable: right
+              - set_conversation_response: "{{ left.result }} {{ right.result }}"
+        default:
+          - action: script.door_control
+            data:
+              door: "{{ trigger.id }}"
+              action: status
+            response_variable: one
+          - set_conversation_response: "{{ one.result }}"
