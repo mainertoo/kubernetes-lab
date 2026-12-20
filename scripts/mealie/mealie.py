@@ -27,6 +27,7 @@ Examples:
     mealie.py shopping-add --from 2026-12-21 --to 2026-12-27 --yes
     mealie.py plan-clear --from 2026-12-21 --to 2026-12-27 --yes
     mealie.py recipe-rm chicken-burrito-bowl --yes
+    mealie.py image chicken-burrito-bowl ./bowl.jpg --yes
 
 The plan file format is described in scripts/mealie/SKILL.md.
 """
@@ -125,6 +126,27 @@ class Mealie:
         except urllib.error.URLError as e:
             die(f"cannot reach {self.base}: {e.reason}")
         return json.loads(raw) if raw else None
+
+    def upload_image(self, slug: str, path: Path):
+        """PUT a local image file as the recipe's picture (multipart form)."""
+        ext = path.suffix.lstrip(".").lower()
+        boundary = uuid.uuid4().hex
+        body = b"".join([
+            f'--{boundary}\r\nContent-Disposition: form-data; name="extension"\r\n\r\n'
+            f'{ext}\r\n'.encode(),
+            f'--{boundary}\r\nContent-Disposition: form-data; name="image"; '
+            f'filename="image.{ext}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode(),
+            path.read_bytes(), f"\r\n--{boundary}--\r\n".encode()])
+        r = urllib.request.Request(
+            f"{self.base}/api/recipes/{slug}/image", data=body, method="PUT", headers={
+                "Authorization": f"Bearer {self.token}",
+                "Content-Type": f"multipart/form-data; boundary={boundary}"})
+        try:
+            with urllib.request.urlopen(r, timeout=120) as resp:
+                return json.loads(resp.read() or b"null")
+        except urllib.error.HTTPError as e:
+            die(f"PUT recipes/{slug}/image -> HTTP {e.code}: "
+                f"{e.read().decode(errors='replace')[:600]}")
 
     def all(self, path: str, **params) -> list[dict]:
         return self.req("GET", path, params={"perPage": -1, **params})["items"]
@@ -572,6 +594,22 @@ def cmd_shopping(m: Mealie, a):
     print(f"{len(items)} item(s) on {sl['name']!r}")
 
 
+def cmd_image(m: Mealie, a):
+    s = m.find_recipe(a.ref) or die(f"no recipe {a.ref!r}")
+    f = Path(a.file).expanduser()
+    if not f.is_file():
+        die(f"no such file: {f}")
+    if f.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+        die("image must be .jpg, .jpeg, .png or .webp")
+    had = " (replaces the current picture)" if s.get("image") else ""
+    print(f"set picture of {s['name']}: {f.name}, {f.stat().st_size // 1024} KB{had}")
+    if not a.yes:
+        print("DRY RUN — re-run with --yes")
+        return
+    m.upload_image(s["slug"], f)
+    print(f"uploaded: {m.base}/api/media/recipes/{s['id']}/images/min-original.webp")
+
+
 def cmd_recipe_rm(m: Mealie, a):
     s = m.find_recipe(a.ref) or die(f"no recipe {a.ref!r}")
     print(f"delete recipe: {s['name']} ({s['slug']}) — also removes it from meal plans")
@@ -627,6 +665,10 @@ def main():
              "add the ingredients of the planned recipes to a shopping list")
     dates(sp)
     sp.add_argument("--list", default=DEFAULT_LIST)
+    write(sp)
+    sp = add("image", cmd_image, "set a recipe's picture from a local image file")
+    sp.add_argument("ref")
+    sp.add_argument("file")
     write(sp)
     sp = add("recipe-rm", cmd_recipe_rm, "delete a recipe")
     sp.add_argument("ref")

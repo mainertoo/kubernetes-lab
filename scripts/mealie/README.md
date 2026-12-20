@@ -42,6 +42,7 @@ scripts/mealie/mealie.py apply plan.yaml          # dry run
 scripts/mealie/mealie.py apply plan.yaml --yes
 scripts/mealie/mealie.py plan --from 2026-12-21 --to 2026-12-27
 scripts/mealie/mealie.py shopping-add --from 2026-12-21 --to 2026-12-27 --yes
+scripts/mealie/mealie.py image chicken-fajita-rice-bowls ./bowl.jpg --yes
 ```
 
 Every write is a dry run unless `--yes` is passed. The plan file format, all
