@@ -82,13 +82,17 @@ The REST API create does **not** auto-link EPG/logos like the UI does. After
 ./link-epg-logos.sh Core
 ```
 
-This sets each channel's logo (from its stream's `logo_url`) and links it to the matching
-EPGData by `tvg_id`, then refreshes the active EPG sources.
+This sets each channel's logo (from its stream's `logo_url`), links it to the guide source whose
+listings reach furthest ahead, and refreshes the sources that gained channels. Add `--dry-run` to
+only look. Keep the printed `UNDO` line if you may want the old links back.
+
+Reach matters: Plex copies the guide once a day, so a source that covers only ~24 h leaves the grid
+blank for hours every day.
 
 Two things that bit us setting up `Core`:
 1. **EPG match needs the provider's own EPG source.** The stream `tvg_id`s (e.g. `ESPN.us`,
    `TSN1.ca`) only exist in the `Empire-Eros-DM` / `Empire-Delta-DM` XMLTV sources — the
-   community (jesmann) sources use different ids. Those provider sources must be **active**.
+   community (jesmann) sources use different ids (see `ALSO` in the script). Those provider sources must be **active**.
 2. **Dispatcharr only stores programmes for *mapped* channels at fetch time** — so you must
    link channels first (above), *then* the refresh keeps their programmes. Linking after a
    stale fetch shows channels with 0 programmes until the next refresh.
