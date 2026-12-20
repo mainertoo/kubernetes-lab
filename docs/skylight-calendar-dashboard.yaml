@@ -42,83 +42,57 @@ views:
   - type: grid
     column_span: 3
     cards:
-    - type: custom:mushroom-template-card
-      primary: Photos
-      icon: mdi:image-multiple
-      color: orange
+    - type: custom:wall-clock-card
+      weather: weather.forecast_home
+      themes: true
       tap_action:
         action: navigate
-        navigation_path: /family-wall/photos?wp_idle_time=1
-      icon_tap_action:
-        action: navigate
-        navigation_path: /family-wall/photos?wp_idle_time=1
-      hold_action:
-        action: none
-      grid_options:
-        columns: 6
-        rows: 1
-    - type: custom:mushroom-template-card
-      primary: House Control
-      icon: mdi:home-lightning-bolt
-      color: green
-      tap_action:
-        action: navigate
-        navigation_path: /family-wall/house
-      icon_tap_action:
-        action: navigate
-        navigation_path: /family-wall/house
-      hold_action:
-        action: none
-      grid_options:
-        columns: 6
-        rows: 1
-    - type: custom:mushroom-template-card
-      primary: Whiteboard
-      icon: mdi:draw
-      color: purple
-      tap_action:
-        action: navigate
-        navigation_path: /family-wall/whiteboard
-      icon_tap_action:
-        action: navigate
-        navigation_path: /family-wall/whiteboard
-      hold_action:
-        action: none
-      grid_options:
-        columns: 6
-        rows: 1
-    - type: custom:mushroom-template-card
-      primary: Live TV
-      icon: mdi:television-play
-      color: red
-      tap_action:
-        action: navigate
-        navigation_path: /family-wall/watch
-      icon_tap_action:
-        action: navigate
-        navigation_path: /family-wall/watch
-      hold_action:
-        action: none
-      grid_options:
-        columns: 6
-        rows: 1
-    - type: custom:mushroom-template-card
-      primary: Chat
-      icon: mdi:chat-processing
-      color: blue
-      tap_action:
-        action: assist
-        pipeline_id: 01m9pzrt3k29jzz3t5r5hex9n7
-        start_listening: false
-      icon_tap_action:
-        action: assist
-        pipeline_id: 01m9pzrt3k29jzz3t5r5hex9n7
-        start_listening: false
-      hold_action:
-        action: none
-      grid_options:
-        columns: 12
-        rows: 1
+        navigation_path: /family-wall/weather
+    - type: custom:wall-nav-card
+      buttons:
+      - name: Photos
+        icon: mdi:image-multiple
+        color: '#E07A5F'
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/photos?wp_idle_time=1
+      - name: House
+        icon: mdi:home-lightning-bolt
+        color: '#4C9F70'
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/house
+      - name: Security
+        icon: mdi:shield-home
+        color: '#C98A1B'
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/security
+      - name: Music
+        icon: mdi:music
+        color: '#C2578F'
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/music
+      - name: Whiteboard
+        icon: mdi:draw
+        color: '#8E6BBF'
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/whiteboard
+      - name: Live TV
+        icon: mdi:television-play
+        color: '#D2544A'
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/watch
+      - name: Chat
+        icon: mdi:chat-processing
+        color: '#3D7EA6'
+        tap_action:
+          action: assist
+          pipeline_id: 01m9pzrt3k29jzz3t5r5hex9n7
+          start_listening: false
     - type: custom:daylight-calendar-card
       entities:
       - calendar.family_calendar
@@ -164,107 +138,85 @@ views:
       compact_height: true
       grid_options:
         columns: full
-        rows: 9
-  - type: grid
-    column_span: 1
-    cards:
-    - type: heading
-      heading: Tonight's dinner
-      icon: mdi:silverware-fork-knife
-    - type: markdown
-      content: '{% set d = ''calendar.kitchen_mealie_dinner'' %}{% set m = state_attr(d,''message'') %}{%
-        set s = state_attr(d,''start_time'') %}{% if m and s and as_datetime(s).date() == now().date()
-        %}## {{ m }}{% else %}Nothing planned yet. Add it in Mealie.{% endif %}'
-    - type: heading
-      heading: Chores
-      icon: mdi:broom
-    - type: custom:mushroom-template-card
-      primary: Darcy{% set ns=namespace(l=[]) %}{% for t in state_attr('todo.all_tasks','tasks') or []
-        if t.assigned_to==1 and (not t.next_due_date or as_local(as_datetime(t.next_due_date)).date()
-        <= now().date()) %}{% set ns.l=ns.l+[t.name] %}{% endfor %}{{ ' · '~ns.l|length if ns.l }}
-      secondary: '{% set ns=namespace(l=[]) %}{% for t in state_attr(''todo.all_tasks'',''tasks'') or
-        [] if t.assigned_to==1 and (not t.next_due_date or as_local(as_datetime(t.next_due_date)).date()
-        <= now().date()) %}{% set ns.l=ns.l+[t.name] %}{% endfor %}{{ ns.l|join('', '') if ns.l else ''All
-        done for today'' }}'
-      icon: mdi:account-circle
-      color: '#3D7EA6'
-      tap_action:
-        action: navigate
-        navigation_path: /family-wall/chores
-      icon_tap_action:
-        action: navigate
-        navigation_path: /family-wall/chores
-      hold_action:
-        action: none
+        rows: 7
+      hide_dark_mode_toggle: true
+      visibility:
+      - condition: or
+        conditions:
+        - condition: state
+          entity: binary_sensor.canadiens_game_soon
+          state: 'on'
+        - condition: state
+          entity: binary_sensor.oilers_game_soon
+          state: 'on'
+        - condition: state
+          entity: binary_sensor.packers_game_soon
+          state: 'on'
+        - condition: state
+          entity: binary_sensor.dodgers_game_soon
+          state: 'on'
+    - type: custom:daylight-calendar-card
+      entities:
+      - calendar.family_calendar
+      - calendar.darcy_calendar
+      - calendar.preya_calendar
+      - calendar.mason_calendar
+      - calendar.birthdays
+      - calendar.holidays_in_united_states
+      title: Family Calendar
+      default_view: week
+      rolling_days_week_compact: 6
+      first_day_of_week: 0
+      color_scheme: auto
+      preference_storage_key: family-wall
+      calendar_names:
+        calendar.family_calendar: Family
+        calendar.darcy_calendar: Darcy
+        calendar.preya_calendar: Preya
+        calendar.mason_calendar: Mason
+        calendar.birthdays: Birthdays
+        calendar.holidays_in_united_states: Holidays
+      colors:
+        calendar.family_calendar: '#E07A5F'
+        calendar.darcy_calendar: '#3D7EA6'
+        calendar.preya_calendar: '#8E6BBF'
+        calendar.mason_calendar: '#4C9F70'
+        calendar.birthdays: '#E9A23B'
+        calendar.holidays_in_united_states: '#8A8F98'
+      event_color_mode: left-tint
+      event_tint_opacity: 25
+      event_color_bar_width: 8
+      header_color: match-card-background
+      event_font_size: 16
+      event_time_font_size: 13
+      event_location_font_size: 12
+      header_weather_sensor: weather.forecast_home
+      readonly_calendars:
+      - calendar.birthdays
+      - calendar.holidays_in_united_states
+      past_event_mode: none
+      event_time_step: 15
+      shorten_event_times: true
+      compact_height: true
       grid_options:
         columns: full
-        rows: 1
-    - type: custom:mushroom-template-card
-      primary: Preya{% set ns=namespace(l=[]) %}{% for t in state_attr('todo.all_tasks','tasks') or []
-        if t.assigned_to==2 and (not t.next_due_date or as_local(as_datetime(t.next_due_date)).date()
-        <= now().date()) %}{% set ns.l=ns.l+[t.name] %}{% endfor %}{{ ' · '~ns.l|length if ns.l }}
-      secondary: '{% set ns=namespace(l=[]) %}{% for t in state_attr(''todo.all_tasks'',''tasks'') or
-        [] if t.assigned_to==2 and (not t.next_due_date or as_local(as_datetime(t.next_due_date)).date()
-        <= now().date()) %}{% set ns.l=ns.l+[t.name] %}{% endfor %}{{ ns.l|join('', '') if ns.l else ''All
-        done for today'' }}'
-      icon: mdi:account-circle
-      color: '#8E6BBF'
-      tap_action:
-        action: navigate
-        navigation_path: /family-wall/chores
-      icon_tap_action:
-        action: navigate
-        navigation_path: /family-wall/chores
-      hold_action:
-        action: none
-      grid_options:
-        columns: full
-        rows: 1
-    - type: custom:mushroom-template-card
-      primary: Mason{% set ns=namespace(l=[]) %}{% for t in state_attr('todo.all_tasks','tasks') or []
-        if t.assigned_to==3 and (not t.next_due_date or as_local(as_datetime(t.next_due_date)).date()
-        <= now().date()) %}{% set ns.l=ns.l+[t.name] %}{% endfor %}{{ ' · '~ns.l|length if ns.l }}
-      secondary: '{% set ns=namespace(l=[]) %}{% for t in state_attr(''todo.all_tasks'',''tasks'') or
-        [] if t.assigned_to==3 and (not t.next_due_date or as_local(as_datetime(t.next_due_date)).date()
-        <= now().date()) %}{% set ns.l=ns.l+[t.name] %}{% endfor %}{{ ns.l|join('', '') if ns.l else ''All
-        done for today'' }}'
-      icon: mdi:account-circle
-      color: '#4C9F70'
-      tap_action:
-        action: navigate
-        navigation_path: /family-wall/chores
-      icon_tap_action:
-        action: navigate
-        navigation_path: /family-wall/chores
-      hold_action:
-        action: none
-      grid_options:
-        columns: full
-        rows: 1
-    - type: heading
-      heading: Shopping list
-      icon: mdi:cart
-    - type: todo-list
-      entity: todo.kitchen_mealie_shopping_list
-      hide_completed: true
-      grid_options:
-        columns: full
-        rows: 3
-    - type: custom:mushroom-media-player-card
-      entity: media_player.kitchen_kitchen
-      name: Kitchen music
-      icon: mdi:music
-      use_media_info: true
-      show_volume_level: true
-      layout: horizontal
-      media_controls:
-      - play_pause_stop
-      - next
-      grid_options:
-        columns: full
-  - type: grid
-    column_span: 4
-    cards:
+        rows: 13
+      hide_dark_mode_toggle: true
+      visibility:
+      - condition: and
+        conditions:
+        - condition: state
+          entity: binary_sensor.canadiens_game_soon
+          state_not: 'on'
+        - condition: state
+          entity: binary_sensor.oilers_game_soon
+          state_not: 'on'
+        - condition: state
+          entity: binary_sensor.packers_game_soon
+          state_not: 'on'
+        - condition: state
+          entity: binary_sensor.dodgers_game_soon
+          state_not: 'on'
     - type: vertical-stack
       grid_options:
         columns: 12
@@ -369,6 +321,55 @@ views:
         grid_options:
           columns: 12
           rows: 1
+  - type: grid
+    column_span: 1
+    cards:
+    - type: custom:wall-dinner-card
+      entity: calendar.kitchen_mealie_dinner
+      config_entry_id: 01MA4VARHJ44HWM93492ZMBR05
+      mealie_url: https://mealie.lab.mainertoo.com
+    - type: custom:wall-people-card
+      entity: todo.all_tasks
+      tap_action:
+        action: navigate
+        navigation_path: /family-wall/chores
+      people:
+      - id: 1
+        name: Darcy
+        color: '#3D7EA6'
+        points: number.darcy_points
+      - id: 2
+        name: Preya
+        color: '#8E6BBF'
+        points: number.preya_points
+      - id: 3
+        name: Mason
+        color: '#4C9F70'
+        points: number.mason_points
+    - type: heading
+      heading: Shopping list
+      icon: mdi:cart
+    - type: todo-list
+      entity: todo.kitchen_mealie_shopping_list
+      hide_completed: true
+      grid_options:
+        columns: full
+        rows: 3
+    - type: custom:mushroom-media-player-card
+      entity: media_player.kitchen_kitchen
+      name: Kitchen music
+      icon: mdi:music
+      use_media_info: true
+      show_volume_level: true
+      layout: horizontal
+      media_controls:
+      - play_pause_stop
+      - next
+      tap_action:
+        action: navigate
+        navigation_path: /family-wall/music
+      grid_options:
+        columns: full
 - title: Live TV
   path: watch
   icon: mdi:television-play
@@ -619,6 +620,64 @@ views:
   back_path: /family-wall/home
   cards:
   - type: custom:house-map-card
+- title: Weather
+  path: weather
+  icon: mdi:weather-partly-cloudy
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: custom:wall-weather-card
+- title: Music
+  path: music
+  icon: mdi:music
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: custom:wall-music-card
+    config_entry_id: 01M9Q1T8R91CT8N5849QTEFDPC
+    rooms:
+    - name: Kitchen
+      entity: media_player.kitchen_kitchen
+      icon: mdi:countertop
+    - name: Living Room
+      entity: media_player.living_room_living_room
+      icon: mdi:sofa
+    - name: Entertainment Room
+      entity: media_player.family_room_entertainment_room
+      icon: mdi:television-classic
+    - name: Sonos Arc
+      entity: media_player.family_room_sonos_arc
+      icon: mdi:soundbar
+    - name: Master Bathroom
+      entity: media_player.master_bathroom
+      icon: mdi:shower
+    - name: Main Bathroom
+      entity: media_player.main_bathroom
+      icon: mdi:shower-head
+    pinned:
+    - name: 500 random tracks
+      uri: library://playlist/4
+      media_type: playlist
+      icon: mdi:shuffle-variant
+    - name: All favourites
+      uri: library://playlist/1
+      media_type: playlist
+      icon: mdi:heart
+- title: Security
+  path: security
+  icon: mdi:shield-home
+  type: sections
+  max_columns: 4
+  subview: true
+  back_path: /family-wall/home
+  sections:
+  - type: grid
+    cards:
+    - type: markdown
+      content: 'Left out of this public copy: cameras (picture-entity, live) and custom:wall-security-card
+        with doors, leaks and activity lists. Private original: ~/house-3d/dashboard/build_family.py'
 wallpanel:
   enabled: true
   enabled_on_views:

@@ -1,6 +1,7 @@
 """Wall themes: switchable looks for the family wall dashboard.
 
-- /wall_themes/wall-themes.js   theme engine + the wall's own cards (dashboard resource)
+- /wall_themes/wall-themes.js   theme engine + the Family page's cards (dashboard resource)
+- /wall_themes/wall-pages.js    Security, Weather and Music pages (dashboard resource)
 - /api/wall_themes              every available theme as one JSON list (login required)
 
 One theme = one JSON file with a day and a night palette. They come from two places:
@@ -66,9 +67,12 @@ class WallThemesView(HomeAssistantView):
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    """Register the script and the theme list."""
+    """Register the scripts and the theme list."""
     await hass.http.async_register_static_paths(
-        [StaticPathConfig("/wall_themes/wall-themes.js", str(HERE / "wall-themes.js"), False)]
+        [
+            StaticPathConfig(f"/wall_themes/{name}", str(HERE / name), False)
+            for name in ("wall-themes.js", "wall-pages.js")
+        ]
     )
     hass.http.register_view(WallThemesView(hass))
     return True
