@@ -141,17 +141,18 @@ ${!e.p.readonly && e.uid ? `<div class="bar" style="margin-top:22px"><button cla
 }
 
 /* ---------- Shopping ---------- */
+/* Lists named in the config first, then every other Mealie list, so a list made in Mealie shows up by itself. */
+function findLists(h, c) {
+  const L = (c.lists || [{ entity: c.entity }]).filter((l) => h.states[l.entity]), E = h.entities || {};
+  if (c.discover !== false) for (const id of Object.keys(E)) if (id.startsWith("todo.") && E[id].platform === "mealie" && h.states[id] && !L.some((l) => l.entity === id) && !c.hide?.includes(id)) L.push({ entity: id });
+  return L.map((l) => ({ icon: "cart", ...l, name: l.name || E[l.entity]?.name || h.states[l.entity].attributes.friendly_name }));
+}
 class Shopping extends Page {
   get css() { return `#two{flex:1;display:grid;grid-template-columns:2fr 1fr;gap:16px;min-height:0}#two ha-card{display:flex;flex-direction:column;min-height:0}#new{flex:1;height:64px;font-size:22px;border-radius:32px;padding:0 26px}.bar .btn.big{height:64px;border-radius:32px;font-size:20px;padding:0 28px}
 #need{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;align-content:start;grid-auto-rows:max-content;margin-top:12px}#need .msg{grid-column:1/-1}.li{display:flex;align-items:center;gap:4px;min-height:62px;padding:4px 6px;border-radius:18px;background:var(--wt-column,transparent)}.li .nm{flex:1;min-width:0;background:none;text-align:left;font-size:21px;font-weight:700;padding:10px 4px;overflow-wrap:anywhere}.li input{flex:1;font-size:20px}.ck{width:52px;height:52px;flex:none;background:none;display:grid;place-items:center;--mdc-icon-size:32px;color:var(--wt-accent,var(--primary-color))}.li .btn{--mdc-icon-size:22px;color:var(--wt-muted)}.li .btn.warn{color:#fff;padding:0 12px}
 #had{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;margin-top:12px}#had .btn{font-size:17px;white-space:normal;text-align:left;padding:8px 16px}.li .nm small{display:block;font-size:14px}.to{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 22px}#top .btn i{font-style:normal;opacity:.75}@media(max-width:1000px){#two{grid-template-columns:1fr}#pg{height:auto}#need{grid-template-columns:1fr}}`; }
   frame() { return `<div class="bar" id="top"></div><div class="bar"><input type="text" id="new" data-enter="put" aria-label="Add items"><button class="btn main big" data-a="put">${icon("plus")}Add</button></div><div id="two"><ha-card><div class="bar"><h2 id="n">To buy</h2></div><div id="need" class="scroll"></div></ha-card><ha-card><div class="bar"><h2 class="sp">Buy again</h2><button class="btn" data-a="clear">Clear</button></div><small>Things you already bought. Tap one to put it back on the list.</small><div id="had" class="scroll"></div></ha-card></div>`; }
-  /* Lists named in the config first, then every other Mealie list, so a list made in Mealie shows up by itself. */
-  _find() {
-    const c = this._c, L = (c.lists || [{ entity: c.entity }]).filter((l) => this._h.states[l.entity]), E = this._h.entities || {};
-    if (c.discover !== false) for (const id of Object.keys(E)) if (id.startsWith("todo.") && E[id].platform === "mealie" && this._h.states[id] && !L.some((l) => l.entity === id) && !c.hide?.includes(id)) L.push({ entity: id });
-    return L.map((l) => ({ icon: "cart", ...l, name: l.name || E[l.entity]?.name || this._h.states[l.entity].attributes.friendly_name }));
-  }
+  _find() { return findLists(this._h, this._c); }
   tick() { const k = this._find().map((l) => l.entity + l.name).join(); if (k !== this._key2) { this._stopLists(); this._listen(); } }
   start() { this._cur = param("list") || this._cur; this._listen(); }
   stop() { this._stopLists(); }
@@ -198,6 +199,50 @@ async function addItem(page, entity_id, name, items) {                      // b
   if (same.some((i) => i.status !== "completed")) return "there";
   const call = same[0] ? ["update_item", { item: same[0].uid, status: "needs_action" }] : ["add_item", { item: name }];
   return page._do(page._h.callService("todo", call[0], { entity_id, ...call[1] }));
+}
+
+/* The Family page's list tile: pick a list, add to it, tick things off. Goes back to the first list after 5 quiet minutes. */
+class ListTile extends Base {
+  set hass(h) { this._h = h; this._sync(); }
+  connectedCallback() { this._sync(); }
+  disconnectedCallback() { this._drop(); clearTimeout(this._idle); this._k = null; }
+  _update() {}
+  _drop() { this._un?.then((f) => f()).catch(() => {}); this._un = null; }
+  $(q) { return this.shadowRoot.querySelector(q); }
+  _sync() {
+    if (!this._h || !this._c || !this.isConnected) return;
+    const L = findLists(this._h, this._c), k = L.map((l) => l.entity + l.name + this._h.states[l.entity].state).join(); if (k === this._k) return;
+    this._k = k; this._lists = L; if (!this._built) this._build(); if (!L.some((l) => l.entity === this._cur)) this._cur = L[0]?.entity; this._tabs(); if (this._on !== this._cur || !this._un) this._listen();
+  }
+  _build() {
+    this._built = true;
+    this.shadowRoot.innerHTML = `<style>${CSS}ha-card{padding:14px 16px;display:flex;flex-direction:column;gap:10px}.h{background:none;padding:0;width:100%;text-align:left}.h ha-icon:last-child{margin-left:auto}#tabs{display:flex;gap:7px}#tabs button{flex:1 1 0;min-width:46px;height:48px;border-radius:24px;background:var(--wt-track,rgba(128,128,128,.25));display:flex;align-items:center;justify-content:center;gap:7px;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;padding:0 8px}#tabs .on{flex:0 1 auto;padding:0 16px;background:var(--wt-button,var(--primary-color));color:var(--wt-button-text,#fff)}#tabs ha-icon{--mdc-icon-size:22px;flex:none}
+.add{display:flex;gap:8px}input{flex:1;min-width:0;height:50px;padding:0 18px;border:0;border-radius:25px;background:var(--wt-column,var(--secondary-background-color));color:inherit;font:600 17px var(--wt-font,inherit)}input:focus-visible{outline:3px solid var(--wt-accent,var(--primary-color))}.add button{width:50px;height:50px;flex:none;border-radius:50%;background:var(--wt-button,var(--primary-color));color:var(--wt-button-text,#fff)}
+#items{height:${Number(this._c.height) || 180}px;overflow-y:auto}#items button{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:5px 4px;background:none;text-align:left;font-size:18px;font-weight:600;border-top:1px solid var(--wt-track,#8884)}#items button:first-child{border:0}#items ha-icon{flex:none;color:var(--wt-accent,var(--primary-color))}#items p{text-align:center;color:var(--wt-muted);font-weight:600}</style>
+<ha-card><button class="h" id="open"><ha-icon icon="mdi:cart"></ha-icon>Shopping lists<ha-icon icon="mdi:chevron-right"></ha-icon></button><div id="tabs"></div><div class="add"><input type="text" id="new"><button id="put" aria-label="Add">${icon("plus")}</button></div><div id="items"></div></ha-card>`;
+    this.$("#open").onclick = () => this._c.path && go(`${this._c.path}?list=${encodeURIComponent(this._cur)}`);
+    this.$("#tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) this._pick(b.dataset.e); };
+    this.$("#put").onclick = () => this._put(); this.$("#new").onkeydown = (e) => { if (e.key === "Enter") this._put(); }; this.$("#new").oninput = () => this._rest();
+    this.$("#items").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; b.firstElementChild.setAttribute("icon", "mdi:check-circle"); this._rest(); this._do(this._h.callService("todo", "update_item", { entity_id: this._cur, item: b.dataset.u, status: "completed" })); };
+  }
+  _pick(e) { this._cur = e; this._tabs(); this._listen(); this._rest(); }
+  _rest() { clearTimeout(this._idle); this._idle = setTimeout(() => { if (this._lists?.[0] && this._cur !== this._lists[0].entity) { this.$("#new").value = ""; this._pick(this._lists[0].entity); clearTimeout(this._idle); } }, 300000); }
+  _tabs() {
+    this.$("#tabs").innerHTML = this._lists.length > 1 ? this._lists.map((l) => { const on = l.entity === this._cur; return `<button class="${on ? "on" : ""}" aria-pressed="${on}" aria-label="${esc(l.name)}" data-e="${esc(l.entity)}">${icon(esc(l.icon))}${on ? `<span>${esc(l.name)}</span>` : ""}${Number(this._h.states[l.entity].state) || ""}</button>`; }).join("") : "";
+    const l = this._lists.find((x) => x.entity === this._cur), i = this.$("#new"); i.placeholder = l ? `Add to ${l.name}` : ""; i.setAttribute("aria-label", i.placeholder);
+  }
+  _say(t) { this.$("#items").innerHTML = `<p>${t}</p>`; }
+  _listen() {
+    this._drop(); const e = (this._on = this._cur); this._items = null; if (!e) return this._say("No lists."); this._say("Loading…");
+    this._un = this._h.connection.subscribeMessage((m) => { if (e === this._cur) { this._items = m.items || []; this._draw(); } }, { type: "todo/item/subscribe", entity_id: e }); this._un.catch(() => { if (e === this._cur) this._say("Not available right now."); });
+  }
+  _draw() { const N = this._items.filter((i) => i.status !== "completed"); if (!N.length) return this._say("Nothing to buy."); const o = this.$("#items"), y = o.scrollTop; o.innerHTML = N.map((i) => `<button data-u="${esc(i.uid)}" aria-label="Bought ${esc(i.summary)}">${icon("checkbox-blank-circle-outline")}<span>${esc(i.summary)}</span></button>`).join(""); o.scrollTop = y; }
+  async _do(p) { try { return (await p) ?? true; } catch (e) { console.warn("wall-list-card:", e); this.dispatchEvent(new CustomEvent("hass-notification", { bubbles: true, composed: true, detail: { message: e?.message || "That didn't work" } })); if (this._items) this._draw(); return null; } }
+  async _put() {
+    const i = this.$("#new"), e = this._cur, items = this._items, names = i.value.split(",").map((x) => x.trim()).filter(Boolean); if (!names.length || !items) return; i.value = ""; i.focus(); this._rest();
+    for (const n of names) if (!(await addItem(this, e, n, items))) i.value = i.value ? `${i.value}, ${n}` : n;
+  }
+  getGridOptions() { return { columns: "full", rows: "auto" }; }
 }
 
 /* ---------- Meals ---------- */
@@ -411,4 +456,4 @@ window.addEventListener("click", (e) => {
   }
   if (to) { e.stopImmediatePropagation(); e.preventDefault(); go(to); }
 }, true);
-for (const [n, c] of [["wall-day-card", Day], ["wall-shopping-card", Shopping], ["wall-meals-card", Meals], ["wall-sports-card", Sports], ["wall-leaders-card", Leaders]]) if (!customElements.get(n)) customElements.define(n, c);
+for (const [n, c] of [["wall-day-card", Day], ["wall-shopping-card", Shopping], ["wall-list-card", ListTile], ["wall-meals-card", Meals], ["wall-sports-card", Sports], ["wall-leaders-card", Leaders]]) if (!customElements.get(n)) customElements.define(n, c);

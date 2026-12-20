@@ -100,7 +100,7 @@ views:
         color: '#3D7EA6'
         tap_action:
           action: assist
-          pipeline_id: 01m9pzrt3k29jzz3t5r5hex9n7
+          pipeline_id: preferred
           start_listening: false
     - type: custom:daylight-calendar-card
       entities:
@@ -358,18 +358,24 @@ views:
         name: Mason
         color: '#4C9F70'
         points: number.mason_points
-    - type: heading
-      heading: Grocery list
-      icon: mdi:cart
-      tap_action:
-        action: navigate
-        navigation_path: /family-wall/shopping
-    - type: todo-list
-      entity: todo.kitchen_mealie_shopping_list
-      hide_completed: true
-      grid_options:
-        columns: full
-        rows: 3
+    - type: custom:wall-list-card
+      lists:
+      - entity: todo.kitchen_mealie_shopping_list
+        name: Grocery
+        icon: cart
+      - entity: todo.kitchen_mealie_meal_plan
+        name: Meal Plan
+        icon: silverware-fork-knife
+      - entity: todo.kitchen_mealie_costco
+        name: Costco
+        icon: warehouse
+      - entity: todo.kitchen_mealie_amazon
+        name: Amazon
+        icon: package-variant-closed
+      - entity: todo.kitchen_mealie_home_depot
+        name: Home Depot
+        icon: hammer-wrench
+      path: /family-wall/shopping
     - type: custom:mushroom-media-player-card
       entity: media_player.kitchen_kitchen
       name: Kitchen music

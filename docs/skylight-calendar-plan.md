@@ -54,7 +54,7 @@ The earlier Qwen3.6 figures (1.5–2 s plain, ~6 s with a tool) are superseded.
 
 | Topic | Decision |
 |---|---|
-| Sliding-door locks (`lock.sliding_door_1..5`) | **Stay voice-controllable** (exposed to Assist, so the LLM can reach them too). The front-door Yale and the 3D-printer plug stay unexposed. |
+| Sliding-door locks (`lock.sliding_door_1..5`) | **Stay voice-controllable** (exposed to Assist, so the LLM can reach them too). The 3D-printer plug stays unexposed. **Changed 2026-12-20 (owner):** the assistant may also see, lock and unlock the front and studio doors and open and close both garage doors, asking first before it unlocks or opens (`packages/doors_voice.yaml`). |
 | Build order | **Build it all at once.** The review's proposed order (security → prototype → family pilot → voice → hardware) is rejected; no family pilot gate. |
 | Launch scope | **All five apps at launch:** Google Calendar, Donetick, Grocy, Mealie, DumbDo (+ Immich idle). *Superseded 2026-12-18:* Grocy is out of HA (see "App roles", below). |
 | App roles (2026-12-18) | **Mealie owns the shopping list** as well as recipes and the meal plan; **Donetick owns all chores**, household maintenance included (label "Maintenance"). **Grocy is removed from HA** but stays deployed in the cluster: it had no data (0 products, stock, chores, list items) and its HA integration can't add free-text shopping-list items. Pantry stock and expiry tracking are dropped until someone wants them. This replaces "Mealie ↔ Grocy overlap" below. |
@@ -254,7 +254,8 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
 ### Build step 11 — pages behind the tiles (2026-12-20)
 
 - **Day:** tap a day in the calendar. One column per person, all-day events on top, add and delete events.
-- **Shopping:** tap the heading. One tab per Mealie list (Grocery, Meal Plan, Costco, Amazon, Home Depot) plus All; a list
+- **Shopping:** the Family page tile has a button per list, so items go to the list you pick (back to Grocery after 5 quiet
+  minutes). Tap its heading for the full page: one tab per Mealie list (Grocery, Meal Plan, Costco, Amazon, Home Depot) plus All; a list
   made in Mealie gets a tab by itself. Add several items at once, rename, reorder, move to another list, remove, and put
   bought items back. Ingredients from the Meals page go to Meal Plan.
 - **Clock:** tap the time. World clock on a map with moving day, dusk and night; alarms; timers. A ring covers every screen
@@ -309,8 +310,8 @@ Why not a Hermes-first front end calling the HA API directly:
   device commands in under a second with no LLM at all.
 - **Availability.** With the Spark or Hermes down, local intents (lights, timers) still work.
 - **Blast radius.** The Assist LLM only sees entities exposed to Assist, a list curated in
-  `scripts/home-assistant/registry-overrides.yaml` (the front-door lock and the printer plug
-  are excluded; the sliding-door locks are exposed by decision — see Revision 3). A Hermes agent holding a full HA token could do anything.
+  `scripts/home-assistant/registry-overrides.yaml` (the printer plug is excluded;
+  the front door, studio and garage doors go through `script.door_control`; the sliding-door locks are exposed by decision — see Revision 3). A Hermes agent holding a full HA token could do anything.
 - **Effort.** The dashboard is configuration; the apps already have HA integrations.
 
 A phase-2 custom front end can still call HA's conversation API (`/api/conversation/process`),
