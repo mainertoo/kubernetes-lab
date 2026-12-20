@@ -74,6 +74,12 @@ views:
         tap_action:
           action: navigate
           navigation_path: /family-wall/music
+      - name: Sports
+        icon: mdi:trophy
+        color: '#2F8F9D'
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/sports
       - name: Whiteboard
         icon: mdi:draw
         color: '#8E6BBF'
