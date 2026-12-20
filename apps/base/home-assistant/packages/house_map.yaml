@@ -4,6 +4,7 @@
 # pictures and device list are PRIVATE and live in /config/house_map on the HA volume:
 # this repo is public, so never add them here. Built on the Mac in ~/house-3d.
 #
-# The card needs a dashboard resource: /house_map/house-map-card.js?v=1 (JavaScript module).
+# The card needs a dashboard resource: /house_map/house-map-card.js?v=2 (JavaScript module;
+# raise v= whenever the card changes, so browsers fetch the new one).
 # ─────────────────────────────────────────────────────────────────────────────
 house_map:
