@@ -1,4 +1,4 @@
-/* wall-family — the pages behind the Family page's tiles: Day, Shopping, Meals and Sports.
+/* wall-family — the pages behind the Family page's tiles: Day, Shopping, Meals, Sports and Chores.
  * Generic code: calendars, lists and teams come from the dashboard config. Looks come from the
  * theme engine (wall-themes.js), loaded separately. */
 await customElements.whenDefined("wall-clock-card");
@@ -143,30 +143,55 @@ ${!e.p.readonly && e.uid ? `<div class="bar" style="margin-top:22px"><button cla
 /* ---------- Shopping ---------- */
 class Shopping extends Page {
   get css() { return `#two{flex:1;display:grid;grid-template-columns:2fr 1fr;gap:16px;min-height:0}#two ha-card{display:flex;flex-direction:column;min-height:0}#new{flex:1;height:64px;font-size:22px;border-radius:32px;padding:0 26px}.bar .btn.big{height:64px;border-radius:32px;font-size:20px;padding:0 28px}
-#need{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;align-content:start;margin-top:12px}#need .msg{grid-column:1/-1}.li{display:flex;align-items:center;gap:4px;min-height:62px;padding:4px 6px;border-radius:18px;background:var(--wt-column,transparent)}.li .nm{flex:1;min-width:0;background:none;text-align:left;font-size:21px;font-weight:700;padding:10px 4px;overflow-wrap:anywhere}.li input{flex:1;font-size:20px}.ck{width:52px;height:52px;flex:none;background:none;display:grid;place-items:center;--mdc-icon-size:32px;color:var(--wt-accent,var(--primary-color))}.li .btn{--mdc-icon-size:22px;color:var(--wt-muted)}.li .btn.warn{color:#fff;padding:0 12px}
-#had{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;margin-top:12px}#had .btn{font-size:17px;white-space:normal;text-align:left;padding:8px 16px}@media(max-width:1000px){#two{grid-template-columns:1fr}#pg{height:auto}#need{grid-template-columns:1fr}}`; }
-  frame() { return `<div class="bar"><input type="text" id="new" data-enter="put" placeholder="Add items, separated by commas" aria-label="Add items"><button class="btn main big" data-a="put">${icon("plus")}Add</button></div><div id="two"><ha-card><div class="bar"><h2 id="n">To buy</h2></div><div id="need" class="scroll"></div></ha-card><ha-card><div class="bar"><h2 class="sp">Buy again</h2><button class="btn" data-a="clear">Clear</button></div><small>Things you already bought. Tap one to put it back on the list.</small><div id="had" class="scroll"></div></ha-card></div>`; }
-  start() { this._items = null; this._edit = null; this._un = this._h.connection.subscribeMessage((m) => { this._items = m.items || []; this._draw(); }, { type: "todo/item/subscribe", entity_id: this._c.entity }); this._un.catch(() => { this.$("#need").innerHTML = `<div class="msg">The shopping list is not available right now.</div>`; this._un = null; }); }
+#need{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;align-content:start;grid-auto-rows:max-content;margin-top:12px}#need .msg{grid-column:1/-1}.li{display:flex;align-items:center;gap:4px;min-height:62px;padding:4px 6px;border-radius:18px;background:var(--wt-column,transparent)}.li .nm{flex:1;min-width:0;background:none;text-align:left;font-size:21px;font-weight:700;padding:10px 4px;overflow-wrap:anywhere}.li input{flex:1;font-size:20px}.ck{width:52px;height:52px;flex:none;background:none;display:grid;place-items:center;--mdc-icon-size:32px;color:var(--wt-accent,var(--primary-color))}.li .btn{--mdc-icon-size:22px;color:var(--wt-muted)}.li .btn.warn{color:#fff;padding:0 12px}
+#had{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;margin-top:12px}#had .btn{font-size:17px;white-space:normal;text-align:left;padding:8px 16px}.li .nm small{display:block;font-size:14px}.to{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 22px}#top .btn i{font-style:normal;opacity:.75}@media(max-width:1000px){#two{grid-template-columns:1fr}#pg{height:auto}#need{grid-template-columns:1fr}}`; }
+  frame() { return `<div class="bar" id="top"></div><div class="bar"><input type="text" id="new" data-enter="put" aria-label="Add items"><button class="btn main big" data-a="put">${icon("plus")}Add</button></div><div id="two"><ha-card><div class="bar"><h2 id="n">To buy</h2></div><div id="need" class="scroll"></div></ha-card><ha-card><div class="bar"><h2 class="sp">Buy again</h2><button class="btn" data-a="clear">Clear</button></div><small>Things you already bought. Tap one to put it back on the list.</small><div id="had" class="scroll"></div></ha-card></div>`; }
+  /* Lists named in the config first, then every other Mealie list, so a list made in Mealie shows up by itself. */
+  _find() {
+    const c = this._c, L = (c.lists || [{ entity: c.entity }]).filter((l) => this._h.states[l.entity]), E = this._h.entities || {};
+    if (c.discover !== false) for (const id of Object.keys(E)) if (id.startsWith("todo.") && E[id].platform === "mealie" && this._h.states[id] && !L.some((l) => l.entity === id) && !c.hide?.includes(id)) L.push({ entity: id });
+    return L.map((l) => ({ icon: "cart", ...l, name: l.name || E[l.entity]?.name || this._h.states[l.entity].attributes.friendly_name }));
+  }
+  tick() { const k = this._find().map((l) => l.entity + l.name).join(); if (k !== this._key2) { this._stopLists(); this._listen(); } }
+  start() { this._cur = param("list") || this._cur; this._listen(); }
+  stop() { this._stopLists(); }
+  _stopLists() { (this._subs || []).forEach((u) => u.then((f) => f()).catch(() => {})); this._subs = []; }
+  _listen() {
+    this._lists = this._find(); this._key2 = this._lists.map((l) => l.entity + l.name).join(); if (this._cur !== "all" && !this._lists.some((l) => l.entity === this._cur)) this._cur = this._lists[0]?.entity;
+    this._subs = this._lists.map((l) => { const u = this._h.connection.subscribeMessage((m) => { l.items = m.items || []; l.bad = false; this._draw(); }, { type: "todo/item/subscribe", entity_id: l.entity }); u.catch(() => { l.bad = true; this._draw(); }); return u; }); this._draw();
+  }
+  get _shown() { return this._cur === "all" ? this._lists : this._lists.filter((l) => l.entity === this._cur); }
+  get _target() { return this._shown[0]; }                                    // in "All", new items go to the first list
+  _item(e, u) { return this._lists.find((l) => l.entity === e)?.items?.find((i) => i.uid === u); }
   _draw() {
-    if (this._edit && this.$("#ed")) return;                                 // do not disturb typing
-    const need = this._items.filter((i) => i.status !== "completed"), had = this._items.filter((i) => i.status === "completed"); this._need = need;
+    const all = this._cur === "all", L = this._shown, left = (l) => (l.items || []).filter((i) => i.status !== "completed"), pick = (f) => L.flatMap((l) => (l.items || []).filter(f).map((i, n) => ({ ...i, l, n })));
+    const need = pick((i) => i.status !== "completed"), had = pick((i) => i.status === "completed"), at = (i) => `data-e="${esc(i.l.entity)}" data-u="${esc(i.uid)}"`, tab = (k, n, ic, c) => `<button class="btn ${k === this._cur ? "on" : ""}" aria-pressed="${k === this._cur}" data-a="list" data-e="${esc(k)}">${icon(esc(ic))}${esc(n)}${c ? ` <i>${c}</i>` : ""}</button>`;
+    this.$("#top").innerHTML = this._lists.length > 1 ? this._lists.map((l) => tab(l.entity, l.name, l.icon, left(l).length)).join("") + tab("all", "All", "format-list-bulleted", this._lists.reduce((n, l) => n + left(l).length, 0)) : "";
+    this.$("#new").placeholder = this._target ? `Add to ${this._target.name}, separated by commas` : "";
     this.$("#n").textContent = need.length ? `To buy (${need.length})` : "To buy";
-    this.$("#need").innerHTML = need.map((i, n) => `<div class="li"><button class="ck" data-a="buy" data-u="${esc(i.uid)}" aria-label="Bought ${esc(i.summary)}">${icon("checkbox-blank-circle-outline")}</button>${this._edit === i.uid ? `<input type="text" id="ed" data-enter="rename" value="${esc(i.summary)}"><button class="btn sq main" data-a="rename" aria-label="Save">${icon("check")}</button>` : `<button class="nm" data-a="edit" data-u="${esc(i.uid)}" aria-label="Edit ${esc(i.summary)}">${esc(i.summary)}</button>${n ? `<button class="btn sq ghost" data-a="up" data-n="${n}" aria-label="Move up">${icon("arrow-up")}</button>` : ""}`}<button class="btn sq ghost" data-a="del" data-u="${esc(i.uid)}" aria-label="Remove ${esc(i.summary)}">${icon("delete-outline")}</button></div>`).join("") || `<div class="msg">Nothing to buy.</div>`;
-    this.$("#had").innerHTML = had.map((i) => `<button class="btn" data-a="again" data-u="${esc(i.uid)}">${icon("plus")}${esc(i.summary)}</button>`).join("") || `<div class="msg">Empty</div>`;
-    const ed = this.$("#ed"); if (ed) { ed.focus(); ed.select(); }
+    this.$("#need").innerHTML = need.map((i) => `<div class="li"><button class="ck" data-a="buy" ${at(i)} aria-label="Bought ${esc(i.summary)}">${icon("checkbox-blank-circle-outline")}</button><button class="nm" data-a="edit" ${at(i)} aria-label="Edit ${esc(i.summary)}">${esc(i.summary)}${all ? `<small>${esc(i.l.name)}</small>` : ""}</button>${!all && i.n ? `<button class="btn sq ghost" data-a="up" data-n="${i.n}" aria-label="Move up">${icon("arrow-up")}</button>` : ""}<button class="btn sq ghost" data-a="del" ${at(i)} aria-label="Remove ${esc(i.summary)}">${icon("delete-outline")}</button></div>`).join("") || `<div class="msg">${!L.length || L.every((l) => l.bad) ? "The shopping list is not available right now." : L.some((l) => !l.items && !l.bad) ? "Loading…" : "Nothing to buy."}</div>`;
+    this.$("#had").innerHTML = had.map((i) => `<button class="btn" data-a="again" ${at(i)}>${icon("plus")}${esc(i.summary)}</button>`).join("") || `<div class="msg">Empty</div>`;
   }
-  _todo(s, d) { return this._do(this._h.callService("todo", s, { entity_id: this._c.entity, ...d })); }
+  _todo(e, s, d) { return this._do(this._h.callService("todo", s, { entity_id: e, ...d }).then(() => true)); }
+  on_list({ e }) { this._cur = e; history.replaceState(history.state, "", `${location.pathname}?list=${encodeURIComponent(e)}`); this._draw(); this.$("#need").scrollTop = 0; }
   async on_put() {
-    const i = this.$("#new"), names = i.value.split(",").map((x) => x.trim()).filter(Boolean); if (!names.length || !this._items) return; i.value = ""; i.focus();
-    for (const n of names) { const r = await addItem(this, this._c.entity, n, this._items); if (r === "there") this._toast(`${n} is already on the list`); if (!r) i.value = i.value ? `${i.value}, ${n}` : n; }
+    const i = this.$("#new"), t = this._target, names = i.value.split(",").map((x) => x.trim()).filter(Boolean); if (!names.length || !t?.items) return; i.value = ""; i.focus();
+    for (const n of names) { const r = await addItem(this, t.entity, n, t.items); if (r === "there") this._toast(`${n} is already on the list`); if (!r) i.value = i.value ? `${i.value}, ${n}` : n; }
   }
-  on_buy({ u }, b) { b.innerHTML = icon("check-circle"); this._todo("update_item", { item: u, status: "completed" }); }
-  on_again({ u }) { this._todo("update_item", { item: u, status: "needs_action" }); }
-  on_edit({ u }) { this._edit = u; this.$("#ed")?.remove(); this._draw(); }
-  async on_rename() { const v = this.$("#ed").value.trim(), u = this._edit, old = this._items.find((i) => i.uid === u)?.summary; this._edit = null; if (v && v !== old) await this._todo("update_item", { item: u, rename: v }); this._draw(); }
-  on_up({ n }) { n = Number(n); this._do(this._h.callWS({ type: "todo/item/move", entity_id: this._c.entity, uid: this._need[n].uid, ...(n > 1 ? { previous_uid: this._need[n - 2].uid } : {}) })); }
-  on_del({ u }, b) { if (!this._sure(b, "Remove?")) return; if (this._edit === u) this._edit = null, this.$("#ed")?.remove(); this._todo("remove_item", { item: [u] }); }
-  on_clear(_, b) { if (this._items?.some((i) => i.status === "completed") && this._sure(b, "Clear all?")) this._todo("remove_completed_items", {}); }
+  on_buy({ e, u }, b) { b.innerHTML = icon("check-circle"); this._todo(e, "update_item", { item: u, status: "completed" }); }
+  on_again({ e, u }) { this._todo(e, "update_item", { item: u, status: "needs_action" }); }
+  on_edit({ e, u }) {
+    const i = this._item(e, u), to = this._lists.filter((l) => l.entity !== e && l.items); if (!i) return; this._ed = { e, u };
+    this._sheet(`<header><h2>Edit item</h2>${X}</header><div class="bar"><input type="text" id="ed" data-enter="rename" value="${esc(i.summary)}" aria-label="Item" style="flex:1"><button class="btn main" data-a="rename">${icon("check")}Save</button></div>${to.length ? `<h3>Move to</h3><div class="to">${to.map((l) => `<button class="btn" data-a="move" data-t="${esc(l.entity)}">${icon(esc(l.icon))}${esc(l.name)}</button>`).join("")}</div>` : ""}`);
+  }
+  async on_rename() { const v = this.$("#ed").value.trim(), { e, u } = this._ed; if (!v) return; if (v === this._item(e, u)?.summary || (await this._todo(e, "update_item", { item: u, rename: v }))) this._close(); }
+  async on_move({ t }, b) {                                                   // added there first, removed here only once that worked
+    const { e, u } = this._ed, i = this._item(e, u), to = this._lists.find((l) => l.entity === t); if (!i || !to?.items) return; b.disabled = true;
+    const r = await addItem(this, t, this.$("#ed").value.trim() || i.summary, to.items); if (r && (await this._todo(e, "remove_item", { item: [u] }))) { this._close(); this._toast(`Moved to ${to.name}`); } else b.disabled = false;
+  }
+  on_up({ n }) { n = Number(n); const l = this._shown[0], N = l.items.filter((i) => i.status !== "completed"); this._do(this._h.callWS({ type: "todo/item/move", entity_id: l.entity, uid: N[n].uid, ...(n > 1 ? { previous_uid: N[n - 2].uid } : {}) })); }
+  on_del({ e, u }, b) { if (this._sure(b, "Remove?")) this._todo(e, "remove_item", { item: [u] }); }
+  on_clear(_, b) { const L = this._shown.filter((l) => l.items?.some((i) => i.status === "completed")); if (L.length && this._sure(b, "Clear all?")) L.forEach((l) => this._todo(l.entity, "remove_completed_items", {})); }
 }
 async function addItem(page, entity_id, name, items) {                      // bought before: put it back instead of adding a copy
   const same = items.filter((i) => i.summary.toLowerCase() === name.toLowerCase());
@@ -266,8 +291,8 @@ const API = "https://site.api.espn.com/apis";
 class Sports extends Page {
   get css() { return `#two{flex:1;display:grid;grid-template-columns:1fr 1.15fr;gap:16px;min-height:0}#two ha-card{display:flex;flex-direction:column;min-height:0}#gs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;align-content:start;margin-top:12px;padding:4px}.g{padding:13px 15px;border-radius:18px;background:var(--wt-column,transparent)}.g.me,tr.me{background:var(--wt-today,var(--secondary-background-color))}.g.me{outline:3px solid var(--wt-accent,var(--primary-color))}.st{display:flex;justify-content:space-between;gap:8px;font-size:15px;font-weight:700;color:var(--wt-muted);margin-bottom:8px}.live{color:#E0483E}
 .tm{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:700;min-height:42px}.tm img,td img{width:36px;height:36px;object-fit:contain}.tm span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tm small{font-size:14px;margin-left:6px}.tm b{font-size:25px}.tm.lose{opacity:.6}
-#sd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;align-content:start;margin-top:8px}table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}th{font-size:14px;color:var(--wt-muted);text-align:right;padding:4px 5px}th:first-child{text-align:left;font-size:17px;color:inherit}td{padding:3px 5px;text-align:right;border-top:1px solid var(--wt-track,#8884)}td:first-child{text-align:left;font-weight:700}td div{display:flex;align-items:center;gap:8px}td img{width:26px;height:26px}td:nth-last-child(2){font-weight:700}@media(max-width:1000px){#two{grid-template-columns:1fr}#pg{height:auto}#sd{grid-template-columns:1fr}}`; }
-  frame() { return `<div class="bar" id="top"></div><div id="two"><ha-card><h2 id="gt">Scores</h2><div id="gs" class="scroll"></div></ha-card><ha-card><h2 id="sh">Standings</h2><div id="sd" class="scroll"></div></ha-card></div>`; }
+#sd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;align-content:start;margin-top:8px}table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}th{font-size:14px;color:var(--wt-muted);text-align:right;padding:4px 5px}th:first-child{text-align:left;font-size:17px;color:inherit}td{padding:3px 5px;text-align:right;border-top:1px solid var(--wt-track,#8884)}td:first-child{text-align:left;font-weight:700}td div{display:flex;align-items:center;gap:8px}td img{width:26px;height:26px}td:nth-last-child(2){font-weight:700}.sec+.sec{margin-top:10px}#sd table{table-layout:fixed}#sd th+th{width:36px}#sd th:nth-last-child(2){width:44px}#sd th:last-child{width:54px}#sd .few th+th{width:48px}#sd .few th:last-child{width:58px}#sd td div{min-width:0;white-space:nowrap;overflow:hidden}.rk{width:22px;flex:none;text-align:right;color:var(--wt-muted)}tr.cut td{border-top:3px dashed var(--wt-accent,var(--primary-color))}#sh .btn{min-height:44px;font-size:16px;padding:0 14px}#sh h2{margin-right:6px}.ch{font-size:20px;font-weight:700;margin:2px 5px 4px}@media(max-width:1000px){#two{grid-template-columns:1fr}#pg{height:auto}#sd{grid-template-columns:1fr}}`; }
+  frame() { return `<div class="bar" id="top"></div><div id="two"><ha-card><h2 id="gt">Scores</h2><div id="gs" class="scroll"></div></ha-card><ha-card><div class="bar" id="sh"></div><div id="sd" class="scroll"></div></ha-card></div>`; }
   start() { const q = (param("league") || "").toUpperCase(); this._l = this._c.leagues.find((l) => l.name === q) || this._l || this._c.leagues[0]; this._reset(); this._iv = setInterval(() => { if (this._any || ++this._n % 10 === 0) this._scores(); }, 30000); }
   _reset() { this._n = 0; this._got = {}; this._any = false; this._ev = this._tb = null; this._d = this._now(); this._load(); }
   _now() { return iso(new Date(Date.now() - 5 * 36e5)); }                    // until 5 AM, "today" is still last night's games
@@ -287,11 +312,27 @@ class Sports extends Page {
   async _stand() {
     const l = this._l; try {
       const r = await this._json(`${API}/v2/sports/${l.path}/standings?level=3`); if (l !== this._l) return; const out = []; let season = "";
-      (function walk(n) { const e = n.standings?.entries; if (e?.length) { season = n.standings.seasonDisplayName || season; out.push({ name: n.name, rows: e.map((x) => ({ t: x.team, s: Object.fromEntries(x.stats.map((s) => [s.name, s])) })) }); } (n.children || []).forEach(walk); })(r);
-      const by = l.path.startsWith("hockey") ? "points" : "winPercent"; out.forEach((g) => g.rows.sort((x, y) => (y.s[by]?.value ?? 0) - (x.s[by]?.value ?? 0) || (y.s.wins?.value ?? 0) - (x.s.wins?.value ?? 0)));
+      (function walk(n, conf) { const e = n.standings?.entries; if (e?.length) { season = n.standings.seasonDisplayName || season; out.push({ conf, name: n.name, rows: e.map((x) => ({ t: x.team, s: Object.fromEntries(x.stats.map((s) => [s.name, s])) })) }); } (n.children || []).forEach((c) => walk(c, n.name)); })(r);
       this._tb = out; this._season = season;
     } catch (e) { if (l !== this._l) return; this._tb = this._tb || []; } this._draw();
   }
+  /* [heading, [sections]] per column block. ESPN's seed already holds each league's tie-breakers and puts division winners first. */
+  _groups(view) {
+    const T = this._tb || [], sport = this._l.path.split("/")[0], v = (r, k) => r.s[k]?.value ?? 0, main = sport === "hockey" ? "points" : "winPercent";
+    const seed = (x, y) => (v(x, "playoffSeed") || 99) - (v(y, "playoffSeed") || 99), best = (x, y) => v(y, main) - v(x, main) || (sport === "hockey" ? v(x, "gamesPlayed") - v(y, "gamesPlayed") || v(y, "regWins") - v(x, "regWins") || v(y, "regWins") + v(y, "overtimeWins") - v(x, "regWins") - v(x, "overtimeWins") || v(y, "wins") - v(x, "wins") || v(y, "pointDifferential") - v(x, "pointDifferential") : 0) || seed(x, y);
+    const short = (n) => n.replace(/ (Division|Conference)$/, "").replace("American League", "AL").replace("National League", "NL").replace(/^(American|National) Football$/, (_, a) => `${a[0]}FC`), all = (c) => T.filter((g) => !c || g.conf === c).flatMap((g) => g.rows), confs = [...new Set(T.map((g) => g.conf))];
+    if (view === "division") return T.map((g) => ["", [{ name: short(g.name), rows: [...g.rows].sort((x, y) => v(y, main) - v(x, main) || seed(x, y)) }]]);
+    if (view === "conference") return confs.map((c) => ["", [{ name: short(c), rank: 1, rows: all(c).sort((x, y) => v(y, main) - v(x, main) || seed(x, y)) }]]);
+    if (view === "overall") { const R = all().sort(best), h = Math.ceil(R.length / 2); return R.length ? [["", [{ name: this._l.name, rank: 1, rows: R.slice(0, h) }]], ["", [{ name: "", rank: h + 1, rows: R.slice(h) }]]] : []; }
+    const [top, wild] = sport === "hockey" ? [3, 2] : [1, 3];                 // places per division, then wild cards per conference
+    return confs.map((c) => {
+      const D = T.filter((g) => g.conf === c).map((g) => ({ name: short(g.name), rows: [...g.rows].sort(seed) })), rest = D.flatMap((g) => g.rows.slice(top)).sort(seed);
+      const lead = top > 1 ? D.map((g) => ({ name: g.name, rank: 1, rows: g.rows.slice(0, top) })) : [{ name: "Division leaders", rank: 1, rows: D.flatMap((g) => g.rows.slice(0, 1)).sort(seed) }];
+      return [short(c), [...lead, { name: "Wild card", rank: 1, cut: wild, rows: rest }]];
+    });
+  }
+  get _view() { return (this._views ??= {})[this._l.name] || this._l.standings || "division"; }
+  on_view({ v }) { this._views[this._l.name] = v; this._draw(); this.$("#sd").scrollTop = 0; }
   _logo(u) { return u && /^https:\/\/a\.espncdn\.com\//.test(u) ? `<img src="${esc(this.dark ? u.replace("/500/", "/500-dark/") : u)}" alt="" loading="lazy">` : ""; }
   _me(a) { return (this._l.teams || []).includes(a); }
   _draw() {
@@ -301,8 +342,10 @@ class Sports extends Page {
     const G = (this._ev || []).map((e) => { const c = e.competitions[0], T = [...c.competitors].sort((x) => (x.homeAway === "away" ? -1 : 1)); return { e, c, T, me: T.some((t) => this._me(t.team.abbreviation)), s: e.status.type.state }; });
     const rank = { in: 0, pre: 1, post: 2 }; G.sort((x, y) => y.me - x.me || (+a === +b || rank[x.s] === 0 || rank[y.s] === 0 ? rank[x.s] - rank[y.s] : 0) || new Date(x.e.date) - new Date(y.e.date));
     this.$("#gs").innerHTML = G.map(({ e, c, T, me, s }) => { const tv = [...new Set((c.broadcasts || []).flatMap((x) => x.names))].slice(0, 2).join(", "), d = new Date(e.date), top = Math.max(...T.map((t) => Number(t.score) || 0)); return `<div class="g ${me ? "me" : ""}"><div class="st"><span class="${s === "in" ? "live" : ""}">${s === "pre" ? `${+a === +b ? "" : fmt(d, { weekday: "short" }) + " "}${e.status.type.name === "STATUS_SCHEDULED" ? clock(d) : esc(e.status.type.shortDetail)}` : `${s === "in" ? "● " : ""}${esc(e.status.type.shortDetail)}`}</span><span>${s === "post" ? "" : esc(tv)}</span></div>${T.map((t) => `<div class="tm ${s === "post" && (Number(t.score) || 0) < top ? "lose" : ""}">${this._logo(t.team.logo)}<span>${esc(t.team.shortDisplayName || t.team.displayName)}<small>${esc(t.records?.[0]?.summary || "")}</small></span>${s === "pre" ? "" : `<b>${esc(t.score)}</b>`}</div>`).join("")}</div>`; }).join("") || `<div class="msg" style="grid-column:1/-1">${this._bad ? "Scores are not available right now." : this._ev ? "No games." : "Loading…"}</div>`;
-    this.$("#sh").innerHTML = `Standings ${this._season && this._tb ? `<small>${esc(this._season)}</small>` : ""}`;
-    this.$("#sd").innerHTML = (this._tb || []).map((g) => `<div class="dv"><table><tr><th>${esc(g.name.replace(/ Division$/, "").replace("American League", "AL").replace("National League", "NL"))}</th>${COLS[sport].map(([h]) => `<th>${h}</th>`).join("")}</tr>${g.rows.map((r) => `<tr class="${this._me(r.t.abbreviation) ? "me" : ""}"><td><div>${this._logo(r.t.logos?.[0]?.href)}${esc(r.t.shortDisplayName || r.t.displayName)}</div></td>${COLS[sport].map(([, k]) => `<td>${esc(r.s[k]?.displayValue ?? "")}</td>`).join("")}</tr>`).join("")}</table></div>`).join("") || `<div class="msg">${this._tb ? "Standings are not available right now." : "Loading…"}</div>`;
+    this.$("#sh").innerHTML = `<h2>Standings</h2>${[["wild", "Wild card"], ["division", "Division"], ["conference", sport === "baseball" ? "League" : "Conference"], ["overall", "Overall"]].map(([k, n]) => `<button class="btn ${k === this._view ? "on" : ""}" aria-pressed="${k === this._view}" data-a="view" data-v="${k}">${n}</button>`).join("")}<span class="sp"></span>${this._season && this._tb ? `<small>${esc(this._season)}</small>` : ""}`;
+    const cols = COLS[sport].filter(([, k]) => k !== "gamesBehind" || this._view === "division");   // games back counts from the division leader
+    const row = (g) => (r, n) => `<tr class="${this._me(r.t.abbreviation) ? "me" : ""} ${g.cut && n === g.cut ? "cut" : ""}"><td><div>${g.rank ? `<span class="rk">${g.rank + n}</span>` : ""}${this._logo(r.t.logos?.[0]?.href)}${esc(r.t.shortDisplayName || r.t.displayName)}</div></td>${cols.map(([, k]) => `<td>${esc(r.s[k]?.displayValue ?? "")}</td>`).join("")}</tr>`;
+    this.$("#sd").innerHTML = this._groups(this._view).map(([h, G]) => `<div class="dv">${h ? `<div class="ch">${esc(h)}</div>` : ""}${G.map((g) => `<div class="sec"><table class="${cols.length > 5 ? "" : "few"}"><tr><th>${esc(g.name)}</th>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr>${g.rows.map(row(g)).join("")}</table></div>`).join("")}</div>`).join("") || `<div class="msg">${this._tb ? "Standings are not available right now." : "Loading…"}</div>`;
   }
   on_lg({ i }) { this._l = this._c.leagues[i]; history.replaceState(history.state, "", `${location.pathname}?league=${encodeURIComponent(this._l.name)}`); this._reset(); }
   on_move({ n }) { const w = this._range(); this._d = Number(n) ? iso(plus(day(this._d), Number(n) * (+w[0] === +w[1] ? 1 : 7))) : this._now(); this._ev = null; this._draw(); this._scores(); }

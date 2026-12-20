@@ -254,10 +254,17 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
 ### Build step 11 — pages behind the tiles (2026-12-20)
 
 - **Day:** tap a day in the calendar. One column per person, all-day events on top, add and delete events.
-- **Shopping:** tap the heading. Add several items at once, rename, reorder, remove, and put bought items back.
+- **Shopping:** tap the heading. One tab per Mealie list (Grocery, Meal Plan, Costco, Amazon, Home Depot) plus All; a list
+  made in Mealie gets a tab by itself. Add several items at once, rename, reorder, move to another list, remove, and put
+  bought items back. Ingredients from the Meals page go to Meal Plan.
+- **Clock:** tap the time. World clock on a map with moving day, dusk and night; alarms; timers. A ring covers every screen
+  that shows the family dashboard, until Stop, Snooze or 10 minutes. Home Assistant keeps the cities, alarms and timers
+  (`clock.py`, `.storage/wall_clock`; nothing personal in git) and fires the event `wall_clock_ring`. The sound comes from the
+  browser, so no screen open means no sound: not a replacement for a phone alarm. City search uses Open-Meteo. Voice timers
+  on the Voice PE stay on the device and do not show here.
 - **Meals:** tap the dinner tile. Seven-day plan, recipes with ingredients, steps, calories and macros (when the recipe has
   them), import from a web link, ingredients to the shopping list.
-- **Sports:** tap a score. League scores by day (NFL by week) and standings, from ESPN's public feed, asked by the browser.
+- **Sports:** tap a score. League scores by day (NFL by week) and standings by wild card (NHL default), division, conference or overall, from ESPN's public feed, asked by the browser.
 - **Chores:** the whole tile opens the Chores page.
 - Code: `custom_components/wall_themes/wall-family.js`, a third dashboard resource. The calendar and score cards have no
   option to open a page, so the script catches their taps first.

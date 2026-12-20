@@ -199,6 +199,7 @@ class Base extends HTMLElement {
 }
 Object.assign(Base, { CSS, esc });                                     // wall-pages.js builds on this class
 class Clock extends Base {
+  _update() { super._update(); const i = this.shadowRoot?.querySelector(".nx i"); if (i) i.textContent = window.wallTime?.next()?.text || ""; }   // a countdown must not redraw the buttons under a finger
   connectedCallback() { this._t = setInterval(() => this._update(), 1000); this._sub(); }
   disconnectedCallback() { clearInterval(this._t); this._un?.then((f) => f()).catch(() => {}); this._un = null; }
   set hass(h) { this._h = h; this._update(); this._sub(); }
@@ -210,17 +211,18 @@ class Clock extends Base {
   data() {
     const d = new Date(), l = this._h.locale?.language || "en", tz = this._h.config.time_zone, w = this._h.states[this._c.weather];
     return { t: d.toLocaleTimeString(l, { hour: "numeric", minute: "2-digit", timeZone: tz }), d: d.toLocaleDateString(l, { weekday: "long", month: "long", day: "numeric", timeZone: tz }),
-      pal: !!this._c.themes, w: w && w.state !== "unavailable" ? { s: w.state, n: Math.round(w.attributes.temperature), hi: this._f?.temperature, lo: this._f?.templow } : null };
+      pal: !!this._c.themes, go: !!this._c.clock_action, nx: window.wallTime?.next()?.icon, w: w && w.state !== "unavailable" ? { s: w.state, n: Math.round(w.attributes.temperature), hi: this._f?.temperature, lo: this._f?.templow } : null };
   }
-  html({ t, d, w, pal }) {
+  html({ t, d, w, pal, go, nx }) {
     const icon = { "clear-night": "night", partlycloudy: "partly-cloudy", exceptional: "cloudy-alert" }[w?.s] || w?.s;
     return `<style>.plain{display:flex;justify-content:space-between;align-items:center;height:100%;padding:0 8px}b{font-weight:var(--wt-weight,700);letter-spacing:-1px;line-height:1.05}.t{font-size:52px}small{font-size:21px;display:block}
-.w{display:flex;align-items:center;gap:12px;background:none;text-align:left;padding:4px 10px;border-radius:20px}.w:active{background:var(--wt-track)}.s{display:flex;align-items:center;gap:22px}#pal{width:56px;height:56px;border-radius:var(--wt-icon-radius,50%);display:grid;place-items:center;background:var(--wt-card,var(--ha-card-background));box-shadow:var(--wt-shadow,none)}#pal ha-icon{--mdc-icon-size:28px}.w b{font-size:44px}.w ha-icon{--mdc-icon-size:52px;--icon-primary-color:#E9A23B;color:#E9A23B}.w small{font-size:18px;line-height:1.25}</style>
-<div class="plain"><div class="s"><div><b class="t">${esc(t)}</b><small>${esc(d)}</small></div>${pal ? '<button id="pal" aria-label="Themes"><ha-icon icon="mdi:palette"></ha-icon></button>' : ""}</div>${w ? `<button class="w" aria-label="Open the weather page"><ha-icon icon="mdi:weather-${esc(icon)}"></ha-icon><b>${w.n}°</b><small>${esc(this._h.localize(`component.weather.entity_component._.state.${w.s}`) || w.s)}${w.hi != null ? `<br>${Math.round(w.hi)}° / ${Math.round(w.lo)}°` : ""}</small></button>` : ""}</div>`;
+.w{display:flex;align-items:center;gap:12px;background:none;text-align:left;padding:4px 10px;border-radius:20px}.w:active{background:var(--wt-track)}.s{display:flex;align-items:center;gap:22px}#pal{width:56px;height:56px;border-radius:var(--wt-icon-radius,50%);display:grid;place-items:center;background:var(--wt-card,var(--ha-card-background));box-shadow:var(--wt-shadow,none)}#pal ha-icon{--mdc-icon-size:28px}.w b{font-size:44px}.k{padding:4px 14px;margin-left:-8px;gap:22px}.w b.t{font-size:52px}.k small{font-size:21px}.nx{display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:20px;background:var(--wt-track,#8884);font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}.nx i{font-style:normal}.w .nx ha-icon{--mdc-icon-size:26px}.w ha-icon{--mdc-icon-size:52px;--icon-primary-color:#E9A23B;color:#E9A23B}.w small{font-size:18px;line-height:1.25}</style>
+<div class="plain"><div class="s"><${go ? 'button class="w k" aria-label="Open the clock page"' : "div"}><span><b class="t">${esc(t)}</b><small>${esc(d)}</small></span>${nx ? `<span class="nx"><ha-icon icon="mdi:${nx}"></ha-icon><i></i></span>` : ""}</${go ? "button" : "div"}>${pal ? '<button id="pal" aria-label="Themes"><ha-icon icon="mdi:palette"></ha-icon></button>' : ""}</div>${w ? `<button class="w" aria-label="Open the weather page"><ha-icon icon="mdi:weather-${esc(icon)}"></ha-icon><b>${w.n}°</b><small>${esc(this._h.localize(`component.weather.entity_component._.state.${w.s}`) || w.s)}${w.hi != null ? `<br>${Math.round(w.hi)}° / ${Math.round(w.lo)}°` : ""}</small></button>` : ""}</div>`;
   }
   bind() {
-    const q = (s) => this.shadowRoot.querySelector(s), p = q("#pal"), w = q(".w");
+    const q = (s) => this.shadowRoot.querySelector(s), p = q("#pal"), w = q(".w:not(.k)"), k = q(".k");
     if (p) p.onclick = openPicker;
+    if (k) k.onclick = () => this._act({ tap_action: this._c.clock_action });
     if (w) w.onclick = () => this._c.tap_action && this._act({ tap_action: this._c.tap_action });
   }
   getGridOptions() { return { columns: "full", rows: "auto" }; }
