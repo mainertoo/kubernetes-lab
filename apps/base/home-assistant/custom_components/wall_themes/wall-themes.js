@@ -254,10 +254,10 @@ class Dinner extends Base {
     } catch (e) { console.debug("wall-dinner-card: no photo", e); }
   }
   html({ m, img }) {
-    return `<style>ha-card{overflow:hidden;height:100%}img{display:block;width:100%;height:150px;object-fit:cover}.x{display:flex;align-items:center;gap:15px;padding:15px 18px}i{width:54px;height:54px;flex:none;border-radius:var(--wt-icon-radius,50%);display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#E9A23B,#E07A5F)}
-b{display:block;font-size:23px;line-height:1.2;font-weight:var(--wt-weight,700)}small{font-size:16px}</style><ha-card>${img ? `<img src="${esc(img)}" alt="">` : ""}<div class="x">${img ? "" : '<i><ha-icon icon="mdi:silverware-fork-knife"></ha-icon></i>'}<div><small>Tonight's dinner</small><b>${m ? esc(m) : "Nothing planned yet"}</b></div></div></ha-card>`;
+    return `<style>ha-card{overflow:hidden;height:100%;cursor:pointer}img{display:block;width:100%;height:150px;object-fit:cover}.x{display:flex;align-items:center;gap:15px;padding:15px 18px}i{width:54px;height:54px;flex:none;border-radius:var(--wt-icon-radius,50%);display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#E9A23B,#E07A5F)}
+b{display:block;font-size:23px;line-height:1.2;font-weight:var(--wt-weight,700)}small{font-size:16px}</style><ha-card role="button" tabindex="0" aria-label="Open meals">${img ? `<img src="${esc(img)}" alt="">` : ""}<div class="x">${img ? "" : '<i><ha-icon icon="mdi:silverware-fork-knife"></ha-icon></i>'}<div><small>Tonight's dinner</small><b>${m ? esc(m) : "Nothing planned yet"}</b></div></div></ha-card>`;
   }
-  bind() { const i = this.shadowRoot.querySelector("img"); if (i) i.onerror = () => { this._img = null; this._update(); }; }
+  bind() { const i = this.shadowRoot.querySelector("img"); if (i) i.onerror = () => { this._img = null; this._update(); }; this.shadowRoot.querySelector("ha-card").onclick = () => this._c.tap_action && this._act({ tap_action: this._c.tap_action }); }
   getGridOptions() { return { columns: "full", rows: "auto" }; }
 }
 class People extends Base {
@@ -267,12 +267,12 @@ class People extends Base {
       due: (a.tasks || []).filter((t) => t.assigned_to === p.id && (!t.next_due_date || new Date(t.next_due_date) <= end)).map((t) => t.name) }));
   }
   html(ps) {
-    return `<style>ha-card{padding:16px;height:100%}.h{margin:0 4px 12px}button{display:flex;width:100%;align-items:center;gap:13px;padding:11px 13px;margin-bottom:9px;text-align:left;border-radius:var(--wt-row-radius,14px);background:color-mix(in srgb,var(--c) var(--wt-row-tint,15%),transparent)}button:last-child{margin:0}
+    return `<style>ha-card{padding:16px;height:100%;cursor:pointer}.h{margin:0 4px 12px}button{display:flex;width:100%;align-items:center;gap:13px;padding:11px 13px;margin-bottom:9px;text-align:left;border-radius:var(--wt-row-radius,14px);background:color-mix(in srgb,var(--c) var(--wt-row-tint,15%),transparent)}button:last-child{margin:0}
 i{width:46px;height:46px;flex:none;border-radius:var(--wt-icon-radius,50%);display:grid;place-items:center;color:#fff;font:800 22px var(--wt-font,inherit);background:color-mix(in srgb,var(--c) 88%,#000)}.x{flex:1;min-width:0}.x b{font-size:19px}.x em{float:right;font-style:normal;font-size:16px;font-weight:700;color:color-mix(in srgb,var(--c) var(--wt-ink,48%, #fff))}
 small{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}u{display:block;height:7px;margin-top:6px;border-radius:9px;background:var(--wt-track,rgba(128,128,128,.3));overflow:hidden}u s{display:block;height:100%;border-radius:9px;background:var(--c)}</style>
 <ha-card><div class="h"><ha-icon icon="mdi:broom"></ha-icon>Chores</div>${ps.map((p) => { const n = p.done + p.due.length; return `<button style="--c:${esc(p.color)}"><i>${p.due.length ? esc(p.name[0]) : '<ha-icon icon="mdi:check"></ha-icon>'}</i><div class="x"><em>${p.pts} pts</em><b>${esc(p.name)}</b><small>${p.due.length ? esc(p.due.join(", ")) : "All done for today"}</small><u><s style="width:${n ? (p.done / n) * 100 : 100}%"></s></u></div></button>`; }).join("")}</ha-card>`;
   }
-  bind() { this.shadowRoot.querySelectorAll("button").forEach((e) => (e.onclick = () => this._act({ tap_action: this._c.tap_action }))); }
+  bind() { this.shadowRoot.querySelector("ha-card").onclick = () => this._act({ tap_action: this._c.tap_action }); }
   getGridOptions() { return { columns: "full", rows: "auto" }; }
 }
 for (const [n, c] of [["wall-theme-picker", Picker], ["wall-clock-card", Clock], ["wall-nav-card", Nav], ["wall-dinner-card", Dinner], ["wall-people-card", People]]) if (!customElements.get(n)) customElements.define(n, c);
