@@ -32,7 +32,7 @@ spec:
           app:
             image:
               repository: sirgibblets/achew
-              tag: 1.14.2
+              tag: 1.14.3
             env:
               - name: TZ
                 value: America/Los_Angeles
