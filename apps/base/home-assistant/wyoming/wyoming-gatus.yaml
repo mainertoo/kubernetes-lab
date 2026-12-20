@@ -25,3 +25,28 @@ data:
           - "[CONNECTED] == true"
         alerts:
           - type: discord
+      - name: wyoming-spark
+        group: internal
+        url: "tcp://wyoming-spark.home-assistant.svc.cluster.local:10300"
+        interval: 1m
+        conditions:
+          - "[CONNECTED] == true"
+        alerts:
+          - type: discord
+      # On the Spark itself: the bridge stays up when the Spark is down.
+      - name: spark-whisper
+        group: internal
+        url: "http://spark-voice.spark-egress.svc.cluster.local:8090/health"
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+        alerts:
+          - type: discord
+      - name: spark-kokoro
+        group: internal
+        url: "http://spark-voice.spark-egress.svc.cluster.local:8880/health"
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+        alerts:
+          - type: discord

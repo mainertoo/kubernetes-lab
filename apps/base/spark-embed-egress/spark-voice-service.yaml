@@ -1,0 +1,39 @@
+---
+# Stable in-cluster name for the DGX Spark's voice services (home_server
+# docker-spark/voice): whisper.cpp speech-to-text on :8090, Kokoro
+# text-to-speech on :8880. Same shape as spark-llm: a selector-less Service plus
+# an Endpoints object that MUST share its name.
+#
+# Consumed by the Wyoming bridge in apps/base/home-assistant/wyoming.
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-voice
+  namespace: spark-egress
+spec:
+  ports:
+    - name: stt
+      protocol: TCP
+      port: 8090
+      targetPort: 8090
+    - name: tts
+      protocol: TCP
+      port: 8880
+      targetPort: 8880
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: spark-voice
+  namespace: spark-egress
+subsets:
+  - addresses:
+      # DGX Spark LAN (10GbE, enP7s7) — stable across LAN renumber.
+      - ip: 192.168.1.94
+    ports:
+      - name: stt
+        protocol: TCP
+        port: 8090
+      - name: tts
+        protocol: TCP
+        port: 8880
