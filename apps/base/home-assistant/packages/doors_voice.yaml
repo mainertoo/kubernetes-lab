@@ -1,0 +1,151 @@
+# doors_voice.yaml — HA package: front door, studio and garage doors by voice.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# Owner's decision 2026-12-20: the assistant may see, lock/unlock and open/close these
+# four, and asks before it unlocks or opens. An exposed lock or cover is operated at once
+# by HA's built-in sentences, so the real entities stay unexposed and Assist gets:
+#   - binary sensors below, for "is the front door locked?" (answered locally);
+#   - script.door_control, for everything that moves.
+# The question is enforced here, not left to the model: the first unlock/open request only
+# notes it, and it runs when the same request comes back in a LATER chat turn (every turn has
+# its own context id) within a minute. Locking and closing run at once, but a door whose own
+# sensor says open is not locked. Exposure: scripts/home-assistant/registry-overrides.yaml.
+# The sliding doors are separate and unchanged (exposed locks, no question).
+# ─────────────────────────────────────────────────────────────────────────────
+input_text:
+  door_voice_request:
+    name: Door voice request     # door|action|context id|epoch; only door_control writes it
+    max: 120
+    icon: mdi:door
+
+template:
+  - binary_sensor:
+      - name: Front Door Lock status
+        unique_id: voice_front_door_lock
+        device_class: lock       # on = unlocked
+        state: "{{ not is_state('lock.front_door_2', 'locked') }}"
+        availability: "{{ has_value('lock.front_door_2') }}"
+      - name: Studio Door Lock status
+        unique_id: voice_studio_door_lock
+        device_class: lock
+        state: "{{ not is_state('lock.studio_smart_door_lock', 'locked') }}"
+        availability: "{{ has_value('lock.studio_smart_door_lock') }}"
+      - name: Left Garage Door status
+        unique_id: voice_left_garage_door
+        device_class: garage_door
+        state: "{{ not is_state('cover.left_garage_door_door', 'closed') }}"
+        availability: "{{ has_value('cover.left_garage_door_door') }}"
+      - name: Right Garage Door status
+        unique_id: voice_right_garage_door
+        device_class: garage_door
+        state: "{{ not is_state('cover.garage_door_right_door', 'closed') }}"
+        availability: "{{ has_value('cover.garage_door_right_door') }}"
+
+script:
+  door_control:
+    alias: Control doors and locks
+    description: >-
+      Check, lock, unlock, open or close the front door, the studio door or a garage door.
+      This is the only way to do it, and it works: never say you cannot see or control
+      these. Front door and studio door take lock and unlock; garage doors take open and
+      close; status works for all. If the user says only "the garage", ask left or right.
+      When the result says ask_user, nothing has moved yet: ask that question and stop.
+      When the user agrees in their next message, call this again with the same door and
+      action. If they say no, do not call it. Report what "result" says, nothing more.
+    icon: mdi:door
+    mode: queued
+    max: 5
+    fields:
+      door:
+        description: Which door.
+        required: true
+        selector:
+          select:
+            options: [front_door, studio_door, left_garage_door, right_garage_door]
+      action:
+        description: What to do.
+        required: true
+        selector:
+          select:
+            options: [status, lock, unlock, open, close]
+    sequence:
+      - variables:
+          doors:
+            front_door: {name: front door, entity: lock.front_door_2, contact: binary_sensor.front_door_door_2}
+            studio_door: {name: studio door, entity: lock.studio_smart_door_lock, contact: binary_sensor.studio_door_contact_contact}
+            left_garage_door: {name: left garage door, entity: cover.left_garage_door_door}
+            right_garage_door: {name: right garage door, entity: cover.garage_door_right_door}
+          d: "{{ doors.get(door | default('', true) | string) }}"
+          act: "{{ action | default('', true) | string }}"
+          is_lock: "{{ d is mapping and d.entity.startswith('lock.') }}"
+          allowed: "{{ ['status', 'lock', 'unlock'] if is_lock else ['status', 'open', 'close'] }}"
+          goal: "{{ {'lock': ['locked'], 'unlock': ['unlocked'], 'open': ['opening', 'open'], 'close': ['closing', 'closed']}.get(act, []) }}"
+      - if: "{{ d is not mapping or act not in allowed }}"
+        then:
+          - variables:
+              answer: "{{ {'result': 'Not possible. Doors: ' ~ doors.keys() | join(', ') ~ '. This one takes: ' ~ allowed | join(', ') ~ '.'} }}"
+          - stop: not possible
+            response_variable: answer
+      - variables:
+          state: "{{ states(d.entity) }}"
+          door_is: "{{ {'on': 'open', 'off': 'closed'}.get(states(d.contact), 'unknown') if is_lock else state }}"
+      - if: "{{ act == 'status' }}"
+        then:
+          - variables:
+              answer: "{{ {'door': d.name, 'lock': state, 'door_is': door_is} if is_lock else {'door': d.name, 'door_is': door_is} }}"
+          - stop: status
+            response_variable: answer
+      - if: "{{ state in ['unavailable', 'unknown'] }}"
+        then:
+          - variables:
+              answer: "{{ {'result': 'The ' ~ d.name ~ ' is not reachable right now. Nothing was done.'} }}"
+          - stop: unreachable
+            response_variable: answer
+      - if: "{{ state in goal }}"
+        then:
+          - variables:
+              answer: "{{ {'result': 'The ' ~ d.name ~ ' is already ' ~ state ~ '.'} }}"
+          - stop: already there
+            response_variable: answer
+      - if: "{{ act == 'lock' and door_is == 'open' }}"
+        then:
+          - variables:
+              answer: "{{ {'result': 'Not locked: the ' ~ d.name ~ ' is standing open. Close it first.'} }}"
+          - stop: door open
+            response_variable: answer
+      - if: "{{ act in ['unlock', 'open'] }}"
+        then:
+          - variables:
+              turn: "{{ context.id }}"
+              asked: "{{ states('input_text.door_voice_request').split('|') }}"
+              confirmed: >-
+                {{ asked | length == 4 and asked[0] == door and asked[1] == act and asked[2] != turn
+                   and 0 <= now().timestamp() - asked[3] | float(0) <= 60 }}
+          - action: input_text.set_value
+            target: {entity_id: input_text.door_voice_request}
+            data:
+              value: "{{ 'none' if confirmed else [door, act, turn, now().timestamp() | int] | join('|') }}"
+          - if: "{{ not confirmed }}"
+            then:
+              - variables:
+                  answer: "{{ {'ask_user': 'Do you want me to ' ~ act ~ ' the ' ~ d.name ~ '?', 'result': 'Nothing has moved yet.'} }}"
+              - stop: waiting for a yes
+                response_variable: answer
+      - action: "{{ {'lock': 'lock.lock', 'unlock': 'lock.unlock', 'open': 'cover.open_cover', 'close': 'cover.close_cover'}[act] }}"
+        continue_on_error: true
+        target:
+          entity_id: "{{ d.entity }}"
+      - wait_template: "{{ states(d.entity) in goal }}"
+        timeout: "00:00:12"
+        continue_on_timeout: true
+      - variables:
+          after: "{{ states(d.entity) }}"
+          answer: >-
+            {{ {'result': ('Done. The ' ~ d.name ~ ' is ' ~ after ~ '.') if after in goal
+                else 'The ' ~ d.name ~ ' did not confirm; it reports ' ~ after ~ '. Ask the user to check it.'} }}
+      - stop: done
+        response_variable: answer
