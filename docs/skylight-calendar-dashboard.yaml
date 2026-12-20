@@ -448,6 +448,28 @@ views:
   back_path: /family-wall/home
   sections:
   - type: grid
+    column_span: 4
+    cards:
+    - type: custom:wall-leaders-card
+      entity: todo.all_tasks
+      exclude_labels:
+      - Kubernetes
+      people:
+      - id: 1
+        name: Darcy
+        color: '#3D7EA6'
+        points: number.darcy_points
+      - id: 2
+        name: Preya
+        color: '#8E6BBF'
+        points: number.preya_points
+      - id: 3
+        name: Mason
+        color: '#4C9F70'
+        points: number.mason_points
+      grid_options:
+        columns: full
+  - type: grid
     cards:
     - type: custom:mushroom-template-card
       primary: Darcy

@@ -309,6 +309,51 @@ class Sports extends Page {
   on_tv() { go(`/${location.pathname.split("/")[1]}/watch`); }
 }
 
+/* ---------- Chores: leaderboard, and editing for Home Assistant admins ---------- */
+class Leaders extends Page {
+  get css() { return `#pg{height:auto;min-height:0;padding:0}ha-card{padding:16px 18px}#sub{font-size:17px}#ld{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:12px}
+.p{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:var(--wt-row-radius,16px);background:color-mix(in srgb,var(--c) var(--wt-row-tint,15%),transparent)}.p i{position:relative;width:58px;height:58px;flex:none;border-radius:var(--wt-icon-radius,50%);display:grid;place-items:center;color:#fff;font:800 26px var(--wt-font,inherit);background:color-mix(in srgb,var(--c) 88%,#000)}.p i span{position:absolute;right:-8px;bottom:-6px;min-width:28px;height:28px;border-radius:14px;display:grid;place-items:center;font-size:15px;background:#6b7280}.p.r1 i span{background:#B8860B}.p.r2 i span{background:#78828f}.p.r3 i span{background:#9A5B2C}
+.x{flex:1;min-width:0}.x b{font-size:21px}.x em{float:right;font-style:normal;font-size:24px;font-weight:800}.x small{display:block;font-size:16px}u{display:block;height:8px;margin:7px 0 5px;border-radius:9px;background:var(--wt-track,rgba(128,128,128,.3));overflow:hidden}u s{display:block;height:100%;border-radius:9px;background:var(--c)}
+.t{display:flex;width:100%;align-items:center;gap:12px;min-height:62px;padding:8px 16px;margin-bottom:8px;border-radius:18px;background:var(--wt-column,rgba(128,128,128,.14));text-align:left}.t b{flex:1;font-size:19px;min-width:0;overflow-wrap:anywhere}.t small{font-size:16px}.t em{font-style:normal;font-weight:800;font-size:18px;min-width:74px;text-align:right}
+#box label{display:block;margin:16px 0 8px;font-size:17px;font-weight:700;color:var(--wt-muted)}#box input{width:100%}#pv{min-width:120px;text-align:center;font-size:34px;font-weight:800}.bar .btn.st{font-size:26px;width:60px;height:60px;border-radius:30px}`; }
+  frame() { return `<ha-card><div class="bar"><h2>Leaderboard</h2><small class="sp" id="sub"></small>${this._h.user?.is_admin ? `<button class="btn" data-a="all">${icon("pencil")}Edit chores</button>` : ""}</div><div id="ld"></div></ha-card>`; }
+  start() { this._k = null; this.tick(); }
+  _a() { return this._h.states[this._c.entity]?.attributes || {}; }
+  _open() { const x = this._c.exclude_labels || []; return (this._a().tasks || []).filter((t) => !(t.labels || []).some((l) => x.includes(l.name ?? l))); }
+  _who(id) { return this._c.people.find((p) => p.id === id)?.name || "Anyone"; }
+  tick() {
+    const end = new Date(); end.setHours(24, 0, 0, 0); const a = this._a(), open = this._open();
+    const ps = this._c.people.map((p) => ({ ...p, pts: Math.round(Number(this._h.states[p.points]?.state) || 0), n: (a.completed_tasks || []).filter((t) => t.completed_by === p.id).length,
+      left: open.filter((t) => t.assigned_to === p.id && (!t.next_due_date || new Date(t.next_due_date) <= end)).reduce((s, t) => s + (t.points || 0), 0) })).sort((x, y) => y.pts - x.pts);
+    const k = JSON.stringify(ps); if (k === this._k) return; this._k = k;
+    const top = ps[0]?.pts || 0, lead = ps.filter((p) => p.pts === top);
+    this.$("#sub").textContent = !top ? "No points yet. Finish a chore to get on the board!" : lead.length > 1 ? `${lead.map((p) => p.name).join(" and ")} are tied for first` : `${lead[0].name} is in the lead`;
+    this.$("#ld").innerHTML = ps.map((p) => { const r = 1 + ps.filter((q) => q.pts > p.pts).length;
+      return `<div class="p r${top ? r : 0}" style="--c:${esc(p.color)}"><i>${esc(p.name[0])}${top ? `<span>${r}</span>` : ""}</i><div class="x"><em>${p.pts}</em><b>${esc(p.name)}</b><u><s style="width:${top ? (p.pts / top) * 100 : 0}%"></s></u><small>${p.n} done this week${p.left ? ` · ${p.left} to earn today` : ""}</small></div></div>`; }).join("");
+  }
+  on_all() {
+    const l = this._open().sort((x, y) => (x.assigned_to ?? 99) - (y.assigned_to ?? 99) || x.name.localeCompare(y.name));
+    this._sheet(`<header><h2>Edit chores</h2>${X}</header>${l.map((t) => `<button class="t" data-a="edit" data-id="${t.task_id}"><b>${esc(t.name)}</b><small>${esc(this._who(t.assigned_to))}</small><em>${t.points || 0} pts</em></button>`).join("") || `<div class="msg">No chores yet.</div>`}`);
+  }
+  on_edit({ id }) {
+    const t = this._open().find((x) => x.task_id === Number(id)); if (!t) return;
+    this._e = { id: t.task_id, pts: t.points || 0, who: t.assigned_to ?? null, name: t.name, old: { pts: t.points || 0, who: t.assigned_to ?? null, name: t.name } };
+    this._sheet(`<header><h2>Edit chore</h2>${X}</header><label for="nm">Name</label><input type="text" id="nm" value="${esc(t.name)}"><label>Points</label><div class="bar"><button class="btn st" data-a="add" data-n="-1" aria-label="One less">−</button><span id="pv">${this._e.pts}</span><button class="btn st" data-a="add" data-n="1" aria-label="One more">+</button>${[0, 5, 10, 15, 20].map((n) => `<button class="btn" data-a="set" data-n="${n}">${n}</button>`).join("")}</div><label>Who does it</label><div class="bar" id="wh"></div><div class="bar" style="margin-top:26px"><button class="btn" data-a="all">${icon("arrow-left")}All chores</button><span class="sp"></span><button class="btn main" data-a="save">Save</button></div>`);
+    this._people();
+  }
+  _people() { this.$("#wh").innerHTML = [...this._c.people, { id: null, name: "Anyone" }].map((p) => `<button class="btn ${p.id === this._e.who ? "on" : ""}" data-a="who" data-id="${p.id ?? ""}" aria-pressed="${p.id === this._e.who}">${esc(p.name)}</button>`).join(""); }
+  on_who({ id }) { this._e.who = id ? Number(id) : null; this._people(); }
+  on_set({ n }) { this._e.pts = Math.max(0, Number(n)); this.$("#pv").textContent = this._e.pts; }
+  on_add({ n }) { this.on_set({ n: this._e.pts + Number(n) }); }
+  async on_save(_, b) {                                                     // send only what changed
+    const e = this._e, name = this.$("#nm").value.trim(), d = {};
+    if (name && name !== e.old.name) d.name = name; if (e.pts !== e.old.pts) d.points = e.pts; if (e.who !== e.old.who) d.assigned_to = e.who;
+    if (!Object.keys(d).length) return this._close();
+    b.disabled = true; const r = await this._do(this._h.callService("donetick", "update_task", { task_id: e.id, config_entry_id: this._a().config_entry_id, ...d }), "Saved"); b.disabled = false;
+    if (r) this._close();
+  }
+}
+
 /* ---------- taps on the Family page's other cards ----------
  * The calendar and score cards have no "open a page" option, so their taps are caught first.
  * Calendar: a day opens the Day page; events, weather badges and Schedule's time slots keep their own action. */
@@ -323,4 +368,4 @@ window.addEventListener("click", (e) => {
   }
   if (to) { e.stopImmediatePropagation(); e.preventDefault(); go(to); }
 }, true);
-for (const [n, c] of [["wall-day-card", Day], ["wall-shopping-card", Shopping], ["wall-meals-card", Meals], ["wall-sports-card", Sports]]) if (!customElements.get(n)) customElements.define(n, c);
+for (const [n, c] of [["wall-day-card", Day], ["wall-shopping-card", Shopping], ["wall-meals-card", Meals], ["wall-sports-card", Sports], ["wall-leaders-card", Leaders]]) if (!customElements.get(n)) customElements.define(n, c);

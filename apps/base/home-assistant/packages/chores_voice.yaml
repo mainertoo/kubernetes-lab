@@ -21,7 +21,8 @@ script:
       list tool, for any question about chores, tasks, jobs around the house, points
       or who is ahead. "available" is the total still to be earned from chores due by
       the end of today (overdue and undated ones included, same as the wall's Chores
-      tile); "upcoming" chores are due later.
+      tile); "upcoming" chores are due later. "anyone_can_do" lists the only chores
+      that are up for grabs; every other chore belongs to the person it is listed under.
     icon: mdi:broom
     mode: parallel
     max: 5

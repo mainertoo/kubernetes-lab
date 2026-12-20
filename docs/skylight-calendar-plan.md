@@ -16,10 +16,12 @@
 
 ### Live now
 
-- **Voice pipeline (rev-2 build step 1) — done.** HA pipeline **"Home (local voice)"** is the
-  *preferred* pipeline, so the Siri Assist shortcut uses it too: STT `stt.faster_whisper`
-  (Wyoming, cluster CPU) → **prefer local intents** → fallback agent **`conversation.spark_llm`**
-  → TTS `tts.piper` (`en_US-lessac-medium`). No wake word yet (no satellite).
+- **Voice pipeline (rev-2 build step 1) — done.** HA pipeline **"Home (Spark voice)"** is the
+  *preferred* pipeline since 2026-12-20, so the Siri Assist shortcut uses it too:
+  STT `stt.spark_whisper` (whisper large-v3-turbo, Spark GPU) → **prefer local intents** →
+  fallback agent **`conversation.spark_llm`** → TTS `tts.spark_kokoro` (Kokoro, `af_heart`,
+  Spark GPU). **"Home (local voice)"** (faster-whisper and Piper on cluster CPU) stays as the
+  backup. No wake word yet (no satellite).
 - **The LLM is the DGX Spark.** HA's core **LiteLLM** integration is only a generic
   OpenAI-compatible client (there is no LiteLLM proxy); it points straight at the Spark's vLLM,
   `http://spark-llm.spark-egress.svc.cluster.local:8000/v1`, model **`spark-main`**
