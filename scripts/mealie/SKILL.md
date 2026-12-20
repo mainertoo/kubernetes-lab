@@ -35,6 +35,7 @@ user at `scripts/mealie/README.md`.
 6. Show the user the plan and day totals, get their OK, then
    `mealie.py apply FILE --yes`.
 7. If they want the groceries: `mealie.py shopping-add --from … --to … --yes`.
+8. Give each new recipe a picture (see "Recipe pictures").
 
 ## Plan file
 ```yaml
@@ -93,8 +94,22 @@ mealie.py plan [--from D] [--to D]           # default: today + 6 days
 mealie.py plan-clear --from D --to D --yes
 mealie.py shopping [--list NAME]
 mealie.py shopping-add [--from D] [--to D] [--list NAME] --yes
+mealie.py image SLUG_OR_NAME FILE --yes       # .jpg/.jpeg/.png/.webp
 mealie.py recipe-rm SLUG_OR_NAME --yes
 ```
+
+## Recipe pictures
+The family wall (HA `wall_themes`) shows the picture of the planned dinner, read
+without a login from `/api/media/recipes/<recipe id>/images/min-original.webp`,
+so give every planned recipe one: `mealie.py image SLUG FILE --yes`.
+- A recipe written here has no photo of its own. Use a freely licensed stock
+  photo (Wikimedia Commons search API; landscape, at least 1000 px wide), look
+  at it before uploading, and download about 1280 px wide. Never take photos
+  from recipe sites or blogs.
+- Keep the files in `~/mealie-plans/images/<slug>.jpg` and put the credit
+  (author, licence, source page) in the recipe's `notes` in the plan file, saying
+  it is a stock photo and not the exact dish.
+- `apply` never touches the picture; `image` replaces it.
 
 ## What `apply` does
 - Validates the whole file first; on any problem nothing is written.
@@ -108,7 +123,7 @@ mealie.py recipe-rm SLUG_OR_NAME --yes
   first removes **every** existing entry on the file's dates.
 
 ## Safety
-**Writes (apply / plan-clear / shopping-add / recipe-rm) are DRY-RUN unless
+**Writes (apply / plan-clear / shopping-add / image / recipe-rm) are DRY-RUN unless
 `--yes`.** Show the user the dry run and get their OK first.
 - `shopping-add` is **not** idempotent: each run adds the quantities again, on
   the same list the family and the voice assistant use. Run it once per plan.
