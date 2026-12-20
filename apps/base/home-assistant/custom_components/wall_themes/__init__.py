@@ -1,0 +1,74 @@
+"""Wall themes: switchable looks for the family wall dashboard.
+
+- /wall_themes/wall-themes.js   theme engine + the wall's own cards (dashboard resource)
+- /api/wall_themes              every available theme as one JSON list (login required)
+
+One theme = one JSON file with a day and a night palette. They come from two places:
+- theme-*.json next to this file (git-managed, shipped with the ConfigMap)
+- /config/wall_themes/*.json (drop-ins; picked up without a restart; same id wins over git)
+
+Git-managed: shipped as the `home-assistant-cc-wall-themes` ConfigMap, mounted read-only
+at /config/custom_components/wall_themes; loaded by packages/wall_themes.yaml.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+import re
+
+from aiohttp import web
+
+from homeassistant.components.http import HomeAssistantView, StaticPathConfig
+from homeassistant.core import HomeAssistant
+
+DOMAIN = "wall_themes"
+HERE = Path(__file__).parent
+SAFE_ID = re.compile(r"[a-z0-9_-]{1,40}")
+_LOGGER = logging.getLogger(__name__)
+
+
+def load_themes(drop_in: Path) -> list[dict]:
+    """Read all theme files; a broken one is skipped and logged, never fatal."""
+    themes: dict[str, dict] = {}
+    files = sorted(HERE.glob("theme-*.json"))
+    if drop_in.is_dir():
+        files += sorted(drop_in.glob("*.json"))
+    for path in files:
+        try:
+            theme = json.loads(path.read_text(encoding="utf-8"))
+            if not SAFE_ID.fullmatch(theme["id"]) or not theme["name"]:
+                raise ValueError("bad id or name")
+            if not all(isinstance(theme[part], dict) for part in ("day", "night", "shape")):
+                raise ValueError("day, night and shape must be objects")
+        except (OSError, ValueError, KeyError, TypeError) as err:
+            _LOGGER.warning("Skipping wall theme %s: %r", path, err)
+            continue
+        themes[theme["id"]] = theme
+    return sorted(themes.values(), key=lambda t: (t.get("order", 100), t["name"]))
+
+
+class WallThemesView(HomeAssistantView):
+    """List the themes for a logged-in user."""
+
+    url = "/api/wall_themes"
+    name = "api:wall_themes"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+        self._drop_in = Path(hass.config.path("wall_themes"))
+
+    async def get(self, request: web.Request) -> web.Response:
+        """Return every theme, read fresh so drop-ins need no restart."""
+        return self.json(await self._hass.async_add_executor_job(load_themes, self._drop_in))
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Register the script and the theme list."""
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig("/wall_themes/wall-themes.js", str(HERE / "wall-themes.js"), False)]
+    )
+    hass.http.register_view(WallThemesView(hass))
+    return True

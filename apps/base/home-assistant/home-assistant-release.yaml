@@ -361,6 +361,14 @@ spec:
           - path: /config/custom_components/house_map
             readOnly: true
 
+      # Switchable looks for the family wall dashboard (custom_components/wall_themes).
+      cc-wall-themes:
+        type: configMap
+        name: home-assistant-cc-wall-themes
+        globalMounts:
+          - path: /config/custom_components/wall_themes
+            readOnly: true
+
     defaultPodOptions:
       automountServiceAccountToken: false
       hostNetwork: true

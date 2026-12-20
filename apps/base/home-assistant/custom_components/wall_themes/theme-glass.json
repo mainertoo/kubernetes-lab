@@ -1,0 +1,61 @@
+{
+  "id": "glass",
+  "name": "Glass",
+  "order": 20,
+  "description": "See-through cards over a landscape",
+  "font": {
+    "family": "Outfit",
+    "url": "https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&display=swap"
+  },
+  "shape": {
+    "radius": "28px",
+    "button_radius": "99px",
+    "icon_radius": "50%",
+    "column_radius": "18px",
+    "event_radius": "13px",
+    "row_radius": "18px",
+    "column_gap": "8px",
+    "weight": "600"
+  },
+  "events": {
+    "style": "bar"
+  },
+  "day": {
+    "bg": "url(\"data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1920 1080%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x2=%220%22 y2=%221%22%3E%3Cstop stop-color=%22%237FB6DA%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23BFDDEA%22/%3E%3Cstop offset=%221%22 stop-color=%22%23FBE3C4%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%221920%22 height=%221080%22 fill=%22url(%23g)%22/%3E%3Ccircle cx=%22860%22 cy=%2272%22 r=%2242%22 fill=%22%23FFF3D2%22 opacity=%22.9%22/%3E%3Cpath fill=%22%238FB7B4%22 d=%22M0 700Q300 520 640 660T1250 600T1920 640V1080H0Z%22/%3E%3Cpath fill=%22%236E9F93%22 d=%22M0 830Q380 690 800 800T1500 760T1920 800V1080H0Z%22/%3E%3Cpath fill=%22%234F8576%22 d=%22M0 950Q500 840 980 930T1920 900V1080H0Z%22/%3E%3C/svg%3E\") center / cover no-repeat fixed",
+    "solid": "#E6F0F6",
+    "text": "#14293A",
+    "muted": "#3F586A",
+    "card": "rgba(255,255,255,.68)",
+    "column": "rgba(255,255,255,.45)",
+    "today": "rgba(255,255,255,.9)",
+    "accent": "#14639A",
+    "shadow": "0 10px 30px rgba(30,70,100,.14)",
+    "track": "rgba(20,50,70,.16)",
+    "button": "#14293A",
+    "button_text": "#fff",
+    "nav_base": "rgba(255,255,255,.72)",
+    "nav_tint": "0%",
+    "row_tint": "14%",
+    "border_width": "1px",
+    "border_color": "rgba(255,255,255,.8)"
+  },
+  "night": {
+    "bg": "url(\"data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1920 1080%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x2=%220%22 y2=%221%22%3E%3Cstop stop-color=%22%230E1430%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%232B2A5E%22/%3E%3Cstop offset=%221%22 stop-color=%22%236A4A7C%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%221920%22 height=%221080%22 fill=%22url(%23g)%22/%3E%3Ccircle cx=%220%22 cy=%220%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%22397%22 cy=%2285%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%22794%22 cy=%2244%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%221191%22 cy=%223%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%221588%22 cy=%2288%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%2265%22 cy=%2247%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%22462%22 cy=%226%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%22859%22 cy=%2291%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%221256%22 cy=%2250%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%221653%22 cy=%229%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%22130%22 cy=%2294%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%22527%22 cy=%2253%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%22924%22 cy=%2212%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%221321%22 cy=%2297%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%221718%22 cy=%2256%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%22195%22 cy=%2215%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%22592%22 cy=%22100%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%22989%22 cy=%2259%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%221386%22 cy=%2218%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%221783%22 cy=%22103%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%22260%22 cy=%2262%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%22657%22 cy=%2221%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%221054%22 cy=%22106%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%221451%22 cy=%2265%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%221848%22 cy=%2224%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%22325%22 cy=%22109%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%22722%22 cy=%2268%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%221119%22 cy=%2227%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%221516%22 cy=%22112%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%221913%22 cy=%2271%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%22390%22 cy=%2230%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%22787%22 cy=%22115%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%221184%22 cy=%2274%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%221581%22 cy=%2233%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%2258%22 cy=%22118%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%22455%22 cy=%2277%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%22852%22 cy=%2236%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%221249%22 cy=%22121%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%221646%22 cy=%2280%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%22123%22 cy=%2239%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%22520%22 cy=%22124%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%22917%22 cy=%2283%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%221314%22 cy=%2242%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.6499999999999999%22/%3E%3Ccircle cx=%221711%22 cy=%221%22 r=%221.6%22 fill=%22%23fff%22 opacity=%220.7999999999999999%22/%3E%3Ccircle cx=%22188%22 cy=%2286%22 r=%222.2%22 fill=%22%23fff%22 opacity=%220.35%22/%3E%3Ccircle cx=%22585%22 cy=%2245%22 r=%221.0%22 fill=%22%23fff%22 opacity=%220.5%22/%3E%3Ccircle cx=%22860%22 cy=%2272%22 r=%2242%22 fill=%22%23E9ECFF%22 opacity=%22.9%22/%3E%3Cpath fill=%22%232A2C57%22 d=%22M0 700Q300 520 640 660T1250 600T1920 640V1080H0Z%22/%3E%3Cpath fill=%22%231D2246%22 d=%22M0 830Q380 690 800 800T1500 760T1920 800V1080H0Z%22/%3E%3Cpath fill=%22%23131833%22 d=%22M0 950Q500 840 980 930T1920 900V1080H0Z%22/%3E%3C/svg%3E\") center / cover no-repeat fixed",
+    "solid": "#1A2140",
+    "text": "#F2F5FF",
+    "muted": "#B4BEDA",
+    "card": "rgba(24,31,58,.74)",
+    "column": "rgba(255,255,255,.06)",
+    "today": "rgba(140,170,255,.2)",
+    "accent": "#A9C6FF",
+    "shadow": "0 10px 30px rgba(0,0,0,.28)",
+    "track": "rgba(255,255,255,.16)",
+    "button": "#EDF0FA",
+    "button_text": "#172042",
+    "nav_base": "rgba(24,31,58,.74)",
+    "nav_tint": "0%",
+    "row_tint": "28%",
+    "border_width": "1px",
+    "border_color": "rgba(255,255,255,.15)"
+  }
+}

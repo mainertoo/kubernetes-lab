@@ -226,6 +226,17 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
   `donetick-rewards-card` to the Chores page.
 - Tasks with the `Kubernetes` label stay off the wall. Guests use "Up for grabs" or one shared Guest account.
 
+### Build step 9 — themes (2026-12-20)
+
+- A **Themes** button on the wall switches look and Auto / Day / Night instantly. Auto follows the sun. The choice is
+  stored in `input_text.wall_theme` and `input_select.wall_theme_mode`, so every screen follows it.
+- Three looks ship: **Warm family**, **Glass**, **Clean modern**. Only `/family-wall` is themed.
+- **One theme = one JSON file** (`apps/base/home-assistant/custom_components/wall_themes/theme-*.json`). Add more there,
+  or drop a file in `/config/wall_themes/` with no restart.
+- New cards: clock and weather, coloured buttons, dinner (with the Mealie photo when there is one), chores with progress.
+  The sports cards are unchanged; they only take the theme's colours.
+- Fonts load from Google Fonts; without internet the wall falls back to the system font.
+
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
 Prompted by NetworkChuck's build ([video](https://www.youtube.com/watch?v=qiE3QlP8YDc),
