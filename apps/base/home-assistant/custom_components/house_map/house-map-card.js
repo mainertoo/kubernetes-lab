@@ -25,6 +25,7 @@ class HouseMapCard extends HTMLElement {
   }
   _s(id) { return this._h.states[id]; }
   _on(id) { return this._s(id)?.state === "on"; }
+  _open_(id) { return ["on", "open", "opening", "closing"].includes(this._s(id)?.state); }   // contact sensors and garage doors
   _live(id) { const s = this._s(id); return s && !["unavailable", "unknown"].includes(s.state); }
   _name(id, room) {
     let n = this._m.names?.[id] || this._s(id)?.attributes.friendly_name || id;
@@ -47,6 +48,10 @@ button:focus-visible,input:focus-visible{outline:3px solid #7ab8ff;outline-offse
 #stage img,#stage .glow{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .glow{background-size:100% 100%;background-blend-mode:multiply;mix-blend-mode:screen;clip-path:inset(3px);opacity:0;transition:opacity .5s}
 svg{position:absolute;inset:0;width:100%;height:100%}polygon{fill:transparent;cursor:pointer}polygon:active{fill:rgba(255,255,255,.08)}
+#ops{pointer-events:none}#ops g{display:none}#ops path{stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#ops .open .o,#ops .closed .c,#ops .na .n{display:inline}
+.c path{fill:rgba(126,128,134,.9);stroke:rgba(40,43,50,.9);stroke-width:1}.n path{fill:rgba(150,150,160,.15);stroke:#b9bec9;stroke-width:2;stroke-dasharray:5 5}
+.hole{fill:rgba(6,9,14,.82);stroke:var(--hot);stroke-width:3}.leaf{fill:rgba(150,180,205,.55);stroke:#e6edf5;stroke-width:1.5}.leaf.solid{fill:#a9a7a4}
 .pill{position:absolute;display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 14px 5px 6px;border-radius:24px;background:var(--glass);border:1px solid var(--line);transform:translate(-50%,-50%);white-space:nowrap;font-size:16px;font-weight:600;transition:opacity .3s}
 .pill.mini{padding:5px}.pill small{display:block;font-size:13px;font-weight:400;color:var(--dim)}
 .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1)}.ic.on{background:var(--hot);color:#221500}
@@ -86,8 +91,12 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     const base = await this._url(f.base); if (tok !== this._tok) return;
     const pts = (p) => p.map(([x, y]) => `${x * 1600},${y * 900}`).join(" ");
     this.$.stage.innerHTML = `<img src="${base}" alt="">` + Object.keys(f.layers).map((e) => `<div class="glow" data-g="${esc(e)}"></div>`).join("") +
-      `<svg viewBox="0 0 1600 900" preserveAspectRatio="none">${Object.entries(f.rooms).map(([k, r]) => `<polygon data-room="${esc(k)}" points="${pts(r.poly)}"/>`).join("")}</svg>` +
-      Object.entries(f.rooms).map(([k, r]) => `<button class="pill ${r.small ? "mini" : ""}" data-room="${esc(k)}" aria-label="${esc(r.name)}" style="left:${r.anchor[0] * 100}%;top:${r.anchor[1] * 100}%"></button>`).join("");
+      `<svg viewBox="0 0 1600 900" preserveAspectRatio="none">${Object.entries(f.rooms).map(([k, r]) => `<polygon data-room="${esc(k)}" points="${pts(r.poly)}"/>`).join("")}</svg><svg id="ops" viewBox="0 0 1600 900" preserveAspectRatio="none">${Object.entries(f.openings || {}).map(([e, o], i) => {
+        const P = (q) => `M${pts(q)}Z`, solid = o.kind === "hinge" || o.kind === "garage";
+        return `<svg data-op="${esc(e)}" class="na"><clipPath id="cp${i}"><path d="${P(o.hole)}"/></clipPath><g class="c">${o.kind === "hinge" ? `<path d="${P(o.hole)}"/>` : ""}</g><g class="n"><path d="${P(o.hole)}"/></g>` +
+          `<g class="o"><path class="hole" d="${P(o.hole)}"/><path class="leaf ${solid ? "solid" : ""}" ${o.near ? `clip-path="url(#cp${i})"` : ""} d="${P(o.leaf)}"/></g></svg>`;
+      }).join("")}</svg>` +
+      Object.entries(f.rooms).map(([k, r]) => `<button class="pill ${r.small ? "mini" : ""}" data-room="${esc(k)}" aria-label="${esc(r.name)}" style="left:${(r.label || r.anchor)[0] * 100}%;top:${(r.label || r.anchor)[1] * 100}%"></button>`).join("");
     this._drawn = {}; this._fit(); this._sync();
   }
   _fit() {
@@ -121,17 +130,19 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
       if (on) el.style.backgroundColor = `rgb(${this._rgb(e)})`;
       el.style.opacity = on ? (b == null ? 1 : 0.25 + 0.75 * (b / 255)) : 0;
     }
+    for (const el of this.$.stage.querySelectorAll("[data-op]")) el.setAttribute("class", !this._live(el.dataset.op) ? "na" : this._open_(el.dataset.op) ? "open" : "closed");
     for (const [k, r] of Object.entries(f.rooms)) {
       const p = this.$.stage.querySelector(`.pill[data-room="${k}"]`); if (!p) continue;
-      const on = (r.lights || []).filter((e) => this._on(e)).length, fan = (r.fans || []).some((e) => this._on(e)), bad = [...(r.locks || []).filter((e) => this._s(e)?.state === "unlocked"), ...(r.covers || []).filter((e) => this._s(e)?.state === "open")].length;
+      const on = (r.lights || []).filter((e) => this._on(e)).length, fan = (r.fans || []).some((e) => this._on(e)), bad = [...(r.contacts || []), ...(r.covers || [])].some((e) => this._open_(e)) ? "open" : (r.locks || []).some((e) => this._s(e)?.state === "unlocked") ? "unlocked" : "";
       const t = r.temp && this._live(r.temp) ? `${Math.round(+this._s(r.temp).state)}°` : "", hu = r.humidity && this._live(r.humidity) ? `${Math.round(+this._s(r.humidity).state)}%` : "";
-      const sub = [bad ? `<span class="warn">${r.covers?.length ? "open" : "unlocked"}</span>` : "", t, hu].filter(Boolean).join(" · ");
+      const sub = [bad ? `<span class="warn">${bad}</span>` : "", t, hu].filter(Boolean).join(" · ");
       const html = `<span class="ic ${on ? "on" : ""}"><ha-icon class="${fan ? "spin" : ""}" icon="${esc(fan ? "mdi:fan" : r.icon || "mdi:floor-plan")}"></ha-icon></span>${r.small ? "" : `<span>${esc(r.name)}${sub ? `<small>${sub}</small>` : ""}</span>`}`;
       if (p._h !== html) { p._h = html; p.innerHTML = html; }
     }
     const nOn = this._allLights().filter((e) => this._on(e)).length;
+    const nOpen = this._rooms().flatMap((r) => [...(r.contacts || []), ...(r.covers || [])]).filter((e) => this._open_(e)).length;
     const rail = this._m.floors.map((x, i) => `<button data-floor="${i}" class="${i === this._floor ? "sel" : ""}"><ha-icon icon="${esc(x.icon)}"></ha-icon>${esc(x.name)}</button>`).join("") +
-      [["lights", "mdi:lightbulb-group", `${nOn} on`], ["climate", "mdi:thermostat", "Climate"], ["doors", "mdi:lock", "Doors"]].map(([v, i, n]) => `<button data-view="${v}"><ha-icon icon="${i}"></ha-icon>${n}</button>`).join("");
+      [["lights", "mdi:lightbulb-group", `${nOn} on`], ["climate", "mdi:thermostat", "Climate"], ["doors", nOpen ? "mdi:door-open" : "mdi:lock", nOpen ? `${nOpen} open` : "Doors"]].map(([v, i, n]) => `<button data-view="${v}"><ha-icon icon="${i}"></ha-icon>${n}</button>`).join("");
     if (this._railH !== rail) this.$.rail.innerHTML = this._railH = rail;
     if ((this._room || this._view) && !this._drag) this._panel();
   }
@@ -157,6 +168,10 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     const verb = safe ? (c ? "Open" : "Unlock") : c ? "Close" : "Lock";
     return `<div class="row ${live ? "" : "na"}"><span class="ic ${open ? "on" : ""}"><ha-icon icon="${c ? (safe ? "mdi:garage" : "mdi:garage-open") : safe ? "mdi:lock" : "mdi:lock-open-variant"}"></ha-icon></span><span class="t">${esc(this._name(e))}<small class="${open ? "warn" : ""}">${esc(live ? st[0].toUpperCase() + st.slice(1) : "Offline")}</small></span><button class="btn ${open ? "on" : ""} ${arm ? "arm" : ""}" data-door="${esc(e)}" data-verb="${verb}" ${live && (safe || open) ? "" : "disabled"}>${arm ? `Confirm ${verb.toLowerCase()}` : verb}</button></div>`;
   }
+  _contact(e) {
+    const s = this._s(e); if (!s) return ""; const live = this._live(e), open = this._open_(e), win = s.attributes.device_class === "window";
+    return `<div class="row ${live ? "" : "na"}"><span class="ic ${open ? "on" : ""}"><ha-icon icon="mdi:${win ? "window" : "door"}-${live && open ? "open" : "closed"}${win ? "-variant" : ""}"></ha-icon></span><span class="t">${esc(this._name(e))}</span><b class="${open ? "warn" : ""}" style="font-size:15px;font-weight:500">${!live ? "Offline" : open ? "Open" : "Closed"}</b></div>`;
+  }
   _climate(e) {
     const s = this._s(e); if (!s) return ""; const a = s.attributes, t = a.temperature, act = a.hvac_action && a.hvac_action !== "idle" ? a.hvac_action : s.state;
     return `<div class="row"><span class="ic ${["heating", "cooling"].includes(a.hvac_action) ? "on" : ""}"><ha-icon icon="mdi:thermostat"></ha-icon></span><span class="t">${esc(this._name(e))}<small>${a.current_temperature ?? "–"}° now · ${esc(String(act).replace("_", " "))}</small></span>${t != null ? `<span class="seg" style="align-items:center"><button class="btn" data-clim="${esc(e)}" data-d="-1" aria-label="Cooler">−</button><b style="font-size:22px;min-width:44px;text-align:center">${this._hold[e] ?? t}°</b><button class="btn" data-clim="${esc(e)}" data-d="1" aria-label="Warmer">+</button></span>` : ""}</div>`;
@@ -172,11 +187,11 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     if (this._room) {
       const r = this.F.rooms[this._room]; title = r.name;
       sub = [r.temp && this._live(r.temp) && `${Math.round(+this._s(r.temp).state)}°`, r.humidity && this._live(r.humidity) && `${Math.round(+this._s(r.humidity).state)}% humidity`, ((n) => `${n} light${n === 1 ? "" : "s"} on`)((r.lights || []).filter((e) => this._on(e)).length)].filter(Boolean).join(" · ");
-      body = sec("Lights", r.lights, this._light, off(r.lights)) + sec("Fans", r.fans, this._fan) + sec("Climate", r.climate, this._climate) + sec("Doors", [...(r.locks || []), ...(r.covers || [])], this._door) + sec("Music", r.media, this._media) + sec("More", r.switches, this._switch);
+      body = sec("Lights", r.lights, this._light, off(r.lights)) + sec("Fans", r.fans, this._fan) + sec("Climate", r.climate, this._climate) + sec("Doors", [...(r.locks || []), ...(r.covers || [])], this._door) + sec("Sensors", r.contacts, this._contact) + sec("Music", r.media, this._media) + sec("More", r.switches, this._switch);
     } else if (this._view === "lights") {
       const on = this._allLights().filter((e) => this._on(e)); title = "Lights on"; sub = `${on.length} on`; body = sec("On now", on, this._light, off(on)) || `<div class="row"><span class="t">All lights are off.</span></div>`;
     } else if (this._view === "climate") { title = "Climate"; body = sec("Thermostats", this._rooms().flatMap((r) => r.climate || []), this._climate) + sec("Fans", this._rooms().flatMap((r) => r.fans || []), this._fan); }
-    else { title = "Doors"; sub = "Tap twice to lock, unlock, open or close"; body = sec("Locks", this._rooms().flatMap((r) => r.locks || []), this._door) + sec("Garage", this._rooms().flatMap((r) => r.covers || []), this._door); }
+    else { title = "Doors"; sub = "Tap twice to lock, unlock, open or close"; body = sec("Locks", this._rooms().flatMap((r) => r.locks || []), this._door) + sec("Garage", this._rooms().flatMap((r) => r.covers || []), this._door) + sec("Door and window sensors", this._rooms().flatMap((r) => r.contacts || []), this._contact); }
     const html = `<header><h2>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</h2><button class="x" data-close aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button></header>${body}`;
     if (this._panelH !== html) { const y = this.$.panel.scrollTop; this.$.panel.innerHTML = this._panelH = html; this.$.panel.scrollTop = y; }
     this.$.root.classList.add("open");
