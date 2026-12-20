@@ -83,6 +83,12 @@ views:
         tap_action:
           action: navigate
           navigation_path: /family-wall/sports
+      - name: Snow
+        icon: mdi:snowflake
+        color: '#4A8FC7'
+        tap_action:
+          action: navigate
+          navigation_path: /family-wall/snow
       - name: Whiteboard
         icon: mdi:draw
         color: '#8E6BBF'
@@ -708,6 +714,14 @@ views:
       uri: library://playlist/1
       media_type: playlist
       icon: mdi:heart
+- title: Snow
+  path: snow
+  icon: mdi:snowflake
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: custom:wall-snow-card
 - title: Day
   path: day
   icon: mdi:calendar-today

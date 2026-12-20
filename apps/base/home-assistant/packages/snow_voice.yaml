@@ -1,0 +1,42 @@
+# snow_voice.yaml — HA package: "how is the snow at Mammoth?" for the voice assistant.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# The report comes from wall_themes.snow_report (custom_components/wall_themes/snow.py), the
+# same data as the wall's Snow page. The numbers arrive as words ("36 inches at the base")
+# so the model has nothing to convert. Read-only.
+# Exposure lives in scripts/home-assistant/registry-overrides.yaml.
+# ─────────────────────────────────────────────────────────────────────────────
+script:
+  snow_report:
+    alias: Get snow report
+    description: >-
+      Today's report for a ski mountain: snow depth, new snow, lifts and runs open, whether it
+      is open, wind and temperature, roads, and the snow forecast for the coming days. Use this,
+      not web search or the home weather forecast, for any question about snow, skiing or
+      snowboarding conditions at a mountain or resort. Answer in two or three short sentences
+      with what was asked; for a general question give new snow, depth, lifts open and the next
+      snow in the forecast. Pass on any warning. If other_matches fits better than the report
+      you got, ask which one they mean.
+    icon: mdi:snowflake
+    mode: parallel
+    max: 5
+    fields:
+      mountain:
+        description: >-
+          Name of the mountain or resort, for example "Mammoth" or "Vail", with the state if the
+          user said it. Use "all" to compare the family's saved mountains.
+        required: true
+        example: Mammoth
+        selector:
+          text:
+    sequence:
+      - action: wall_themes.snow_report
+        data:
+          mountain: "{{ mountain | default('all', true) | string }}"
+        response_variable: result
+      - stop: report
+        response_variable: result

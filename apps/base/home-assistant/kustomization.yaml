@@ -32,6 +32,7 @@ configMapGenerator:
       - wall_themes.yaml=./packages/wall_themes.yaml
       - chores_voice.yaml=./packages/chores_voice.yaml
       - doors_voice.yaml=./packages/doors_voice.yaml
+      - snow_voice.yaml=./packages/snow_voice.yaml
   # Git-managed custom integration (no Marketplace source): mounted read-only at
   # /config/custom_components/skylight_calendar. Adds skylight_calendar.delete_event.
   - name: home-assistant-cc-skylight-calendar
@@ -58,7 +59,10 @@ configMapGenerator:
       - wall-pages.js=./custom_components/wall_themes/wall-pages.js
       - wall-family.js=./custom_components/wall_themes/wall-family.js
       - wall-time.js=./custom_components/wall_themes/wall-time.js
+      - wall-snow.js=./custom_components/wall_themes/wall-snow.js
       - clock.py=./custom_components/wall_themes/clock.py
+      - music.py=./custom_components/wall_themes/music.py
+      - snow.py=./custom_components/wall_themes/snow.py
       - theme-warm.json=./custom_components/wall_themes/theme-warm.json
       - theme-glass.json=./custom_components/wall_themes/theme-glass.json
       - theme-modern.json=./custom_components/wall_themes/theme-modern.json

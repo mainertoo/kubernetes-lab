@@ -1,0 +1,98 @@
+/* wall-snow — the family wall's Snow page: one button per mountain, its report, and a comparison.
+ * Data: wall_snow/* (snow.py). Values arrive metric and are shown in Home Assistant's units. */
+await customElements.whenDefined("wall-day-card");
+const Page = Object.getPrototypeOf(customElements.get("wall-day-card")), { esc } = Page;
+const icon = (i) => `<ha-icon icon="mdi:${i}"></ha-icon>`;
+const X = `<button class="btn sq" data-a="close" aria-label="Close">${icon("close")}</button>`;
+const SKY = { SUN: "weather-sunny", MOSTLY_SUNNY: "weather-partly-cloudy", SLIGHTLY_CLOUDY: "weather-partly-cloudy", CLOUDY: "weather-cloudy", SNOW: "weather-snowy-heavy", RAIN: "weather-pouring", FOG: "weather-fog" };
+const day = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const falls = (d) => (d.ahead ? d.snow : d.expected ?? null);                      // still to come
+
+class Snow extends Page {
+  get css() { return `#bar{flex-wrap:nowrap}#chips{display:flex;gap:9px;overflow-x:auto;flex:0 1 auto;scrollbar-width:none}#chips .btn{flex:none;font-size:18px;min-height:54px}#bar>.btn{flex:none;min-height:54px}
+#body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,30fr) minmax(0,42fr) minmax(0,28fr);gap:14px}#body.one{display:block;overflow-y:auto}.c{display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0}ha-card{display:block}.grow{flex:1;min-height:0;display:flex;flex-direction:column}
+.nm{font-size:34px;font-weight:var(--wt-weight,700);line-height:1.1}.pill{display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:18px;font-size:16px;font-weight:700;background:var(--wt-track,#8884)}.pill.o{background:#2E7D4F;color:#fff}.pill.x{background:#B23A3A;color:#fff}.warn{display:flex;gap:8px;align-items:center;font-weight:700;color:var(--wt-warm,#E8763F);margin-top:10px}
+.big{display:flex;align-items:baseline;gap:10px;margin:14px 0 4px}.big b{font-size:76px;line-height:.95;font-weight:var(--wt-weight,700)}.big span{font-size:20px;font-weight:700;color:var(--wt-muted)}.t{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.t div,.m{padding:12px 14px;border-radius:18px;background:var(--wt-column,var(--secondary-background-color));min-width:0}.t b{display:block;font-size:26px;line-height:1.15}.t small,.m small{font-size:14px;color:var(--wt-muted);font-weight:600}.ct{font-size:18px;font-weight:700;margin:0 0 10px;display:flex;align-items:center;gap:9px}.ct small{margin-left:auto;font-size:14px;color:var(--wt-muted)}
+.m{margin-top:10px}.m .l{display:flex;justify-content:space-between;font-size:18px;font-weight:700}.m .l small{font-size:16px}.mt{height:10px;border-radius:6px;background:var(--wt-track,#8884);overflow:hidden;margin-top:8px}.mt i{display:block;height:100%;border-radius:6px;background:var(--wt-accent,var(--primary-color))}
+#ch{flex:1;min-height:150px;display:grid;gap:4px;align-items:end}.d{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0;font-size:14px;font-weight:600;border-radius:12px;padding:4px 0}.d.td{background:var(--wt-today,var(--secondary-background-color))}.d .v{font-size:17px;font-weight:700;min-height:22px}.d .b{width:min(70%,34px);border-radius:4px 4px 0 0;background:var(--wt-accent,var(--primary-color));flex:none}.d .b.fc{background:repeating-linear-gradient(135deg,var(--wt-accent,var(--primary-color)) 0 4px,color-mix(in srgb,var(--wt-accent,var(--primary-color)) 45%,transparent) 4px 9px)}.d .a{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:100%;border-bottom:2px solid var(--wt-track,#8886);min-height:0}.d ha-icon{--mdc-icon-size:21px;margin:7px 0 3px;color:var(--wt-muted)}.d small{font-size:13px;color:var(--wt-muted);white-space:nowrap}
+.key{display:inline-flex;gap:6px;align-items:center}.key i{width:14px;height:14px;border-radius:3px;background:var(--wt-accent,var(--primary-color))}.key i.fc{background:repeating-linear-gradient(135deg,var(--wt-accent,var(--primary-color)) 0 3px,color-mix(in srgb,var(--wt-accent,var(--primary-color)) 45%,transparent) 3px 6px)}
+.r{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 2px;border-top:1px solid var(--wt-track,#8884);font-size:17px;font-weight:600}.r:first-child{border:0}.r>span:first-of-type{flex:1;min-width:0}.r small{font-size:15px;color:var(--wt-muted)}.gr{font-size:14px;font-weight:700;color:var(--wt-muted);padding:12px 0 2px}.st{display:inline-flex;gap:6px;align-items:center;font-size:15px;white-space:nowrap;--mdc-icon-size:18px}.st.o{color:var(--sn-ok)}.st.w{color:var(--wt-warm,#E8763F)}.st.x{color:var(--wt-muted)}
+#tabs{display:flex;gap:8px;margin-bottom:10px}#tabs .btn{flex:1;min-height:46px;padding:0 10px;font-size:16px}.say{font-size:18px;line-height:1.45;white-space:pre-line;font-weight:500}
+#all{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:14px}#all button{text-align:left;padding:20px;border-radius:var(--wt-radius,24px);background:var(--wt-card,var(--ha-card-background,#222));box-shadow:var(--wt-shadow,none);color:inherit}#all .hd{display:flex;align-items:center;gap:10px;margin-bottom:14px}#all .hd b{font-size:25px;flex:1;min-width:0}.empty{display:grid;place-items:center;align-content:center;gap:16px;height:100%;text-align:center;font-size:20px;--mdc-icon-size:80px}.empty .btn{--mdc-icon-size:24px;font-size:20px;min-height:60px}
+#q{width:100%}.f{display:flex;align-items:center;gap:12px;min-height:60px;border-top:1px solid var(--wt-track,#8884);font-size:19px;font-weight:700}.f span{flex:1;min-width:0}.f small{display:block;color:var(--wt-muted);font-weight:600}#found{margin-top:12px;height:min(430px,50vh);overflow-y:auto}@media(max-width:1100px){#pg{height:auto}#body{display:flex;flex-direction:column}#all{grid-template-columns:1fr}#ch{min-height:230px}}`; }
+  frame() { return `<div class="bar" id="bar"></div><div id="body"></div>`; }
+  start() {
+    this._sub(); this._iv = setInterval(() => this._h.connection.sendMessagePromise({ type: "wall_snow/refresh" }).catch(() => {}), 1800000);
+    if (!this._S) this.$("#body").innerHTML = `<div class="msg">Loading…</div>`;
+  }
+  _sub() { this._un = this._h.connection.subscribeMessage((s) => { this._S = s; this._draw(); }, { type: "wall_snow/subscribe" }); this._un.catch((e) => { console.warn("wall-snow-card:", e); this.$("#body").className = "one"; this.$("#body").innerHTML = `<div class="msg">Snow reports are not available right now.</div>`; }); }
+  themed() { if (this._S) this._draw(); }
+  get us() { return this._h.config.unit_system.length === "mi"; }
+  _len(cm, u = true) { if (cm == null) return "–"; let v = this.us ? cm / 2.54 : cm; v = v && v < 0.95 ? (v < 0.1 ? 0 : v.toFixed(1)) : Math.round(v); return `${v}${u ? (this.us ? "″" : " cm") : ""}`; }
+  _deg(c) { return c == null ? "–" : `${Math.round(this.us ? (c * 9) / 5 + 32 : c)}°`; }
+  _spd(k) { return this.us ? `${Math.round(k / 1.609)} mph` : `${Math.round(k)} km/h`; }
+  _when(t) {
+    const d = new Date(String(t || "").replace(/([+-]\d\d)(\d\d)$/, "$1:$2")); if (isNaN(d)) return { text: "", days: 0 };
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5), h = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return { days, text: `${days === 0 ? "today" : days === 1 ? "yesterday" : d.toLocaleDateString([], { month: "short", day: "numeric" })} at ${h}` };
+  }
+  _pill(r) { if (r.open == null) return ""; const o = r.opening && day(r.opening.slice(0, 10)); return r.open ? `<span class="pill o">${icon("check-circle")}Open</span>` : `<span class="pill x">${icon("close-circle")}${o && o > new Date() ? `Opens ${o.toLocaleDateString([], { month: "short", day: "numeric" })}` : "Not open"}</span>`; }
+  _next(r, n = 7) { return r.days.filter((d) => falls(d) != null).slice(0, n + 1).reduce((s, d) => s + falls(d), 0); }
+  _draw() {
+    const M = this._S.mountains, ids = M.map((m) => m.id); this.style.setProperty("--sn-ok", this.dark ? "#6FD39A" : "#1F7A45");
+    if (this._cur !== "all" && !ids.includes(this._cur)) this._cur = ids[0] || null;
+    this.$("#bar").innerHTML = `<div id="chips">${M.map((m) => `<button class="btn ${m.id === this._cur ? "on" : ""}" aria-pressed="${m.id === this._cur}" data-a="pick" data-m="${esc(m.id)}">${esc(m.name)}</button>`).join("")}${M.length > 1 ? `<button class="btn ${this._cur === "all" ? "on" : ""}" aria-pressed="${this._cur === "all"}" data-a="pick" data-m="all">${icon("compare-horizontal")}Compare</button>` : ""}</div><button class="btn" data-a="add">${icon("plus")}Add Mountain</button><span class="sp"></span>${M.length ? `<button class="btn" data-a="edit">${icon("pencil")}Edit</button>` : ""}`;
+    const b = this.$("#body"), r = this._S.reports[this._cur]; b.className = "one";
+    if (!M.length) b.innerHTML = `<div class="empty">${icon("snowflake")}<div><b>No mountains yet</b><br>Add the ones you ski, and each gets a button here.</div><button class="btn main" data-a="add">${icon("plus")}Add Mountain</button></div>`;
+    else if (this._cur === "all") b.innerHTML = this._all(M);
+    else if (!r) b.innerHTML = `<div class="msg">${esc(this._S.errors[this._cur] || "Getting the snow report…")}</div>`;
+    else { b.className = ""; this._one(b, r); }
+    if (this._editing && this.$("#sheet").classList.contains("open")) this._editSheet();
+  }
+  _all(M) {
+    return `<div id="all">${M.map((m) => { const r = this._S.reports[m.id]; if (!r) return `<button data-a="pick" data-m="${esc(m.id)}"><div class="hd"><b>${esc(m.name)}</b></div><small>${esc(this._S.errors[m.id] || "Getting the snow report…")}</small></button>`;
+      const deep = [r.depth.base, r.depth.mid, r.depth.summit].filter((x) => x != null);
+      return `<button data-a="pick" data-m="${esc(m.id)}"><div class="hd"><b>${esc(m.name)}</b>${this._pill(r)}</div><div class="t"><div><b>${this._len(r.new.d1)}</b><small>New, 24 h</small></div><div><b>${deep.length ? (deep.length > 1 && deep[0] !== deep.at(-1) ? `${this._len(Math.min(...deep), false)}–${this._len(Math.max(...deep))}` : this._len(deep[0])) : "–"}</b><small>Depth</small></div><div><b>${this._len(this._next(r))}</b><small>Coming, 7 days</small></div><div><b>${r.lifts.open ?? "–"}${r.lifts.total ? `<small>/${r.lifts.total}</small>` : ""}</b><small>Lifts open</small></div><div><b>${r.runs.open ?? "–"}${r.runs.total ? `<small>/${r.runs.total}</small>` : ""}</b><small>Runs open</small></div><div><b>${this._len(r.new.d3)}</b><small>New, 72 h</small></div></div></button>`; }).join("")}</div>`;
+  }
+  _one(b, r) {
+    const w = this._when(r.updated), old = r.stale || w.days > 3, meter = (n, x, i) => (x.open == null ? "" : `<div class="m"><div class="l"><span>${icon(i)} ${n}</span><span>${x.open}${x.total ? ` <small>of ${x.total}</small>` : ""}</span></div>${x.total ? `<div class="mt"><i style="width:${Math.min(100, (x.open / x.total) * 100)}%"></i></div>` : ""}</div>`);
+    const T = [["lifts", "Lifts", r.lift_list.length], ["words", "Resort says", r.words], ["roads", "Roads", r.roads.length]].filter((t) => t[2]); if (!T.some((t) => t[0] === this._tab)) this._tab = T[0]?.[0];
+    const y = this._id === r.id + this._tab ? this.$("#sc")?.scrollTop : 0; this._id = r.id + this._tab;
+    b.innerHTML = `<div class="c"><ha-card class="grow" style="overflow-y:auto"><div class="bar"><span class="nm">${esc(r.name)}</span><span class="sp"></span>${this._pill(r)}</div><small>${esc(r.region)}${w.text ? ` · report from ${w.text}` : ""}</small>${old ? `<div class="warn">${icon("clock-alert-outline")}${r.stale ? "No newer report could be read" : "This report is old"}</div>` : ""}
+<div class="big"><b>${this._len(r.new.d1)}</b><span>new snow in 24 hours</span></div><div class="t" style="grid-template-columns:repeat(${r.season ? 3 : 2},minmax(0,1fr));margin-bottom:16px"><div><b>${this._len(r.new.d2)}</b><small>48 hours</small></div><div><b>${this._len(r.new.d3)}</b><small>72 hours</small></div>${r.season ? `<div><b>${this._len(r.season)}</b><small>This season</small></div>` : ""}</div>
+<div class="ct">Snow depth${r.surface ? `<small>${esc(r.surface)}</small>` : ""}</div><div class="t">${[["base", "Base"], ["mid", "Middle"], ["summit", "Summit"]].map(([k, n]) => `<div><b>${this._len(r.depth[k])}</b><small>${n}</small></div>`).join("")}</div>${meter("Lifts open", r.lifts, "gondola")}${meter("Runs open", r.runs, "ski")}</ha-card></div>
+<div class="c"><ha-card class="grow"><div class="ct">Snow by day<small><span class="key"><i></i>Fell</span> &nbsp; <span class="key"><i class="fc"></i>Forecast</span></small></div>${this._chart(r)}</ha-card>${r.zones.length ? `<ha-card><div class="ct">On the mountain now</div>${r.zones.map((z) => `<div class="r"><span>${esc(z.name)}${z.sky ? ` <small>${esc(z.sky)}</small>` : ""}</span><b style="font-size:24px">${this._deg(z.temp)}</b><small style="min-width:170px;text-align:right">${z.wind != null ? `Wind ${this._spd(z.wind)}${z.gust ? `, gusts ${Math.round(this.us ? z.gust / 1.609 : z.gust)}` : ""}` : ""}</small></div>`).join("")}</ha-card>` : ""}</div>
+<div class="c"><ha-card class="grow">${T.length > 1 ? `<div id="tabs">${T.map(([k, n]) => `<button class="btn ${k === this._tab ? "on" : ""}" aria-pressed="${k === this._tab}" data-a="tab" data-t="${k}">${n}</button>`).join("")}</div>` : `<div class="ct">Next days</div>`}<div id="sc" class="scroll" style="flex:1">${T.length ? this._side(r) : this._days(r)}</div><small style="padding-top:10px">From ${esc(r.source)}</small></ha-card></div>`;
+    if (y) this.$("#sc").scrollTop = y;
+  }
+  _chart(r) {
+    const D = r.days.slice(0, 15), td = D.findIndex((d) => day(d.date).toDateString() === new Date().toDateString()), val = (d, i) => (i === td ? (d.snow || 0) + (falls(d) || 0) : d.ahead ? falls(d) : d.snow), top = Math.max(10, ...D.map((d, i) => val(d, i) || 0)); if (!D.length) return `<div class="msg">No forecast</div>`;
+    return `<div id="ch" style="grid-template-columns:repeat(${D.length},minmax(0,1fr))" role="img" aria-label="${esc(D.map((d, i) => `${day(d.date).toLocaleDateString([], { weekday: "long" })} ${this._len(val(d, i))}`).join(", "))}">${D.map((d, i) => { const v = val(d, i), fell = i === td ? d.snow || 0 : d.ahead ? 0 : v || 0, come = (v || 0) - fell, pc = (x) => (x > 0.25 ? Math.max(2, (x / top) * 82) : 0), dt = day(d.date);
+      return `<div class="d ${i === td ? "td" : ""}"><div class="a"><span class="v">${v == null ? "" : v > 0.25 ? this._len(v) : "0"}</span>${pc(come) ? `<div class="b fc" style="height:${pc(come)}%"></div>` : ""}${pc(fell) ? `<div class="b" style="height:${pc(fell)}%;${pc(come) ? "border-radius:0" : ""}"></div>` : ""}</div>${icon(SKY[d.sky] || "weather-cloudy")}<span>${i === td ? "Today" : dt.toLocaleDateString([], { weekday: "short" })}</span><small>${dt.getDate()}</small><small style="margin-top:5px;font-weight:700;color:inherit">${this._deg(d.hi)}</small><small>${this._deg(d.lo)}</small></div>`; }).join("")}</div>`;
+  }
+  _side(r) {
+    if (this._tab === "words") return `<div class="say">${esc(r.words)}</div>`;
+    if (this._tab === "roads") return r.roads.map((x) => `<div class="r"><span>${/^\d/.test(x.name) ? "Highway " : ""}${esc(x.name)}</span>${x.chains ? `<span class="st w">${icon("link-variant")}Chains required</span>` : ""}<span class="st ${/open/i.test(x.status) ? "o" : "w"}">${icon(/open/i.test(x.status) ? "check-circle" : "alert")}${esc(x.status)}</span></div>`).join("");
+    const G = {}; r.lift_list.forEach((l) => (G[l.area] ||= []).push(l));
+    return Object.entries(G).map(([a, L]) => `${a ? `<div class="gr">${esc(a)}</div>` : ""}${L.map((l) => { const o = /^open/i.test(l.status), c = /^closed/i.test(l.status); return `<div class="r"><span>${esc(l.name)}${l.wait ? ` <small>${l.wait} min wait</small>` : ""}</span><span class="st ${o ? "o" : c ? "x" : "w"}">${icon(o ? "check-circle" : c ? "minus-circle-outline" : "alert")}${esc(l.status)}</span></div>`; }).join("")}`).join("");
+  }
+  _days(r) { return r.days.filter((d) => falls(d) != null).map((d) => `<div class="r">${icon(SKY[d.sky] || "weather-cloudy")}<span>${day(d.date).toLocaleDateString([], { weekday: "long" })}<br><small>${this._deg(d.hi)} / ${this._deg(d.lo)}${d.gust ? ` · gusts ${this._spd(d.gust)}` : ""}</small></span><b>${this._len(falls(d))}</b></div>`).join("") || `<div class="msg">No forecast</div>`; }
+  on_pick(d) { this._cur = d.m; this._draw(); }
+  on_tab(d) { this._tab = d.t; this._draw(); }
+  _cmd(t, d) { return this._do(this._h.connection.sendMessagePromise({ type: `wall_snow/${t}`, ...d })); }
+  on_add() {
+    this._editing = false; this._sheet(`<header><h2>Add Mountain</h2>${X}</header><input type="search" id="q" placeholder="Mountain or state, like Mammoth or Utah" aria-label="Search mountains" autocomplete="off"><div id="found"><div class="msg">Type a name to search.</div></div>`);
+    const q = this.$("#q"); q.focus(); q.oninput = () => { clearTimeout(this._qt); this._qt = setTimeout(() => this._find(q.value.trim()), 350); };
+  }
+  async _find(t) {
+    const n = (this._fn = (this._fn || 0) + 1), o = this.$("#found"); if (!o) return; if (t.length < 2) return (o.innerHTML = `<div class="msg">Type a name to search.</div>`);
+    let R; try { R = await this._h.connection.sendMessagePromise({ type: "wall_snow/search", query: t }); } catch (e) { R = null; } if (n !== this._fn || !this.$("#found")) return;
+    this.$("#found").innerHTML = !R ? `<div class="msg">The search is not available right now.</div>` : R.map((r) => `<div class="f"><span>${esc(r.name)}<small>${esc(r.region)}</small></span>${r.added ? `<small>Added</small>` : `<button class="btn main" data-a="take" data-m="${esc(r.id)}">${icon("plus")}Add</button>`}</div>`).join("") || `<div class="msg">No mountain found.</div>`;
+  }
+  async on_take(d, b) { b.disabled = true; b.textContent = "Adding…"; if (await this._cmd("add", { mountain: d.m })) { this._cur = d.m; this._close(); if (this._S) this._draw(); } else { b.disabled = false; b.textContent = "Add"; } }
+  on_edit() { this._editing = true; this._editSheet(); }
+  _editSheet() { const M = this._S.mountains; if (!M.length) return this._close(); this._sheet(`<header><h2>Your mountains</h2>${X}</header>${M.map((m, i) => `<div class="f"><span>${esc(m.name)}<small>${esc(m.region || "")}</small></span><button class="btn sq" ${i ? "" : "disabled style=opacity:.3"} data-a="mv" data-m="${esc(m.id)}" data-s="-1" aria-label="Move ${esc(m.name)} earlier">${icon("arrow-up")}</button><button class="btn sq" ${i < M.length - 1 ? "" : "disabled style=opacity:.3"} data-a="mv" data-m="${esc(m.id)}" data-s="1" aria-label="Move ${esc(m.name)} later">${icon("arrow-down")}</button><button class="btn" data-a="rm" data-m="${esc(m.id)}">Remove</button></div>`).join("")}`); }
+  on_mv(d) { this._cmd("move", { mountain: d.m, shift: Number(d.s) }); }
+  on_rm(d, b) { if (this._sure(b, "Tap again")) this._cmd("remove", { mountain: d.m }); }
+}
+if (!customElements.get("wall-snow-card")) customElements.define("wall-snow-card", Snow);

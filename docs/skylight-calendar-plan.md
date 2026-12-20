@@ -254,6 +254,11 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
 ### Build step 11 — pages behind the tiles (2026-12-20)
 
 - **Day:** tap a day in the calendar. One column per person, all-day events on top, add and delete events.
+- **Snow:** a button per mountain (Add Mountain searches about 390), new snow, depth, lifts, runs, a two-week snow chart and a
+  comparison. Data: onthesnow.com, plus the resort's own feed for 16 mountains, read only when somebody looks or asks. Voice:
+  `script.snow_report`. The family's mountains are stored in Home Assistant, not here.
+- **Music:** open a playlist, album or artist to see its songs; play now, play next or add to the end; drag Up next into order;
+  see where each queued song came from and switch Autoplay on or off.
 - **Shopping:** the Family page tile has a button per list, so items go to the list you pick (back to Grocery after 5 quiet
   minutes). Tap its heading for the full page: one tab per Mealie list (Grocery, Meal Plan, Costco, Amazon, Home Depot) plus All; a list
   made in Mealie gets a tab by itself. Add several items at once, rename, reorder, move to another list, remove, and put

@@ -158,6 +158,7 @@ ${this._radar ? `<ha-card class="rad"><div class="h"><ha-icon icon="mdi:radar"><
 
 /* ---------- Music (Music Assistant) ---------- */
 const TABS = [["fav", "Favourites", "heart"], ["playlist", "Playlists", "playlist-music"], ["artist", "Artists", "account-music"], ["album", "Albums", "album"], ["radio", "Radio", "radio"]];
+const LISTS = ["playlist", "album", "artist"];
 const KIND = { track: "music-note", playlist: "playlist-music", artist: "account-music", album: "album", radio: "radio" };
 class Music extends Base {
   constructor() { super(); this._tab = "fav"; this._items = null; this._q = ""; }
@@ -173,29 +174,35 @@ class Music extends Base {
   _room() { return this._c.rooms.find((r) => r.entity === this._sel) || this._c.rooms[0]; }
   _build() {
     this._built = true; const R = this._c.rooms; this._sel = (R.find((r) => this._s(r.entity)?.state === "playing") || R.find((r) => this._live(r.entity)) || R[0]).entity;
-    this.shadowRoot.innerHTML = `<style>${CSS}${BTN}#m{position:relative;display:grid;grid-template-columns:minmax(330px,26fr) 48fr minmax(330px,26fr);gap:16px;padding:16px;height:calc(100vh - var(--header-height,56px));min-height:640px}.c{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0}ha-card{padding:18px}
-#now{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:0;gap:12px}#art{width:min(100%,46vh);aspect-ratio:1;border-radius:22px;background:var(--wt-track,#8883) center/cover;display:grid;place-items:center;--mdc-icon-size:90px;color:var(--wt-muted)}#ti{font-size:26px;font-weight:var(--wt-weight,700);line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#ar{font-size:19px}
+    this.shadowRoot.innerHTML = `<style>${CSS}${BTN}#m{position:relative;display:grid;grid-template-columns:minmax(350px,28fr) 47fr minmax(320px,25fr);gap:16px;padding:16px;height:calc(100vh - var(--header-height,56px));min-height:640px}.c{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0}ha-card{padding:18px}
+#now{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:0;gap:9px}#art{width:min(100%,23vh);aspect-ratio:1;border-radius:22px;background:var(--wt-track,#8883) center/cover;display:grid;place-items:center;--mdc-icon-size:90px;color:var(--wt-muted)}#ti{font-size:23px;font-weight:var(--wt-weight,700);line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#ar{font-size:17px}
 #pb{width:100%;height:7px;border-radius:9px;background:var(--wt-track,#8883);overflow:hidden}#pb i{display:block;height:100%;width:0;background:var(--wt-accent,var(--primary-color));border-radius:9px}#tm{display:flex;justify-content:space-between;width:100%;font-size:14px}
-.ctl{display:flex;align-items:center;gap:12px}.ctl .btn{width:58px;height:58px;padding:0;border-radius:50%;--mdc-icon-size:28px}.ctl #play{width:78px;height:78px;--mdc-icon-size:42px}.btn.on{background:var(--wt-accent,var(--primary-color));color:var(--wt-solid,#fff)}
+.ctl{display:flex;align-items:center;gap:12px}.ctl .btn{width:58px;height:58px;padding:0;border-radius:50%;--mdc-icon-size:28px}.ctl #play{width:68px;height:68px;--mdc-icon-size:38px}.btn.on{background:var(--wt-accent,var(--primary-color));color:var(--wt-solid,#fff)}
 .v{display:flex;align-items:center;gap:10px;width:100%;color:var(--wt-muted)}input[type=range]{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--wt-accent,var(--primary-color));touch-action:pan-y}
 #tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#tabs .btn{font-size:16px;padding:0 15px}#q{width:100%;height:54px;padding:0 20px;border:0;border-radius:27px;background:var(--wt-column,var(--secondary-background-color));color:inherit;font:600 19px var(--wt-font,inherit)}#q:focus-visible{outline:3px solid var(--wt-accent,var(--primary-color))}
 #lib{flex:1;display:flex;flex-direction:column;min-height:0}#grid{flex:1;overflow-y:auto;padding:4px;display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:12px;align-content:start}.it{padding:8px;border-radius:18px;background:var(--wt-column,transparent);text-align:left;min-width:0}.it.on{outline:3px solid var(--wt-accent,var(--primary-color))}.it .a{aspect-ratio:1;border-radius:12px;background:var(--wt-track,#8883);display:grid;place-items:center;overflow:hidden;--mdc-icon-size:46px;color:var(--wt-muted);margin-bottom:8px}.it img{width:100%;height:100%;object-fit:cover}.it b,.it small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.it b{font-size:16px}.it small{font-size:14px}
-#act{display:none;align-items:center;gap:10px;margin-top:12px;padding:12px;border-radius:22px;background:var(--wt-today,var(--secondary-background-color))}#act b{flex:1;min-width:0;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#rooms{overflow-y:auto;flex:0 1 auto;min-height:300px}.rm{padding:8px 10px;border-radius:var(--wt-row-radius,16px);margin-bottom:6px}.rm.sel{background:var(--wt-today,var(--secondary-background-color))}.rm.na{opacity:.45}.rm .l{display:flex;align-items:center;gap:11px}.rm .go{flex:1;min-width:0;background:none;text-align:left;display:flex;align-items:center;gap:11px;padding:0;min-height:48px}.rm .go div{min-width:0}.rm b{font-size:18px;display:block}.rm small{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rm .btn{padding:0 12px}.rm input{height:36px}.pl .ic{background:var(--wt-accent,var(--primary-color));color:var(--wt-solid,#fff)}
-#queue{flex:1;min-height:120px;overflow-y:auto}.qi{display:flex;gap:10px;padding:6px 0;font-size:16px}.qi b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.msg{grid-column:1/-1;padding:24px;text-align:center;font-size:18px;color:var(--wt-muted)}
-#toast{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);padding:14px 24px;border-radius:26px;background:var(--wt-button,#222);color:var(--wt-button-text,#fff);font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:3}@media(max-width:1000px){#m{grid-template-columns:1fr;height:auto}#grid{max-height:520px}}</style>
-<div id="m" class="plain"><div class="c"><ha-card id="now"><div class="h" id="rn"></div><div id="art"></div><div><div id="ti"></div><small id="ar"></small></div><div id="pb"><i></i></div><small id="tm"><span></span><span></span></small><div class="ctl"><button class="btn" id="shuf" aria-label="Shuffle"><ha-icon icon="mdi:shuffle-variant"></ha-icon></button><button class="btn" id="prev" aria-label="Previous"><ha-icon icon="mdi:skip-previous"></ha-icon></button><button class="btn main" id="play" aria-label="Play or pause"><ha-icon icon="mdi:play"></ha-icon></button><button class="btn" id="next" aria-label="Next"><ha-icon icon="mdi:skip-next"></ha-icon></button><button class="btn" id="stop" aria-label="Stop"><ha-icon icon="mdi:stop"></ha-icon></button></div></ha-card></div>
-<div class="c"><ha-card id="lib"><input id="q" type="search" placeholder="Search songs, artists, albums or playlists" aria-label="Search music" enterkeyhint="search"><div id="tabs"></div><div id="grid"></div><div id="act"><b></b><button class="btn main" data-a="replace"><ha-icon icon="mdi:play"></ha-icon>Play</button><button class="btn" data-a="shuffle"><ha-icon icon="mdi:shuffle-variant"></ha-icon>Shuffle</button><button class="btn" data-a="add"><ha-icon icon="mdi:playlist-plus"></ha-icon>Add</button></div></ha-card></div>
-<div class="c"><ha-card id="rooms"><div class="h" style="justify-content:space-between;margin-bottom:8px"><span style="display:flex;gap:9px"><ha-icon icon="mdi:speaker-multiple"></ha-icon>Rooms</span><button class="btn" id="all">Stop all</button></div><div id="rl"></div></ha-card><ha-card id="queue"><div class="h"><ha-icon icon="mdi:playlist-music"></ha-icon>Up next</div><div id="ql"></div></ha-card></div><div id="toast" role="status"></div></div>`;
+#grid.list{display:block}.hd{display:flex;align-items:center;gap:14px;padding:4px 4px 12px}.hd .a{width:92px;height:92px;flex:none;border-radius:14px;background:var(--wt-track,#8883);display:grid;place-items:center;overflow:hidden;--mdc-icon-size:40px;color:var(--wt-muted)}.hd img{width:100%;height:100%;object-fit:cover}.hd div:last-child{min-width:0}.hd b{font-size:23px;display:block}.hd small{font-size:16px}
+.tr{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:5px 10px;background:none;text-align:left;border-radius:14px;border-bottom:1px solid var(--wt-track,#8883)}.tr.on{background:var(--wt-today,var(--secondary-background-color));outline:3px solid var(--wt-accent,var(--primary-color));outline-offset:-3px}.tr i{width:30px;flex:none;text-align:right;font-style:normal;color:var(--wt-muted);font-size:16px}.tr span{flex:1;min-width:0}.tr b,.tr small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tr b{font-size:17px}.tr small{font-size:14px}.tr em{font-style:normal;font-size:15px;color:var(--wt-muted)}
+#act{display:none;align-items:center;gap:10px;margin-top:12px;padding:12px;border-radius:22px;background:var(--wt-today,var(--secondary-background-color))}#act{flex-wrap:wrap}#act b{flex:1 1 100%;min-width:0;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#act .btn{flex:1 1 auto;padding:0 14px;font-size:16px}
+#rooms{overflow-y:auto;flex:1;min-height:0}.rm{padding:8px 10px;border-radius:var(--wt-row-radius,16px);margin-bottom:6px}.rm.sel{background:var(--wt-today,var(--secondary-background-color))}.rm.na{opacity:.45}.rm .l{display:flex;align-items:center;gap:11px}.rm .go{flex:1;min-width:0;background:none;text-align:left;display:flex;align-items:center;gap:11px;padding:0;min-height:48px}.rm .go div{min-width:0}.rm b{font-size:18px;display:block}.rm small{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rm .btn{padding:0 12px}.rm input{height:36px}.pl .ic{background:var(--wt-accent,var(--primary-color));color:var(--wt-solid,#fff)}
+#queue{flex:1;min-height:150px;display:flex;flex-direction:column;padding:16px 12px}#ql{flex:1;overflow-y:auto;min-height:0;position:relative}#queue .h{justify-content:space-between;padding:0 6px 8px}#queue .h span{display:flex;gap:9px}#auto{min-height:40px;font-size:14px;padding:0 12px}
+.qi{border-radius:14px;border-bottom:1px solid var(--wt-track,#8883);background:var(--wt-q,transparent)}.qi .l{display:flex;align-items:center;gap:8px;min-height:54px}.qi .g{flex:1;min-width:0;background:none;text-align:left;padding:5px 0 5px 8px}.qi b,.qi small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qi b{font-size:16px}.qi small{font-size:13.5px}.qi .dr{width:48px;height:50px;flex:none;display:grid;place-items:center;cursor:grab;touch-action:none;color:var(--wt-muted)}.qi .lk{width:48px;display:grid;place-items:center;color:var(--wt-muted);--mdc-icon-size:18px}.qi.on{background:var(--wt-today,var(--secondary-background-color))}.qi.mv{position:relative;z-index:2;background:var(--wt-solid,#333);box-shadow:0 8px 24px rgba(0,0,0,.35)}.qa{display:flex;flex-wrap:wrap;gap:7px;padding:2px 8px 10px}.qa .btn{font-size:14px;min-height:46px;padding:0 11px;flex:1 1 auto}.msg{grid-column:1/-1;padding:24px;text-align:center;font-size:18px;color:var(--wt-muted)}
+#toast{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);padding:14px 24px;border-radius:26px;background:var(--wt-button,#222);color:var(--wt-button-text,#fff);font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;z-index:3}@media(max-width:1000px){#m{grid-template-columns:1fr;height:auto}#grid{max-height:520px}#queue{height:460px;flex:none}}</style>
+<div id="m" class="plain"><div class="c"><ha-card id="now"><div class="h" id="rn"></div><div id="art"></div><div><div id="ti"></div><small id="ar"></small></div><div id="pb"><i></i></div><small id="tm"><span></span><span></span></small><div class="ctl"><button class="btn" id="shuf" aria-label="Shuffle"><ha-icon icon="mdi:shuffle-variant"></ha-icon></button><button class="btn" id="prev" aria-label="Previous"><ha-icon icon="mdi:skip-previous"></ha-icon></button><button class="btn main" id="play" aria-label="Play or pause"><ha-icon icon="mdi:play"></ha-icon></button><button class="btn" id="next" aria-label="Next"><ha-icon icon="mdi:skip-next"></ha-icon></button><button class="btn" id="stop" aria-label="Stop"><ha-icon icon="mdi:stop"></ha-icon></button></div></ha-card><ha-card id="queue"><div class="h"><span><ha-icon icon="mdi:playlist-music"></ha-icon><span id="qh">Up next</span></span><button class="btn" id="auto" aria-pressed="false">Autoplay</button></div><div id="ql"></div></ha-card></div>
+<div class="c"><ha-card id="lib"><input id="q" type="search" placeholder="Search songs, artists, albums or playlists" aria-label="Search music" enterkeyhint="search"><div id="tabs"></div><div id="grid"></div><div id="act"><b></b><span id="ab" style="display:contents"></span></div></ha-card></div>
+<div class="c"><ha-card id="rooms"><div class="h" style="justify-content:space-between;margin-bottom:8px"><span style="display:flex;gap:9px"><ha-icon icon="mdi:speaker-multiple"></ha-icon>Rooms</span><button class="btn" id="all">Stop all</button></div><div id="rl"></div></ha-card></div><div id="toast" role="status"></div></div>`;
     const P = (s, d = {}) => this._call("media_player", s, { entity_id: this._sel, ...d }), $ = (q) => this.$(q);
     $("#play").onclick = () => P("media_play_pause"); $("#next").onclick = () => P("media_next_track"); $("#prev").onclick = () => P("media_previous_track"); $("#stop").onclick = () => P("media_stop");
     $("#shuf").onclick = () => P("shuffle_set", { shuffle: !this._s(this._sel)?.attributes.shuffle });
     $("#all").onclick = () => R.filter((r) => this._s(r.entity)?.state === "playing").forEach((r) => this._call("media_player", "media_stop", { entity_id: r.entity }));
-    $("#q").oninput = (e) => { clearTimeout(this._st); this._q = e.target.value.trim(); this._st = setTimeout(() => this._browse(), 600); };
+    $("#q").oninput = (e) => { clearTimeout(this._st); this._q = e.target.value.trim(); this._open = null; this._st = setTimeout(() => this._browse(), 600); };
     $("#act").onclick = (e) => { const a = e.target.closest("[data-a]")?.dataset.a; if (a) this._playPick(a); };
-    $("#tabs").onclick = (e) => { const t = e.target.closest("[data-t]")?.dataset.t; if (t) { this._tab = t; this._q = $("#q").value = ""; this._browse(); } };
-    $("#grid").onclick = (e) => { const i = e.target.closest("[data-n]")?.dataset.n; if (i != null) { this._pick = this._items[i]; this._grid(); } };
-    $("#rl").onclick = (e) => { const g = e.target.closest("[data-g]")?.dataset.g, s = e.target.closest("[data-s]")?.dataset.s; if (g) this._group(g); else if (s) { this._sel = s; this._rk = this._nk = null; this._sync(); this._queue(); this._act2(); } };
+    $("#tabs").onclick = (e) => { const t = e.target.closest("[data-t]")?.dataset.t; if (t) { this._tab = t; this._open = null; this._q = $("#q").value = ""; this._browse(); } };
+    $("#grid").onclick = (e) => { const i = e.target.closest("[data-n]")?.dataset.n; if (i != null) { const m = (this._open?.rows || this._items)[i]; if (!this._open && LISTS.includes(m.media_type)) this._show(m); else { this._pick = this._pick === m ? null : m; this._grid(); } } if (e.target.closest("#back")) { this._open = this._pick = null; this._grid(); this.$("#grid").scrollTop = this._top || 0; } };
+    $("#auto").onclick = () => this._edit({ action: "autoplay", on: !this._auto });
+    $("#ql").onclick = (e) => { const b = e.target.closest("[data-q]"), g = e.target.closest("[data-o]"); if (b) { const id = this._qsel; this._qsel = null; this._edit({ action: b.dataset.q, item_id: id }); } else if (g) { this._qsel = this._qsel === g.dataset.o ? null : g.dataset.o; this._drawQ(); } };
+    this._wireDrag();
+    $("#rl").onclick = (e) => { const g = e.target.closest("[data-g]")?.dataset.g, s = e.target.closest("[data-s]")?.dataset.s; if (g) this._group(g); else if (s) { this._sel = s; this._qsel = null; this._qq = null; this._rk = this._nk = null; this._sync(); this._queue(); this._act2(); } };
     $("#rl").addEventListener("input", (e) => { if (e.target.dataset.v) this._drag = Date.now(); });
     $("#rl").addEventListener("change", (e) => { const v = e.target.dataset.v; if (v) { this._drag = Date.now(); this._call("media_player", "volume_set", { entity_id: v, volume_level: e.target.value / 100 }); } });
     this._browse(); this._queue();
@@ -232,12 +239,47 @@ class Music extends Base {
     this.$("#pb i").style.width = show ? `${(p / d) * 100}%` : 0; x.textContent = show ? f(p) : ""; y.textContent = show ? f(d) : "";
   }
   async _queue() {
-    if (!this._built || !this.isConnected) return; const e = this._sel, o = this.$("#ql"); let rows = [];
-    if (this._live(e)) try {
-      const q = (await this._mass("get_queue", { limit: 1, offset: 0 }, { entity_id: e }))[e], from = (q?.current_index ?? -1) + 1;
-      if (q?.items > from) { const r = (await this._mass("get_queue", { limit: 12, offset: from }, { entity_id: e }))[e]; rows = r.queue_items || []; }
-    } catch (x) { console.debug("wall-music-card: no queue", x); }
-    if (e === this._sel) o.innerHTML = rows.map((r) => `<div class="qi"><b>${esc(r.media_item?.name || r.name)}</b><small>${esc((r.media_item?.artists || []).map((a) => a.name).join(", "))}</small></div>`).join("") || '<small>Nothing queued</small>';
+    if (!this._built || !this.isConnected || this._mv) return; const e = this._sel; let q = null, bad = false;
+    if (this._live(e)) try { q = await this._ws("queue", { entity_id: e }); } catch (x) { bad = !/no queue/.test(x?.message || ""); console.debug("wall-music-card: no queue", x); }
+    if (e === this._sel && !this._mv) this._setQ(q, bad);
+  }
+  _ws(t, d) { return this._h.connection.sendMessagePromise({ type: `wall_music/${t}`, ...d }); }
+  async _edit(d) {
+    const e = this._sel; try { const q = await this._ws("edit", { entity_id: e, ...d }); if (e === this._sel) this._setQ(q); if (d.action === "autoplay") this._toast(d.on ? "Autoplay on: similar songs follow when the list ends" : "Autoplay off: the music stops when the list ends"); } catch (x) { this._toast(x?.message || "That didn't work"); this._queue(); }
+  }
+  _setQ(q, bad) { this._qq = q; this._qbad = bad; this._auto = !!q?.autoplay; const b = this.$("#auto"); b.style.display = q ? "" : "none"; b.classList.toggle("on", this._auto); b.setAttribute("aria-pressed", this._auto); b.textContent = `Autoplay ${this._auto ? "on" : "off"}`; this._drawQ(); }
+  _drawQ() {
+    const I = this._qq?.items || [], o = this.$("#ql"), y = o.scrollTop, B = (q, i, t) => `<button class="btn" data-q="${q}"><ha-icon icon="mdi:${i}"></ha-icon>${t}</button>`; if (!I.some((r) => r.id === this._qsel)) this._qsel = null;
+    this.$("#qh").textContent = I.length ? `Up next · ${this._qq.total}` : "Up next";
+    o.innerHTML = I.map((r) => { const on = r.id === this._qsel, src = r.auto ? "added by Autoplay" : r.from ? `from ${r.from}` : "";
+      return `<div class="qi ${on ? "on" : ""}" data-id="${esc(r.id)}"><div class="l"><button class="g" data-o="${esc(r.id)}" aria-expanded="${on}"><b>${esc(r.name)}</b><small>${esc([r.artist, src].filter(Boolean).join(" · "))}</small></button>${r.locked ? '<span class="lk" title="Already loaded by the speaker"><ha-icon icon="mdi:lock-outline"></ha-icon></span>' : '<span class="dr" aria-hidden="true"><ha-icon icon="mdi:drag-horizontal-variant"></ha-icon></span>'}</div>${on ? `<div class="qa">${B("play", "play", "Play now")}${r.locked ? "" : B("next", "playlist-play", "Play next") + B("end", "playlist-plus", "To the end") + B("remove", "close", "Remove")}</div>` : ""}</div>`; }).join("") + (this._qq?.total > I.length ? `<div class="msg">and ${this._qq.total - I.length} more</div>` : "") || `<div class="msg">${this._qbad ? "The queue could not be read" : "Nothing queued"}</div>`;
+    o.scrollTop = y;
+  }
+  /* Drag a song by its handle. The list is sent as "move by n places" when the finger lifts. */
+  _wireDrag() {
+    const o = this.$("#ql"); let d = null;
+    o.addEventListener("pointerdown", (e) => {
+      const h = e.target.closest(".dr"); if (!h || d) return; e.preventDefault(); if (this._qsel) { this._qsel = null; this._drawQ(); }
+      const id = (h.closest(".qi") || {}).dataset?.id, el = [...o.querySelectorAll(".qi")].find((x) => x.dataset.id === id); if (!el) return;
+      o.setPointerCapture(e.pointerId); const rows = [...o.querySelectorAll(".qi")], from = rows.indexOf(el), low = rows.findIndex((x) => x.querySelector(".dr"));
+      d = { el, rows, from, to: from, low, y: e.clientY, s: o.scrollTop, hgt: el.offsetHeight, p: e.pointerId, last: e.clientY }; this._mv = true; el.classList.add("mv");
+      d.t = setInterval(() => { const b = o.getBoundingClientRect(), v = d.last < b.top + 40 ? -9 : d.last > b.bottom - 40 ? 9 : 0; if (v) { o.scrollTop += v; place(); } }, 16);
+    });
+    const place = () => {
+      const dy = d.last - d.y + o.scrollTop - d.s; d.to = Math.max(d.low, Math.min(d.rows.length - 1, d.from + Math.round(dy / d.hgt)));
+      d.rows.forEach((r, i) => (r.style.transform = i === d.from ? `translateY(${Math.max((d.low - d.from) * d.hgt, Math.min((d.rows.length - 1 - d.from) * d.hgt, dy))}px)` : i > d.from && i <= d.to ? `translateY(${-d.hgt}px)` : i < d.from && i >= d.to ? `translateY(${d.hgt}px)` : ""));
+    };
+    o.addEventListener("pointermove", (e) => { if (d && e.pointerId === d.p) { d.last = e.clientY; place(); } });
+    const end = (e) => {
+      if (!d || e.pointerId !== d.p) return; clearInterval(d.t); const { from, to } = d, ok = e.type === "pointerup"; d = null; this._mv = false;
+      const I = this._qq?.items; if (ok && I && from !== to) { const [it] = I.splice(from, 1); I.splice(to, 0, it); this._drawQ(); this._edit({ action: "move", item_id: it.id, shift: to - from }); } else this._drawQ();
+    };
+    o.addEventListener("pointerup", end); o.addEventListener("pointercancel", end);
+  }
+  async _show(m) {
+    this._top = this.$("#grid").scrollTop; const o = (this._open = { m, rows: null }); this._pick = m; this._grid(); this.$("#grid").scrollTop = 0;
+    try { const r = await this._ws("tracks", { config_entry_id: this._c.config_entry_id, uri: m.uri }); Object.assign(o, { rows: r.tracks, dynamic: r.dynamic, more: r.more }); } catch (e) { o.rows = []; o.fail = e?.message || "The songs could not be read"; }
+    if (this._open === o) this._grid();
   }
   async _browse() {
     const run = (this._run = (this._run || 0) + 1), E = this._c.config_entry_id; this._pick = null; this._items = null; this._grid();
@@ -250,18 +292,30 @@ class Music extends Base {
     if (run !== this._run) return; this._items = out.filter((i) => i.name && i.uri); this._grid(); this._fail = false;
   }
   _grid() {
-    const $ = (q) => this.$(q), it = this._items;
+    const $ = (q) => this.$(q), it = this._items; $("#grid").classList.toggle("list", !!this._open);
     $("#tabs").innerHTML = TABS.map(([k, n, i]) => `<button class="btn ${!this._q && this._tab === k ? "main" : ""}" data-t="${k}"><ha-icon icon="mdi:${i}"></ha-icon>${n}</button>`).join("");
-    const pic = (u) => (/^(https?:\/\/|\/)/.test(u || "") ? u : null), top = $("#grid").scrollTop;
+    const pic = (u) => (/^(https?:\/\/|\/)/.test(u || "") ? u : null), top = $("#grid").scrollTop, O = this._open;
+    if (O) {
+      const m = O.m, sum = (O.rows || []).reduce((n, r) => n + (r.duration || 0), 0), len = (n) => (n ? `${Math.floor(n / 60)}:${String(Math.round(n % 60)).padStart(2, "0")}` : ""), hrs = sum >= 3600 ? `${Math.floor(sum / 3600)} h ${Math.round((sum % 3600) / 60)} min` : `${Math.round(sum / 60)} min`;
+      const info = !O.rows ? "Loading songs…" : O.rows.length ? `${O.rows.length}${O.more ? "+" : ""} songs${sum ? ` · ${hrs}` : ""}` : cap(m.media_type);
+      $("#grid").innerHTML = `<div class="hd"><button class="btn" id="back" aria-label="Back"><ha-icon icon="mdi:arrow-left"></ha-icon></button><div class="a">${pic(m.image) ? `<img src="${esc(m.image)}" alt="">` : `<ha-icon icon="${esc(m.icon || `mdi:${KIND[m.media_type] || "music"}`)}"></ha-icon>`}</div><div><b>${esc(m.name)}</b><small>${esc(m.media_type === "artist" ? `Top songs · ${info}` : info)}</small></div></div>` +
+        (O.rows?.length ? O.rows.map((t, n) => `<button class="tr ${t === this._pick ? "on" : ""}" data-n="${n}"><i>${n + 1}</i><span><b>${esc(t.name)}</b><small>${esc([t.artist, t.album && m.media_type !== "album" ? t.album : ""].filter(Boolean).join(" · "))}</small></span><em>${len(t.duration)}</em></button>`).join("") : O.rows ? `<div class="msg">${esc(O.fail || (O.dynamic ? "This playlist picks new songs each time it plays, so there is no fixed list. Once it is playing, its songs are under Up next." : "No songs in here"))}</div>` : "");
+      $("#grid").scrollTop = top; $("#grid").querySelectorAll("img").forEach((i) => (i.onerror = () => i.replaceWith(Object.assign(document.createElement("ha-icon"), { icon: "mdi:music" })))); return this._act2();
+    }
     $("#grid").innerHTML = !it ? '<div class="msg">Loading…</div>' : it.map((m, n) => `<button class="it ${m === this._pick ? "on" : ""}" data-n="${n}"><div class="a">${pic(m.image) ? `<img loading="lazy" src="${esc(m.image)}" alt="">` : `<ha-icon icon="${esc(m.icon || `mdi:${KIND[m.media_type] || "music"}`)}"></ha-icon>`}</div><b>${esc(m.name)}</b><small>${esc((m.artists || []).map((a) => a.name).join(", ") || cap(m.media_type))}</small></button>`).join("") || `<div class="msg">${this._fail ? "Music Assistant did not answer" : this._q ? "No matches" : "Nothing here yet"}</div>`;
     $("#grid").scrollTop = top; $("#grid").querySelectorAll("img").forEach((i) => (i.onerror = () => { i.replaceWith(Object.assign(document.createElement("ha-icon"), { icon: "mdi:music" })); })); this._act2();
   }
-  _act2() { const a = this.$("#act"); a.style.display = this._pick ? "flex" : "none"; if (this._pick) a.querySelector("b").textContent = `${this._pick.name} in ${this._room().name}`; }
+  _act2() {
+    const a = this.$("#act"), p = this._pick, O = this._open, B = (k, i, t, m) => `<button class="btn ${m ? "main" : ""}" data-a="${k}"><ha-icon icon="mdi:${i}"></ha-icon>${t}</button>`; a.style.display = p ? "flex" : "none"; if (!p) return;
+    const list = LISTS.includes(p.media_type), radio = p.media_type === "radio"; a.querySelector("b").textContent = `${p.name} in ${this._room().name}`;
+    this.$("#ab").innerHTML = B("now", "play", list ? "Play all" : "Play now", 1) + (list ? B("shuffle", "shuffle-variant", "Shuffle") : O && O.m.media_type !== "artist" ? B("from", "playlist-music", "Play from here") : "") + (radio ? "" : B("next", "playlist-play", "Play next") + B("add", "playlist-plus", "Add to end"));
+  }
+  /* A single song slips in and the queue goes on after it; a whole list or a radio station replaces the queue. */
   async _playPick(how) {
-    const p = this._pick, room = this._room(); if (!p) return;
-    this._toast(`${how === "add" ? "Adding" : "Playing"} ${p.name} in ${room.name}`);
-    await this._call("music_assistant", "play_media", { entity_id: room.entity, media_id: p.uri, media_type: p.media_type, enqueue: how === "add" ? "add" : "replace", ...(how === "shuffle" ? { shuffle: true } : {}) });
-    this._pick = null; this._grid(); setTimeout(() => this._queue(), 2500);
+    const p = this._pick, room = this._room(), O = this._open; if (!p) return; const list = LISTS.includes(p.media_type), from = how === "from" && O, m = from ? O.m : p;
+    this._toast({ next: `${p.name} plays next in ${room.name}`, add: `${p.name} added to the end in ${room.name}` }[how] || `Playing ${p.name} in ${room.name}`);
+    await this._call("music_assistant", "play_media", { entity_id: room.entity, media_id: m.uri, media_type: m.media_type, enqueue: { next: "next", add: "add" }[how] || (list || from || p.media_type === "radio" ? "replace" : "play"), ...(how === "shuffle" ? { shuffle: true } : {}), ...(from ? { start_item: p.uri } : {}) });
+    this._pick = O ? O.m : null; this._grid(); setTimeout(() => this._queue(), 1500); setTimeout(() => this._queue(), 5000);
   }
 }
 const CSS_url = (u) => String(u).replace(/["\\\n]/g, (c) => encodeURIComponent(c));

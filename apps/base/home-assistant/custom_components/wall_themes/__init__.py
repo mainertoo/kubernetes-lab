@@ -4,7 +4,10 @@
 - /wall_themes/wall-pages.js    Security, Weather and Music pages (dashboard resource)
 - /wall_themes/wall-family.js   Day, Shopping, Meals, Sports and Chores pages (dashboard resource)
 - /wall_themes/wall-time.js     Clock page, and the alarm that rings on any page (dashboard resource)
+- /wall_themes/wall-snow.js     Snow page (dashboard resource)
 - wall_clock/* WebSocket API    cities, alarms and timers behind it (clock.py)
+- wall_music/* WebSocket API    song lists and queue editing for the Music page (music.py)
+- wall_snow/* WebSocket API     mountains and snow reports, and the snow_report action (snow.py)
 - /api/wall_themes              every available theme as one JSON list (login required)
 
 One theme = one JSON file with a day and a night palette. They come from two places:
@@ -28,6 +31,8 @@ from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.core import HomeAssistant
 
 from .clock import async_setup_clock
+from .music import async_setup_music
+from .snow import async_setup_snow
 
 DOMAIN = "wall_themes"
 HERE = Path(__file__).parent
@@ -76,9 +81,11 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(f"/wall_themes/{name}", str(HERE / name), False)
-            for name in ("wall-themes.js", "wall-pages.js", "wall-family.js", "wall-time.js")
+            for name in ("wall-themes.js", "wall-pages.js", "wall-family.js", "wall-time.js", "wall-snow.js")
         ]
     )
     hass.http.register_view(WallThemesView(hass))
     await async_setup_clock(hass)
+    async_setup_music(hass)
+    await async_setup_snow(hass, DOMAIN)
     return True
