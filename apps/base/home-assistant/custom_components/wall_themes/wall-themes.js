@@ -16,7 +16,7 @@ const W = { themes: [], pick: null, on: null, fonts: new Set() };
 /** A theme's tokens as CSS variables: --wt-* for the wall's own cards, the rest for HA's and others'. */
 function variables(theme, night) {
   const t = theme[night ? "night" : "day"], s = theme.shape, font = `${theme.font?.family ? `"${theme.font.family}", ` : ""}system-ui, sans-serif`;
-  const v = { "--wt-font": font, "--wt-mode": night ? "night" : "day", "--wt-ink": night ? "48%, #fff" : "62%, #000" };
+  const v = { "--wt-font": font, "--wt-mode": night ? "night" : "day", "--wt-warm": night ? "#E8763F" : "#C8501A", "--wt-cool": night ? "#5B9BE0" : "#2F6FB0", "--wt-ink": night ? "48%, #fff" : "62%, #000" };
   for (const [k, x] of Object.entries(t)) v[`--wt-${k.replace(/_/g, "-")}`] = x;
   for (const [k, x] of Object.entries(s)) v[`--wt-${k.replace(/_/g, "-")}`] = x;
   Object.assign(v, {
@@ -185,7 +185,7 @@ ${W.themes.map((t) => `<button class="t ${t.id === theme.id ? "on" : ""}" data-t
   }
 }
 
-/* ---------- cards ---------- */
+/* ---------- cards (the bigger pages are in wall-pages.js) ---------- */
 const CSS = `:host{display:block;height:100%}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 ha-card,.plain{font-family:var(--wt-font,inherit);color:var(--wt-text,var(--primary-text-color))}button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--wt-accent,var(--primary-color));outline-offset:2px}small{color:var(--wt-muted,var(--secondary-text-color));font-weight:600}
@@ -197,6 +197,7 @@ class Base extends HTMLElement {
   _act(config) { this.dispatchEvent(new CustomEvent("hass-action", { bubbles: true, composed: true, detail: { config, action: "tap" } })); }
   getCardSize() { return 2; }
 }
+Object.assign(Base, { CSS, esc });                                     // wall-pages.js builds on this class
 class Clock extends Base {
   connectedCallback() { this._t = setInterval(() => this._update(), 1000); this._sub(); }
   disconnectedCallback() { clearInterval(this._t); this._un?.then((f) => f()).catch(() => {}); this._un = null; }
@@ -209,23 +210,28 @@ class Clock extends Base {
   data() {
     const d = new Date(), l = this._h.locale?.language || "en", tz = this._h.config.time_zone, w = this._h.states[this._c.weather];
     return { t: d.toLocaleTimeString(l, { hour: "numeric", minute: "2-digit", timeZone: tz }), d: d.toLocaleDateString(l, { weekday: "long", month: "long", day: "numeric", timeZone: tz }),
-      w: w && w.state !== "unavailable" ? { s: w.state, n: Math.round(w.attributes.temperature), hi: this._f?.temperature, lo: this._f?.templow } : null };
+      pal: !!this._c.themes, w: w && w.state !== "unavailable" ? { s: w.state, n: Math.round(w.attributes.temperature), hi: this._f?.temperature, lo: this._f?.templow } : null };
   }
-  html({ t, d, w }) {
+  html({ t, d, w, pal }) {
     const icon = { "clear-night": "night", partlycloudy: "partly-cloudy", exceptional: "cloudy-alert" }[w?.s] || w?.s;
     return `<style>.plain{display:flex;justify-content:space-between;align-items:center;height:100%;padding:0 8px}b{font-weight:var(--wt-weight,700);letter-spacing:-1px;line-height:1.05}.t{font-size:52px}small{font-size:21px;display:block}
-.w{display:flex;align-items:center;gap:12px}.w b{font-size:44px}.w ha-icon{--mdc-icon-size:52px;--icon-primary-color:#E9A23B;color:#E9A23B}.w small{font-size:18px;line-height:1.25}</style>
-<div class="plain"><div><b class="t">${esc(t)}</b><small>${esc(d)}</small></div>${w ? `<div class="w"><ha-icon icon="mdi:weather-${esc(icon)}"></ha-icon><b>${w.n}°</b><small>${esc(this._h.localize(`component.weather.entity_component._.state.${w.s}`) || w.s)}${w.hi != null ? `<br>${Math.round(w.hi)}° / ${Math.round(w.lo)}°` : ""}</small></div>` : ""}</div>`;
+.w{display:flex;align-items:center;gap:12px;background:none;text-align:left;padding:4px 10px;border-radius:20px}.w:active{background:var(--wt-track)}.s{display:flex;align-items:center;gap:22px}#pal{width:56px;height:56px;border-radius:var(--wt-icon-radius,50%);display:grid;place-items:center;background:var(--wt-card,var(--ha-card-background));box-shadow:var(--wt-shadow,none)}#pal ha-icon{--mdc-icon-size:28px}.w b{font-size:44px}.w ha-icon{--mdc-icon-size:52px;--icon-primary-color:#E9A23B;color:#E9A23B}.w small{font-size:18px;line-height:1.25}</style>
+<div class="plain"><div class="s"><div><b class="t">${esc(t)}</b><small>${esc(d)}</small></div>${pal ? '<button id="pal" aria-label="Themes"><ha-icon icon="mdi:palette"></ha-icon></button>' : ""}</div>${w ? `<button class="w" aria-label="Open the weather page"><ha-icon icon="mdi:weather-${esc(icon)}"></ha-icon><b>${w.n}°</b><small>${esc(this._h.localize(`component.weather.entity_component._.state.${w.s}`) || w.s)}${w.hi != null ? `<br>${Math.round(w.hi)}° / ${Math.round(w.lo)}°` : ""}</small></button>` : ""}</div>`;
+  }
+  bind() {
+    const q = (s) => this.shadowRoot.querySelector(s), p = q("#pal"), w = q(".w");
+    if (p) p.onclick = openPicker;
+    if (w) w.onclick = () => this._c.tap_action && this._act({ tap_action: this._c.tap_action });
   }
   getGridOptions() { return { columns: "full", rows: "auto" }; }
 }
 class Nav extends Base {
   data() { return this._c.buttons; }
   html(bs) {
-    return `<style>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;container-type:inline-size}
-button{display:flex;align-items:center;gap:clamp(8px,.9cqw,13px);height:76px;padding:0 clamp(8px,1cqw,16px);font-size:clamp(16px,1.6cqw,22px);font-weight:700;white-space:nowrap;text-align:left;font-family:var(--wt-font,inherit);color:var(--wt-nav-text,var(--wt-text,inherit));border-radius:var(--wt-button-radius,16px);
+    return `<style>:host{container-type:inline-size;height:auto}div{--b:calc(100cqw / ${bs.length});display:grid;grid-template-columns:repeat(${bs.length},minmax(0,1fr));gap:12px}
+button{display:flex;align-items:center;gap:clamp(7px,calc(var(--b)*.05),13px);height:76px;padding:0 clamp(8px,calc(var(--b)*.05),16px);overflow:hidden;font-size:clamp(15px,calc(var(--b)*.094),22px);font-weight:700;white-space:nowrap;text-align:left;font-family:var(--wt-font,inherit);color:var(--wt-nav-text,var(--wt-text,inherit));border-radius:var(--wt-button-radius,16px);
 background:color-mix(in srgb,var(--c) var(--wt-nav-tint,15%),var(--wt-nav-base,var(--ha-card-background,#222)));box-shadow:var(--wt-shadow,none);border:var(--wt-border-width,0px) solid var(--wt-border-color,transparent);transition:transform .12s}button:active{transform:scale(.97)}
-i{--mdc-icon-size:clamp(20px,2.3cqw,26px);width:clamp(38px,4cqw,50px);height:clamp(38px,4cqw,50px);flex:none;display:grid;place-items:center;color:#fff;border-radius:var(--wt-icon-radius,50%);background:var(--wt-nav-icon,color-mix(in srgb,var(--c) 88%,#000))}</style>
+i{--mdc-icon-size:clamp(20px,calc(var(--b)*.14),26px);width:clamp(36px,calc(var(--b)*.25),50px);height:clamp(36px,calc(var(--b)*.25),50px);flex:none;display:grid;place-items:center;color:#fff;border-radius:var(--wt-icon-radius,50%);background:var(--wt-nav-icon,color-mix(in srgb,var(--c) 88%,#000))}@container(max-width:800px){div{--b:33cqw;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}</style>
 <div>${bs.map((b, i) => `<button data-i="${i}" style="--c:${esc(b.color)}"><i><ha-icon icon="${esc(b.icon)}"></ha-icon></i>${esc(b.name)}</button>`).join("")}</div>`;
   }
   bind() { this.shadowRoot.querySelectorAll("button").forEach((e) => (e.onclick = () => { const b = this._c.buttons[e.dataset.i]; b.themes ? openPicker() : this._act({ tap_action: b.tap_action }); })); }

@@ -237,6 +237,18 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
   The sports cards are unchanged; they only take the theme's colours.
 - Fonts load from Google Fonts; without internet the wall falls back to the system font.
 
+### Build step 10 — Security, Weather and Music pages (2026-12-20)
+
+- **Security:** live cameras, a tile per door (lock and open/closed together), leak sensors and recent activity. Every lock or
+  garage move needs a second tap, and a door cannot be locked while its sensor says open. The door list stays out of this
+  public repo.
+- **Weather:** opened by tapping the weather beside the clock. 48 hours, 15 days, two-week trends, UV, air quality and radar.
+  The browser asks Open-Meteo and the US National Weather Service directly, with the location rounded to about 10 km.
+- **Music:** rooms, volumes, grouping, search, library and queue through Home Assistant's `music_assistant` actions. The small
+  Kitchen player stays on the Family page and opens this page.
+- The Themes button is now a small palette icon beside the clock.
+- Code: `custom_components/wall_themes/wall-pages.js`, a second dashboard resource.
+
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
 Prompted by NetworkChuck's build ([video](https://www.youtube.com/watch?v=qiE3QlP8YDc),
