@@ -216,6 +216,16 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
 - **Next:** furnish the rooms from photos (a LiDAR scan is optional), confirm light positions and which
   garage door is which, test on the Pi.
 
+### Build step 8 — chores per person (2026-12-19)
+
+- **Donetick** now has an account per family member, and Home Assistant refreshes it every minute (was 15).
+- **Chores page** (`/family-wall/chores`): a column per person in their calendar colour, "Up for grabs" (asks who
+  did it), Done today and an add form. All cards ship with the Donetick integration.
+- **Family page:** one row per person with today's chores; tapping opens the Chores page.
+- **Points** are collected from day one. Rewards are undecided; once they exist in Donetick, add
+  `donetick-rewards-card` to the Chores page.
+- Tasks with the `Kubernetes` label stay off the wall. Guests use "Up for grabs" or one shared Guest account.
+
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
 Prompted by NetworkChuck's build ([video](https://www.youtube.com/watch?v=qiE3QlP8YDc),

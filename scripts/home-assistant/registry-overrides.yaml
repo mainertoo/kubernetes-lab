@@ -110,8 +110,17 @@ entities:
     aliases:
       - Chore list
     expose: true
-  todo.darcy_mainville_s_tasks:
-    expose: true    # per-member Donetick list; add each member's as they join
+  # Per-member Donetick lists; add each member's as they join. Entity IDs renamed
+  # 2026-12-19 (Donetick's default IDs contain the full name; this repo is public).
+  todo.darcy_chores:
+    name: "Darcy's chores"
+    expose: true
+  todo.preya_chores:
+    name: "Preya's chores"
+    expose: true
+  todo.mason_chores:
+    name: "Mason's chores"
+    expose: true
   # Google Calendar (household Google account, linked 2026-12-18). One calendar per
   # member + Family for shared events; script.add_calendar_event writes to them
   # (packages/skylight_calendar.yaml). The account's primary calendar is not used.
