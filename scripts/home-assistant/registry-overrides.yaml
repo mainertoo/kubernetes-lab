@@ -89,6 +89,8 @@ entities:
     expose: true
   script.get_chores:
     expose: true    # points too; the to-do tool only returns names and due dates
+  script.snow_report:
+    expose: true
   weather.forecast_home:
     expose: true
   todo.shopping_list:
