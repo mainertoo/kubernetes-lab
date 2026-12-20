@@ -48,6 +48,9 @@ views:
       tap_action:
         action: navigate
         navigation_path: /family-wall/weather
+      clock_action:
+        action: navigate
+        navigation_path: /family-wall/clock
     - type: custom:wall-nav-card
       buttons:
       - name: Photos
@@ -356,7 +359,7 @@ views:
         color: '#4C9F70'
         points: number.mason_points
     - type: heading
-      heading: Shopping list
+      heading: Grocery list
       icon: mdi:cart
       tap_action:
         action: navigate
@@ -736,7 +739,7 @@ views:
       calendar: calendar.kitchen_mealie_dinner
       icon: silverware-fork-knife
       readonly: true
-- title: Shopping list
+- title: Shopping lists
   path: shopping
   icon: mdi:cart
   type: panel
@@ -744,7 +747,22 @@ views:
   back_path: /family-wall/home
   cards:
   - type: custom:wall-shopping-card
-    entity: todo.kitchen_mealie_shopping_list
+    lists:
+    - entity: todo.kitchen_mealie_shopping_list
+      name: Grocery
+      icon: cart
+    - entity: todo.kitchen_mealie_meal_plan
+      name: Meal Plan
+      icon: silverware-fork-knife
+    - entity: todo.kitchen_mealie_costco
+      name: Costco
+      icon: warehouse
+    - entity: todo.kitchen_mealie_amazon
+      name: Amazon
+      icon: package-variant-closed
+    - entity: todo.kitchen_mealie_home_depot
+      name: Home Depot
+      icon: hammer-wrench
 - title: Meals
   path: meals
   icon: mdi:silverware-fork-knife
@@ -755,7 +773,7 @@ views:
   - type: custom:wall-meals-card
     config_entry_id: 01MA4VARHJ44HWM93492ZMBR05
     mealie_url: https://mealie.lab.mainertoo.com
-    shopping_list: todo.kitchen_mealie_shopping_list
+    shopping_list: todo.kitchen_mealie_meal_plan
 - title: Sports
   path: sports
   icon: mdi:trophy
@@ -768,6 +786,7 @@ views:
     - name: NHL
       path: hockey/nhl
       icon: hockey-sticks
+      standings: wild
       teams:
       - MTL
       - EDM
@@ -781,6 +800,14 @@ views:
       icon: baseball
       teams:
       - LAD
+- title: Clock
+  path: clock
+  icon: mdi:clock-outline
+  type: panel
+  subview: true
+  back_path: /family-wall/home
+  cards:
+  - type: custom:wall-time-card
 - title: Security
   path: security
   icon: mdi:shield-home

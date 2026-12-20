@@ -103,6 +103,26 @@ entities:
       - Shopping list
       - Grocery list
     expose: true
+  # The other Mealie lists (2026-12-20): "add batteries to the Amazon list"
+  todo.kitchen_mealie_meal_plan:
+    aliases:
+      - Meal plan list
+    expose: true
+  todo.kitchen_mealie_costco:
+    aliases:
+      - Costco
+      - Costco list
+    expose: true
+  todo.kitchen_mealie_amazon:
+    aliases:
+      - Amazon
+      - Amazon list
+    expose: true
+  todo.kitchen_mealie_home_depot:
+    aliases:
+      - Home Depot
+      - Home Depot list
+    expose: true
   calendar.kitchen_mealie_dinner:
     aliases:
       - Dinner

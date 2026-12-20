@@ -56,6 +56,8 @@ configMapGenerator:
       - wall-themes.js=./custom_components/wall_themes/wall-themes.js
       - wall-pages.js=./custom_components/wall_themes/wall-pages.js
       - wall-family.js=./custom_components/wall_themes/wall-family.js
+      - wall-time.js=./custom_components/wall_themes/wall-time.js
+      - clock.py=./custom_components/wall_themes/clock.py
       - theme-warm.json=./custom_components/wall_themes/theme-warm.json
       - theme-glass.json=./custom_components/wall_themes/theme-glass.json
       - theme-modern.json=./custom_components/wall_themes/theme-modern.json
