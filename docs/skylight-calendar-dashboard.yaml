@@ -18,7 +18,9 @@
 # Also needs lucayunxiao/whiteboard-canvas-card, v1.3.0 ONLY: that version's code was reviewed
 # (2026-12-19); review again before updating. Keep enable_sync off: sync wants a shell_command and
 # stores drawings under /local, which HA serves without login. Drawings live in each browser.
-# The "house" subview is a placeholder.
+# The "house" subview is the House Control touch map: integration house_map (git-managed,
+# apps/base/home-assistant/custom_components/house_map) plus the dashboard resource
+# /house_map/house-map-card.js?v=2. Its pictures and device list are private, in /config/house_map.
 # Photos: j-a-n/lovelace-wallpanel (v4.69.1) + HA's Immich integration, signed in as a separate
 # non-admin Immich user that only sees the albums shared with it. The Immich IDs are removed below;
 # find them in Media > Immich > Albums. Traps: the trailing "?" in screensaver_stop_navigation_path
@@ -168,9 +170,9 @@ views:
       heading: Tonight's dinner
       icon: mdi:silverware-fork-knife
     - type: markdown
-      content: '{% set d = ''calendar.kitchen_mealie_dinner'' %}{% set m = state_attr(d,''message'') %}{% set s
-        = state_attr(d,''start_time'') %}{% if m and s and as_datetime(s).date() == now().date() %}## {{ m }}{%
-        else %}Nothing planned yet. Add it in Mealie.{% endif %}'
+      content: '{% set d = ''calendar.kitchen_mealie_dinner'' %}{% set m = state_attr(d,''message'') %}{%
+        set s = state_attr(d,''start_time'') %}{% if m and s and as_datetime(s).date() == now().date()
+        %}## {{ m }}{% else %}Nothing planned yet. Add it in Mealie.{% endif %}'
     - type: heading
       heading: Chores
       icon: mdi:broom
@@ -364,8 +366,8 @@ views:
   - type: markdown
     content: '# Photos
 
-      Starting the slideshow. Tap the middle of a photo to go back to the calendar, or the left and right edges
-      to flip through. Add photos to the **Family Wall** album in Immich.'
+      Starting the slideshow. Tap the middle of a photo to go back to the calendar, or the left and right
+      edges to flip through. Add photos to the **Family Wall** album in Immich.'
 - title: House Control
   path: house
   icon: mdi:home-lightning-bolt
@@ -373,10 +375,7 @@ views:
   subview: true
   back_path: /family-wall/home
   cards:
-  - type: markdown
-    content: '# House Control
-
-      Coming next. We are designing this page.'
+  - type: custom:house-map-card
 wallpanel:
   enabled: true
   enabled_on_views:
