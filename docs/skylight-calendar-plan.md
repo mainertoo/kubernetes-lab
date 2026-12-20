@@ -190,12 +190,31 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
   refuses embedding) in a subview with a back arrow. Plays with sound on the Mac; Pi 5 playback untested.
 - **Scores hide** unless a game is live, within 7 days, or finished in the last 2 days.
 - **Top bar:** Photos, House Control, Whiteboard, Live TV, Chat. Chat opens the existing voice agent
-  (`Home (local voice)`). House Control is a placeholder.
+  (`Home (local voice)`). House Control opens the touch map (build step 7).
 - **Photos:** WallPanel slideshow of the shared Immich album "Family Wall", through HA's Immich
   integration (Immich refuses framing). Starts from the Photos button or after 5 idle minutes.
 - **Score buttons:** Oilers and Dodgers open their channel page; Canadiens and Packers open the guide.
-- **Next:** House Control page, a live-TV-only Jellyfin user for the wall, Hermes as a second HA conversation agent (not its admin UI), Immich idle
-  photos, whiteboard, light by day and dark at night.
+- **Next:** a live-TV-only Jellyfin user for the wall, Hermes as a second HA conversation agent (not its
+  admin UI), light by day and dark at night.
+
+### Build step 7 — House Control touch map (2026-12-19)
+
+- **What it is:** a rendered view of each floor at `/family-wall/house`. Tapping a room zooms in and a side
+  panel slides in with its lights, fans, climate, locks, garage doors and music. Owner tested lights, fans
+  and locks on the live page; music and the Pi 5 are untested.
+- **How it draws:** one Blender picture per floor with the lights off, plus one glow picture per light. The
+  browser blends them, tinted and faded to match each light's colour and brightness. No 3D runs on the Pi.
+- **Doors and windows:** 12 openings are drawn from their sensors (sliders slide, doors swing, garage doors
+  lift). An offline sensor shows a dashed outline, never "closed".
+- **Locks and garage doors** can be operated both ways from the wall (owner's decision); every action needs
+  a second tap within 4 seconds.
+- **In git:** the `house_map` integration and card (`apps/base/home-assistant/custom_components/house_map`).
+  **Not in git, because this repo is public:** the floor plan, pictures and device list. They live in
+  `/config/house_map` on the HA volume and are served only to logged-in users.
+- **Trap:** the card's JavaScript uses `${...}`, which Flux `postBuild` tries to substitute. Its ConfigMap
+  carries `kustomize.toolkit.fluxcd.io/substitute: disabled`.
+- **Next:** furnish the rooms from photos (a LiDAR scan is optional), confirm light positions and which
+  garage door is which, test on the Pi.
 
 ## Revision 2 — voice, Siri and music (2026-12-12)
 
