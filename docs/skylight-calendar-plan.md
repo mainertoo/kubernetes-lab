@@ -54,7 +54,7 @@ The earlier Qwen3.6 figures (1.5–2 s plain, ~6 s with a tool) are superseded.
 
 | Topic | Decision |
 |---|---|
-| Sliding-door locks (`lock.sliding_door_1..5`) | **Stay voice-controllable** (exposed to Assist, so the LLM can reach them too). The 3D-printer plug stays unexposed. **Changed 2026-12-20 (owner):** the assistant may also see, lock and unlock the front and studio doors and open and close both garage doors, asking first before it unlocks or opens (`packages/doors_voice.yaml`). |
+| Sliding-door locks (`lock.sliding_door_1..5`) | **Stay voice-controllable** (exposed to Assist, so the LLM can reach them too). The 3D-printer plug stays unexposed. **Changed 2026-12-20 (owner):** the assistant may also see, lock and unlock the front and studio doors and open and close both garage doors, asking first before it unlocks or opens; status questions are answered from the real state, not by the model (`packages/doors_voice.yaml`). |
 | Build order | **Build it all at once.** The review's proposed order (security → prototype → family pilot → voice → hardware) is rejected; no family pilot gate. |
 | Launch scope | **All five apps at launch:** Google Calendar, Donetick, Grocy, Mealie, DumbDo (+ Immich idle). *Superseded 2026-12-18:* Grocy is out of HA (see "App roles", below). |
 | App roles (2026-12-18) | **Mealie owns the shopping list** as well as recipes and the meal plan; **Donetick owns all chores**, household maintenance included (label "Maintenance"). **Grocy is removed from HA** but stays deployed in the cluster: it had no data (0 products, stock, chores, list items) and its HA integration can't add free-text shopping-list items. Pantry stock and expiry tracking are dropped until someone wants them. This replaces "Mealie ↔ Grocy overlap" below. |
