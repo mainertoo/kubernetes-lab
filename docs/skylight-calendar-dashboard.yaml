@@ -598,12 +598,6 @@ views:
       - Kubernetes
       grid_options:
         columns: full
-    - type: custom:donetick-rewards-card
-      title: Rewards
-      config_entry_id: 01MA4VND3TEY4B8RYN9RRGH1NM
-      show_claimant_picker: true
-      grid_options:
-        columns: full
     - type: custom:donetick-create-task-card
       title: Add a chore
       submit_label: Add
