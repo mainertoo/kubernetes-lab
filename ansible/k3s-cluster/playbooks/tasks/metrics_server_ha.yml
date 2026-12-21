@@ -29,6 +29,14 @@
 # Deployment (+ its inert addon) and lets metrics-server-ha re-create + own it at 2 replicas.
 # Idempotent and a no-op once the Deployment is already owned by metrics-server-ha.
 #
+# Ordering (changed 2026-12-21): the HA manifest is built in a staging file OUTSIDE the
+# manifests dir and only installed after the handoff. Building it in place let K3s apply it
+# between "read the owner" and "delete the Deployment": the apply moved the Deployment to the
+# metrics-server-ha objectset, the task then deleted it, and K3s never re-created it because
+# the manifest's checksum had not changed (a `touch` does not trigger a re-apply; a content
+# change does). That left staging without metrics-server on its first run. Installing the
+# finished file in one write also stops K3s applying a half-edited (1-replica) copy.
+#
 # Runs on K3s SERVER (master) nodes only — the manifests dir is server-only. Idempotent.
 
 - name: Stat the bundled metrics-server Deployment manifest
@@ -38,6 +46,9 @@
 
 - name: Configure metrics-server HA (skip nodes without the bundled manifest)
   when: _ms_bundled.stat.exists
+  vars:
+    # Outside manifests/, so the K3s deploy controller never reads the half-built file.
+    _ms_staged: /var/lib/rancher/k3s/server/metrics-server-ha.yaml.staged
   block:
     - name: Guard — confirm the replicas-injection anchor still exists upstream
       # The Deployment's `spec:` is uniquely followed by `  revisionHistoryLimit: 0`.
@@ -61,19 +72,21 @@
     - name: Copy the bundled metrics-server Deployment as the HA base (tracks K3s's current version)
       ansible.builtin.copy:
         src: /var/lib/rancher/k3s/server/manifests/metrics-server/metrics-server-deployment.yaml
-        dest: /var/lib/rancher/k3s/server/manifests/metrics-server-ha.yaml
+        dest: "{{ _ms_staged }}"
         remote_src: true
         owner: root
         group: root
         mode: "0644"
+      changed_when: false
 
     - name: Set the metrics-server Deployment to 2 replicas
       ansible.builtin.lineinfile:
-        path: /var/lib/rancher/k3s/server/manifests/metrics-server-ha.yaml
+        path: "{{ _ms_staged }}"
         insertbefore: '^  revisionHistoryLimit: 0$'
         line: "  replicas: 2"
         firstmatch: true
         state: present
+      changed_when: false
 
     - name: Spread the 2 replicas across nodes (soft — never blocks scheduling)
       # Double-quoted scalar with explicit \n + leading spaces: blockinfile inserts the lines
@@ -81,10 +94,11 @@
       # 8/10/12/14 for nested fields) must be baked into the string. A literal `|` block would
       # be stripped to column 0 and silently dropped by K3s as an unknown top-level field.
       ansible.builtin.blockinfile:
-        path: /var/lib/rancher/k3s/server/manifests/metrics-server-ha.yaml
+        path: "{{ _ms_staged }}"
         insertafter: '^      priorityClassName: "system-node-critical"$'
         marker: '      # {mark} ANSIBLE metrics-server HA spread'
         block: "      topologySpreadConstraints:\n        - maxSkew: 1\n          topologyKey: kubernetes.io/hostname\n          whenUnsatisfiable: ScheduleAnyway\n          labelSelector:\n            matchLabels:\n              k8s-app: metrics-server"
+      changed_when: false
 
     - name: Stop K3s re-applying (and reverting) the bundled 1-replica metrics-server Deployment
       # `.skip` makes the K3s deploy controller leave the bundled deployment manifest alone
@@ -140,6 +154,39 @@
                 cmd: k3s kubectl -n kube-system delete deploy metrics-server --ignore-not-found
               changed_when: true
 
+        - name: Check whether the metrics-server Deployment exists before the HA manifest is installed
+          ansible.builtin.command:
+            cmd: k3s kubectl -n kube-system get deploy metrics-server -o name
+          register: _ms_deploy_before
+          changed_when: false
+          failed_when: false
+
+    - name: Install the finished HA manifest (one write; K3s applies it now)
+      ansible.builtin.copy:
+        src: "{{ _ms_staged }}"
+        dest: /var/lib/rancher/k3s/server/manifests/metrics-server-ha.yaml
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+      register: _ms_install
+
+    - name: Force a re-apply when the Deployment is missing but the manifest did not change
+      # K3s re-applies a manifest only when its checksum changes. If an earlier run (or a
+      # person) deleted the Deployment after the manifest was applied, an unchanged file
+      # would leave it missing for good. The comment line changes the checksum; the next run
+      # re-derives the file without it, which is one more harmless re-apply.
+      ansible.builtin.lineinfile:
+        path: /var/lib/rancher/k3s/server/manifests/metrics-server-ha.yaml
+        line: "# re-applied by tasks/metrics_server_ha.yml at {{ now(utc=true).strftime('%Y-%m-%dT%H:%M:%SZ') }}: Deployment was missing"
+        insertafter: EOF
+      when:
+        - _ms_deploy_before.rc != 0
+        - not _ms_install.changed
+
+    - name: Confirm metrics-server-ha owns the Deployment
+      run_once: true
+      block:
         - name: Wait until the Deployment exists and is owned by metrics-server-ha
           ansible.builtin.command:
             argv:
