@@ -181,9 +181,12 @@ spec:
         # with no request the scheduler saw its node (worker-1) as the emptiest
         # and kept placing pods there. A limit is left off on purpose: an
         # OOM-killed Prometheus loses its head block and replays the WAL.
+        # 2026-12-21: 10Gi -> 4Gi. The 8.7G/13G figures above are stale: peak
+        # working set over the whole 14d retention window is 2.8 GiB (~245k head
+        # series). The 10Gi reservation alone put worker-3 at 99% requested.
         resources:
           requests:
-            memory: 10Gi
+            memory: 4Gi
 
         retention: 14d
         retentionSize: 18GB
