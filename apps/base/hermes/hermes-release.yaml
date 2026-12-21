@@ -43,7 +43,7 @@ spec:
           fix-ssh-key-perms:
             image:
               repository: docker.io/nousresearch/hermes-agent
-              tag: "latest@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f"
+              tag: "latest@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0"
             command: ["/bin/sh", "-c"]
             args:
               - |
@@ -57,7 +57,7 @@ spec:
               # PINNED to a digest so the floating `latest` tag can't silently
               # change the image's s6 / profile layout under us on a pod roll.
               # Renovate proposes digest bumps we can test before adopting.
-              tag: latest@sha256:23c880e74ba785f7a6a39455a712bf2a1d4c798d63aa29034919a1464383c68f
+              tag: latest@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
             # Image ENTRYPOINT is s6-overlay `/init … main-wrapper.sh` (starts as
             # root, drops to uid 10000). The CMD `gateway run` IS what starts the
             # always-on gateway: it registers the `default` profile and its
