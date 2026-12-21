@@ -193,8 +193,10 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
 - **Scores hide** unless a game is live, within 7 days, or finished in the last 2 days.
 - **Top bar:** Photos, House Control, Whiteboard, Live TV, Chat. Chat opens the existing voice agent
   (`Home (local voice)`). House Control opens the touch map (build step 7).
-- **Photos:** WallPanel slideshow of the shared Immich album "Family Wall", through HA's Immich
-  integration (Immich refuses framing). Starts from the Photos button or after 5 idle minutes.
+- **Photos:** WallPanel slideshow of the Immich albums picked in the Themes panel (any album shared with the
+  wall's Immich account; "Family Wall" first), through HA's Immich integration (Immich refuses framing) and the
+  wall's own media source, which serves Apple HEIC photos as Immich's JPEG preview. Starts from the Photos button
+  or after 5 idle minutes.
 - **Score buttons:** Oilers and Dodgers open their channel page; Canadiens and Packers open the guide.
 - **Next:** a live-TV-only Jellyfin user for the wall, Hermes as a second HA conversation agent (not its
   admin UI), light by day and dark at night.

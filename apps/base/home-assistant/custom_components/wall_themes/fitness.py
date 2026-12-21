@@ -131,6 +131,8 @@ class Workouts:
     @callback
     def add(self, who: str, workouts: list[dict[str, Any]]) -> int:
         """Keep new or changed workouts; drop ones older than KEEP_DAYS."""
+        if not workouts and who not in self.by:
+            return 0                                          # nothing sent: no empty sender on the page
         mine, added = self.by.setdefault(who, {}), 0
         for w in workouts:
             s = summarize(w)
