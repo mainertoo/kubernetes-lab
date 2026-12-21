@@ -66,6 +66,18 @@ configMapGenerator:
       - theme-warm.json=./custom_components/wall_themes/theme-warm.json
       - theme-glass.json=./custom_components/wall_themes/theme-glass.json
       - theme-modern.json=./custom_components/wall_themes/theme-modern.json
+      - theme-halcyon-modern.json=./custom_components/wall_themes/theme-halcyon-modern.json
+      - theme-halcyon-night.json=./custom_components/wall_themes/theme-halcyon-night.json
+      - theme-halcyon-mono.json=./custom_components/wall_themes/theme-halcyon-mono.json
+      - theme-halcyon-mission.json=./custom_components/wall_themes/theme-halcyon-mission.json
+      - theme-halcyon-tactile.json=./custom_components/wall_themes/theme-halcyon-tactile.json
+      - theme-halcyon-dot.json=./custom_components/wall_themes/theme-halcyon-dot.json
+      - theme-halcyon-minimal.json=./custom_components/wall_themes/theme-halcyon-minimal.json
+      - theme-halcyon-condensed.json=./custom_components/wall_themes/theme-halcyon-condensed.json
+      - theme-halcyon-glass.json=./custom_components/wall_themes/theme-halcyon-glass.json
+      - theme-halcyon-monochrome.json=./custom_components/wall_themes/theme-halcyon-monochrome.json
+      - services.yaml=./custom_components/wall_themes/services.yaml
+      - HALCYON-LICENSE.txt=./custom_components/wall_themes/HALCYON-LICENSE.txt
     options:
       annotations:
         # JavaScript ${...} again: keep Flux postBuild away from it.

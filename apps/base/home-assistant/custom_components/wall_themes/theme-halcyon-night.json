@@ -1,0 +1,67 @@
+{
+  "id": "halcyon-night",
+  "name": "Halcyon Night",
+  "order": 101,
+  "description": "pure black and dim, for night",
+  "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
+  "font": {
+    "family": "Inter",
+    "url": "https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap"
+  },
+  "shape": {
+    "radius": "22px",
+    "button_radius": "999px",
+    "icon_radius": "50%",
+    "column_radius": "14px",
+    "event_radius": "10px",
+    "row_radius": "14px",
+    "column_gap": "8px",
+    "column_lines": false,
+    "weight": "650"
+  },
+  "events": {
+    "style": "bar"
+  },
+  "day": {
+    "bg": "#000000",
+    "solid": "#0a0b0f",
+    "text": "#c5cad4",
+    "muted": "#7e8595",
+    "card": "#0e1015",
+    "column": "#1b1d23",
+    "today": "color-mix(in srgb, #7480d6 22%, #1b1d23)",
+    "accent": "#7480d6",
+    "shadow": "none",
+    "track": "#1b1d23",
+    "button": "#7480d6",
+    "button_text": "#07080d",
+    "nav_base": "#000",
+    "nav_tint": "40%",
+    "row_tint": "24%",
+    "border_width": "1px",
+    "border_color": "rgba(255, 255, 255, 0.05)",
+    "nav_icon": "rgba(255,255,255,.2)",
+    "nav_text": "#c5cad4"
+  },
+  "night": {
+    "bg": "#000000",
+    "solid": "#0a0b0f",
+    "text": "#c5cad4",
+    "muted": "#7e8595",
+    "card": "#0e1015",
+    "column": "#1b1d23",
+    "today": "color-mix(in srgb, #7480d6 22%, #1b1d23)",
+    "accent": "#7480d6",
+    "shadow": "none",
+    "track": "#1b1d23",
+    "button": "#7480d6",
+    "button_text": "#07080d",
+    "nav_base": "#000",
+    "nav_tint": "40%",
+    "row_tint": "24%",
+    "border_width": "1px",
+    "border_color": "rgba(255, 255, 255, 0.05)",
+    "nav_icon": "rgba(255,255,255,.2)",
+    "nav_text": "#c5cad4"
+  }
+}

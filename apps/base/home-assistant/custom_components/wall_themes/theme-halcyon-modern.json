@@ -1,0 +1,65 @@
+{
+  "id": "halcyon-modern",
+  "name": "Halcyon Modern",
+  "order": 100,
+  "description": "deep blue-grey, violet accent",
+  "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
+  "font": {
+    "family": "Inter",
+    "url": "https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap"
+  },
+  "shape": {
+    "radius": "22px",
+    "button_radius": "999px",
+    "icon_radius": "50%",
+    "column_radius": "14px",
+    "event_radius": "10px",
+    "row_radius": "14px",
+    "column_gap": "8px",
+    "column_lines": false,
+    "weight": "700"
+  },
+  "events": {
+    "style": "solid"
+  },
+  "day": {
+    "bg": "radial-gradient(1400px 700px at 50% -20%, rgba(142, 157, 255, 0.20) 0%, transparent 65%), #eef1f6",
+    "solid": "#ffffff",
+    "text": "#151a24",
+    "muted": "#606777",
+    "card": "#ffffff",
+    "column": "#f2f4f8",
+    "today": "color-mix(in srgb, #5563e0 14%, #f2f4f8)",
+    "accent": "#5563e0",
+    "shadow": "none",
+    "track": "#f2f4f8",
+    "button": "#5563e0",
+    "button_text": "#ffffff",
+    "nav_base": "#ffffff",
+    "nav_tint": "22%",
+    "row_tint": "14%",
+    "border_width": "1px",
+    "border_color": "rgba(15, 23, 42, 0.07)"
+  },
+  "night": {
+    "bg": "radial-gradient(1400px 700px at 50% -20%, rgba(70, 150, 200, 0.16) 0%, transparent 65%), radial-gradient(900px 600px at 105% 110%, rgba(90, 110, 200, 0.08) 0%, transparent 60%), #07090c",
+    "solid": "#151922",
+    "text": "#eef1f7",
+    "muted": "#8a93a5",
+    "card": "#1a1f29",
+    "column": "#242933",
+    "today": "color-mix(in srgb, #8e9dff 22%, #242933)",
+    "accent": "#8e9dff",
+    "shadow": "none",
+    "track": "#242933",
+    "button": "#8e9dff",
+    "button_text": "#0f1222",
+    "nav_base": "#000",
+    "nav_tint": "78%",
+    "row_tint": "24%",
+    "border_width": "1px",
+    "border_color": "rgba(255, 255, 255, 0.06)",
+    "nav_icon": "rgba(255,255,255,.2)",
+    "nav_text": "#fff"
+  }
+}

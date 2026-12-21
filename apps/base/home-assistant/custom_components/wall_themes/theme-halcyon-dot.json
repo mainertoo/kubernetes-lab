@@ -1,0 +1,63 @@
+{
+  "id": "halcyon-dot",
+  "name": "Halcyon Dot",
+  "order": 105,
+  "description": "white cards, coral, dot-matrix type",
+  "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
+  "font": {
+    "family": "Doto",
+    "url": "https://fonts.googleapis.com/css2?family=Doto:wght@600;700;800;900&display=swap"
+  },
+  "shape": {
+    "radius": "19px",
+    "button_radius": "12px",
+    "icon_radius": "50%",
+    "column_radius": "12px",
+    "event_radius": "8px",
+    "row_radius": "12px",
+    "column_gap": "8px",
+    "column_lines": false,
+    "weight": "700"
+  },
+  "events": {
+    "style": "bar"
+  },
+  "day": {
+    "bg": "#eeeeec",
+    "solid": "#ffffff",
+    "text": "#111111",
+    "muted": "#5f5f5b",
+    "card": "#ffffff",
+    "column": "#f5f5f3",
+    "today": "color-mix(in srgb, #d04329 14%, #f5f5f3)",
+    "accent": "#d04329",
+    "shadow": "none",
+    "track": "#f5f5f3",
+    "button": "#d04329",
+    "button_text": "#ffffff",
+    "nav_base": "#ffffff",
+    "nav_tint": "0%",
+    "row_tint": "0%",
+    "border_width": "1px",
+    "border_color": "rgba(17, 17, 17, 0.07)"
+  },
+  "night": {
+    "bg": "#0d0d0d",
+    "solid": "#171717",
+    "text": "#f2f2f2",
+    "muted": "#a3a3a3",
+    "card": "#171717",
+    "column": "#1f1f1f",
+    "today": "color-mix(in srgb, #ff6a50 22%, #1f1f1f)",
+    "accent": "#ff6a50",
+    "shadow": "none",
+    "track": "#1f1f1f",
+    "button": "#e5553c",
+    "button_text": "#0d0d0d",
+    "nav_base": "#171717",
+    "nav_tint": "0%",
+    "row_tint": "0%",
+    "border_width": "1px",
+    "border_color": "rgba(255, 255, 255, 0.07)"
+  }
+}

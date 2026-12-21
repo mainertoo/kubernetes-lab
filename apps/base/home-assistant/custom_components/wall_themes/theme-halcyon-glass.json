@@ -1,0 +1,71 @@
+{
+  "id": "halcyon-glass",
+  "name": "Halcyon Glass",
+  "order": 108,
+  "description": "frosted panels over coloured light",
+  "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
+  "font": {
+    "family": "Inter",
+    "url": "https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap"
+  },
+  "shape": {
+    "radius": "25px",
+    "button_radius": "1149px",
+    "icon_radius": "50%",
+    "column_radius": "16px",
+    "event_radius": "12px",
+    "row_radius": "16px",
+    "column_gap": "8px",
+    "column_lines": false,
+    "weight": "650"
+  },
+  "events": {
+    "style": "bar"
+  },
+  "day": {
+    "bg": "radial-gradient(900px 600px at 15% 10%, rgba(255,170,200,.55), transparent 65%), radial-gradient(1000px 700px at 90% 20%, rgba(140,170,255,.6), transparent 65%), radial-gradient(900px 700px at 50% 110%, rgba(130,220,210,.5), transparent 65%), #e4e8f3 fixed",
+    "solid": "#e4e8f3",
+    "text": "#141826",
+    "muted": "#4c5366",
+    "card": "rgba(255, 255, 255, 0.58)",
+    "column": "rgba(255, 255, 255, 0.46)",
+    "today": "color-mix(in srgb, #5157e8 14%, rgba(255, 255, 255, 0.46))",
+    "accent": "#5157e8",
+    "shadow": "0 10px 30px rgba(40, 50, 90, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.65)",
+    "track": "rgba(255, 255, 255, 0.46)",
+    "button": "#5157e8",
+    "button_text": "#ffffff",
+    "nav_base": "rgba(255, 255, 255, 0.58)",
+    "nav_tint": "22%",
+    "row_tint": "14%",
+    "border_width": "0px",
+    "border_color": "rgba(255, 255, 255, 0.65)",
+    "extra": {
+      "--ha-card-backdrop-filter": "blur(22px) saturate(1.4)"
+    }
+  },
+  "night": {
+    "bg": "radial-gradient(900px 600px at 15% 10%, rgba(170,60,140,.35), transparent 65%), radial-gradient(1000px 700px at 90% 20%, rgba(60,80,200,.4), transparent 65%), radial-gradient(900px 700px at 50% 110%, rgba(20,140,140,.3), transparent 65%), #0b0e1a fixed",
+    "solid": "#0b0e1a",
+    "text": "#eef0f7",
+    "muted": "#c3c8dc",
+    "card": "rgba(12, 15, 30, 0.58)",
+    "column": "rgba(255, 255, 255, 0.06)",
+    "today": "color-mix(in srgb, #8f9bff 22%, rgba(255, 255, 255, 0.06))",
+    "accent": "#8f9bff",
+    "shadow": "0 10px 34px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.10)",
+    "track": "rgba(255, 255, 255, 0.06)",
+    "button": "#8f9bff",
+    "button_text": "#0b0e1a",
+    "nav_base": "#000",
+    "nav_tint": "78%",
+    "row_tint": "24%",
+    "border_width": "0px",
+    "border_color": "rgba(255, 255, 255, 0.12)",
+    "nav_icon": "rgba(255,255,255,.2)",
+    "nav_text": "#fff",
+    "extra": {
+      "--ha-card-backdrop-filter": "blur(22px) saturate(1.4)"
+    }
+  }
+}

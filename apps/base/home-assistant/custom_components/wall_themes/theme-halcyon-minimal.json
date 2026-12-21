@@ -1,0 +1,63 @@
+{
+  "id": "halcyon-minimal",
+  "name": "Halcyon Minimal",
+  "order": 106,
+  "description": "the most space, quiet greys",
+  "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
+  "font": {
+    "family": "Inter",
+    "url": "https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap"
+  },
+  "shape": {
+    "radius": "13px",
+    "button_radius": "8px",
+    "icon_radius": "7px",
+    "column_radius": "8px",
+    "event_radius": "6px",
+    "row_radius": "8px",
+    "column_gap": "8px",
+    "column_lines": false,
+    "weight": "600"
+  },
+  "events": {
+    "style": "bar"
+  },
+  "day": {
+    "bg": "#fafaf9",
+    "solid": "#ffffff",
+    "text": "#1a1a19",
+    "muted": "#686864",
+    "card": "#ffffff",
+    "column": "#f4f4f2",
+    "today": "color-mix(in srgb, #1a1a19 14%, #f4f4f2)",
+    "accent": "#1a1a19",
+    "shadow": "none",
+    "track": "#f4f4f2",
+    "button": "#1a1a19",
+    "button_text": "#ffffff",
+    "nav_base": "#ffffff",
+    "nav_tint": "0%",
+    "row_tint": "0%",
+    "border_width": "1px",
+    "border_color": "rgba(17, 17, 17, 0.07)"
+  },
+  "night": {
+    "bg": "#0e0e0e",
+    "solid": "#141414",
+    "text": "#ededea",
+    "muted": "#8e8e8a",
+    "card": "#141414",
+    "column": "#202020",
+    "today": "color-mix(in srgb, #ededea 22%, #202020)",
+    "accent": "#ededea",
+    "shadow": "none",
+    "track": "#202020",
+    "button": "#ededea",
+    "button_text": "#111111",
+    "nav_base": "#141414",
+    "nav_tint": "0%",
+    "row_tint": "0%",
+    "border_width": "1px",
+    "border_color": "rgba(255, 255, 255, 0.06)"
+  }
+}

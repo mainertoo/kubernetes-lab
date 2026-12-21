@@ -1,0 +1,11 @@
+snow_report:
+  name: Snow report
+  description: A mountain's snow report as plain sentences and numbers (new snow, depth, lifts, forecast). Read only.
+  fields:
+    mountain:
+      name: Mountain
+      description: The mountain's name, for example Mammoth.
+      required: true
+      example: Mammoth
+      selector:
+        text:

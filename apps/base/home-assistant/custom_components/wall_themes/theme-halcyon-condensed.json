@@ -1,0 +1,65 @@
+{
+  "id": "halcyon-condensed",
+  "name": "Halcyon Condensed",
+  "order": 107,
+  "description": "tight spacing, nearly square",
+  "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
+  "font": {
+    "family": "Inter",
+    "url": "https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap"
+  },
+  "shape": {
+    "radius": "3px",
+    "button_radius": "2px",
+    "icon_radius": "2px",
+    "column_radius": "2px",
+    "event_radius": "2px",
+    "row_radius": "2px",
+    "column_gap": "0px",
+    "column_lines": true,
+    "weight": "700"
+  },
+  "events": {
+    "style": "solid"
+  },
+  "day": {
+    "bg": "#eef0f3",
+    "solid": "#ffffff",
+    "text": "#14181f",
+    "muted": "#5c6673",
+    "card": "#ffffff",
+    "column": "#f3f5f8",
+    "today": "color-mix(in srgb, #2563eb 14%, #f3f5f8)",
+    "accent": "#2563eb",
+    "shadow": "inset 0 0 0 1px rgba(20, 30, 50, 0.10)",
+    "track": "#f3f5f8",
+    "button": "#2563eb",
+    "button_text": "#ffffff",
+    "nav_base": "#ffffff",
+    "nav_tint": "22%",
+    "row_tint": "14%",
+    "border_width": "0px",
+    "border_color": "rgba(20, 30, 50, 0.10)"
+  },
+  "night": {
+    "bg": "#0d1117",
+    "solid": "#141a22",
+    "text": "#e6ebf1",
+    "muted": "#8b96a5",
+    "card": "#141a22",
+    "column": "#1e252f",
+    "today": "color-mix(in srgb, #4c8dff 22%, #1e252f)",
+    "accent": "#4c8dff",
+    "shadow": "inset 0 0 0 1px rgba(255, 255, 255, 0.07)",
+    "track": "#1e252f",
+    "button": "#2d6aef",
+    "button_text": "#ffffff",
+    "nav_base": "#000",
+    "nav_tint": "78%",
+    "row_tint": "24%",
+    "border_width": "0px",
+    "border_color": "rgba(255, 255, 255, 0.08)",
+    "nav_icon": "rgba(255,255,255,.2)",
+    "nav_text": "#fff"
+  }
+}

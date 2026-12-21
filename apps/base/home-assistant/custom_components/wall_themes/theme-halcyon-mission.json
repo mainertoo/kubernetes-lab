@@ -1,0 +1,63 @@
+{
+  "id": "halcyon-mission",
+  "name": "Halcyon Mission",
+  "order": 103,
+  "description": "hairline frames, lime, all mono type",
+  "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
+  "font": {
+    "family": "JetBrains Mono",
+    "url": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700;800&display=swap"
+  },
+  "shape": {
+    "radius": "9px",
+    "button_radius": "6px",
+    "icon_radius": "5px",
+    "column_radius": "6px",
+    "event_radius": "4px",
+    "row_radius": "6px",
+    "column_gap": "0px",
+    "column_lines": true,
+    "weight": "600"
+  },
+  "events": {
+    "style": "bar"
+  },
+  "day": {
+    "bg": "#f3f3f1",
+    "solid": "#ffffff",
+    "text": "#111111",
+    "muted": "#676764",
+    "card": "#ffffff",
+    "column": "#f4f4f2",
+    "today": "color-mix(in srgb, #9ccc1c 14%, #f4f4f2)",
+    "accent": "#9ccc1c",
+    "shadow": "inset 0 0 0 1px #e0e0dc",
+    "track": "rgba(17, 17, 17, 0.1)",
+    "button": "#c6ef4a",
+    "button_text": "#111111",
+    "nav_base": "#ffffff",
+    "nav_tint": "0%",
+    "row_tint": "0%",
+    "border_width": "0px",
+    "border_color": "rgba(17, 17, 17, 0.1)"
+  },
+  "night": {
+    "bg": "#0a0a0b",
+    "solid": "#111113",
+    "text": "#ededee",
+    "muted": "#8a8a90",
+    "card": "#111113",
+    "column": "#1e1e1f",
+    "today": "color-mix(in srgb, #cdf25e 22%, #1e1e1f)",
+    "accent": "#cdf25e",
+    "shadow": "inset 0 0 0 1px #232326",
+    "track": "rgba(255, 255, 255, 0.09)",
+    "button": "#cdf25e",
+    "button_text": "#0a0a0b",
+    "nav_base": "#111113",
+    "nav_tint": "0%",
+    "row_tint": "0%",
+    "border_width": "0px",
+    "border_color": "rgba(255, 255, 255, 0.09)"
+  }
+}

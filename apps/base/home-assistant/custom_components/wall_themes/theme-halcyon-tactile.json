@@ -1,0 +1,65 @@
+{
+  "id": "halcyon-tactile",
+  "name": "Halcyon Tactile",
+  "order": 104,
+  "description": "soft raised surfaces, orange",
+  "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
+  "font": {
+    "family": "Nunito",
+    "url": "https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap"
+  },
+  "shape": {
+    "radius": "24px",
+    "button_radius": "1099px",
+    "icon_radius": "50%",
+    "column_radius": "15px",
+    "event_radius": "11px",
+    "row_radius": "15px",
+    "column_gap": "8px",
+    "column_lines": false,
+    "weight": "800"
+  },
+  "events": {
+    "style": "solid"
+  },
+  "day": {
+    "bg": "#ebe8e3",
+    "solid": "#edeae5",
+    "text": "#2b2925",
+    "muted": "#615d57",
+    "card": "#edeae5",
+    "column": "#e2dfd9",
+    "today": "color-mix(in srgb, #e8743b 14%, #e2dfd9)",
+    "accent": "#e8743b",
+    "shadow": "-9px -9px 22px rgba(255, 255, 255, 0.75), 9px 9px 24px rgba(150, 138, 120, 0.38)",
+    "track": "#e2dfd9",
+    "button": "#f6f4f0",
+    "button_text": "#b54c1b",
+    "nav_base": "#edeae5",
+    "nav_tint": "22%",
+    "row_tint": "14%",
+    "border_width": "1px",
+    "border_color": "rgba(43, 41, 37, 0.07)"
+  },
+  "night": {
+    "bg": "#25272b",
+    "solid": "#27292e",
+    "text": "#e9eaec",
+    "muted": "#a0a3a9",
+    "card": "#27292e",
+    "column": "#2f3237",
+    "today": "color-mix(in srgb, #f08a4b 22%, #2f3237)",
+    "accent": "#f08a4b",
+    "shadow": "-8px -8px 20px rgba(255, 255, 255, 0.035), 10px 10px 24px rgba(0, 0, 0, 0.5)",
+    "track": "#2f3237",
+    "button": "#30333a",
+    "button_text": "#f5a06a",
+    "nav_base": "#000",
+    "nav_tint": "78%",
+    "row_tint": "24%",
+    "border_width": "1px",
+    "border_color": "rgba(255, 255, 255, 0.06)",
+    "nav_icon": "rgba(255,255,255,.2)",
+    "nav_text": "#fff"
+  }
+}

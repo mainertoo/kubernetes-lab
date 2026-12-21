@@ -1,0 +1,63 @@
+{
+  "id": "halcyon-mono",
+  "name": "Halcyon Mono",
+  "order": 102,
+  "description": "off-white and black, butter yellow",
+  "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
+  "font": {
+    "family": "Figtree",
+    "url": "https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&display=swap"
+  },
+  "shape": {
+    "radius": "22px",
+    "button_radius": "999px",
+    "icon_radius": "50%",
+    "column_radius": "14px",
+    "event_radius": "10px",
+    "row_radius": "14px",
+    "column_gap": "8px",
+    "column_lines": false,
+    "weight": "700"
+  },
+  "events": {
+    "style": "bar"
+  },
+  "day": {
+    "bg": "#f2f2ef",
+    "solid": "#ffffff",
+    "text": "#111111",
+    "muted": "#646460",
+    "card": "#ffffff",
+    "column": "#f2f2ef",
+    "today": "color-mix(in srgb, #111111 14%, #f2f2ef)",
+    "accent": "#111111",
+    "shadow": "none",
+    "track": "#f2f2ef",
+    "button": "#f7e08c",
+    "button_text": "#111111",
+    "nav_base": "#ffffff",
+    "nav_tint": "0%",
+    "row_tint": "0%",
+    "border_width": "1px",
+    "border_color": "rgba(17, 17, 17, 0.08)"
+  },
+  "night": {
+    "bg": "#0f0f0e",
+    "solid": "#1a1a18",
+    "text": "#f2f2ee",
+    "muted": "#999995",
+    "card": "#1a1a18",
+    "column": "#242422",
+    "today": "color-mix(in srgb, #f2f2ee 22%, #242422)",
+    "accent": "#f2f2ee",
+    "shadow": "none",
+    "track": "#242422",
+    "button": "#f5d66b",
+    "button_text": "#111111",
+    "nav_base": "#1a1a18",
+    "nav_tint": "0%",
+    "row_tint": "0%",
+    "border_width": "1px",
+    "border_color": "rgba(255, 255, 255, 0.07)"
+  }
+}
