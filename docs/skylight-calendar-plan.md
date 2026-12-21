@@ -256,7 +256,8 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
 - **Day:** tap a day in the calendar. One column per person, all-day events on top, add and delete events.
 - **Themes:** 13 to pick from: Warm family, Glass, Clean modern, and the ten Halcyon looks (colours, fonts and corners from
   github.com/M1ck0/halcyon, MIT; `scripts/home-assistant/halcyon_to_wall_themes.py` regenerates them from its theme file).
-- **Snow:** a button per mountain (Add Mountain searches about 390), new snow, depth, lifts, runs, a two-week snow chart and a
+- **Snow:** a button per mountain (Add Mountain searches about 1,900: North America and Europe from onthesnow.com / .co.uk, plus
+  Japan, Korea and the southern hemisphere as a weather forecast only from open-meteo.com), new snow, depth, lifts, runs, a two-week snow chart and a
   comparison. Data: onthesnow.com, plus the resort's own feed for 16 mountains, read only when somebody looks or asks. Voice:
   `script.snow_report`. The family's mountains are stored in Home Assistant, not here.
 - **Music:** open a playlist, album or artist to see its songs; play now, play next or add to the end; drag Up next into order;
