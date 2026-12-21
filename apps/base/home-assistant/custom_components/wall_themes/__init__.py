@@ -79,11 +79,10 @@ class WallThemesView(HomeAssistantView):
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Register the scripts and the theme list."""
+    # every wall-*.js next to this file, so a new page only needs its ConfigMap line
+    names = await hass.async_add_executor_job(lambda: sorted(p.name for p in HERE.glob("wall-*.js")))
     await hass.http.async_register_static_paths(
-        [
-            StaticPathConfig(f"/wall_themes/{name}", str(HERE / name), False)
-            for name in ("wall-themes.js", "wall-pages.js", "wall-family.js", "wall-time.js", "wall-snow.js")
-        ]
+        [StaticPathConfig(f"/wall_themes/{name}", str(HERE / name), False) for name in names]
     )
     hass.http.register_view(WallThemesView(hass))
     await async_setup_clock(hass)
