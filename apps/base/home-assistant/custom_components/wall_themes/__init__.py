@@ -5,6 +5,7 @@
 - /wall_themes/wall-family.js   Day, Shopping, Meals, Sports and Chores pages (dashboard resource)
 - /wall_themes/wall-time.js     Clock page, and the alarm that rings on any page (dashboard resource)
 - /wall_themes/wall-snow.js     Snow page (dashboard resource)
+- /wall_themes/wall-fitness.js  Fitness page: Apple Watch rings from the iPhone app's Apple Health sensors (dashboard resource)
 - wall_clock/* WebSocket API    cities, alarms and timers behind it (clock.py)
 - wall_music/* WebSocket API    song lists and queue editing for the Music page (music.py)
 - wall_snow/* WebSocket API     mountains and snow reports, and the snow_report action (snow.py)

@@ -260,6 +260,11 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
   Japan, Korea and the southern hemisphere as a weather forecast only from open-meteo.com), new snow, depth, lifts, runs, a two-week snow chart and a
   comparison. Data: onthesnow.com, plus the resort's own feed for 16 mountains, read only when somebody looks or asks. Voice:
   `script.snow_report`. The family's mountains are stored in Home Assistant, not here.
+- **Fitness:** each person's Apple Watch rings (Move, Exercise, Stand) against their own goals, the week as small rings, a
+  Move streak, steps, sleep and resting heart rate, and 30 days per ring. Data: the Home Assistant iPhone app's Apple Health
+  sensors (each person turns them on in the app; Apple has no cloud API). Today is live; earlier days come from Home
+  Assistant's long-term statistics, so history starts when a phone's sensors were turned on. No workout details: the app
+  sends daily totals only.
 - **Music:** open a playlist, album or artist to see its songs; play now, play next or add to the end; drag Up next into order;
   see where each queued song came from and switch Autoplay on or off.
 - **Shopping:** the Family page tile has a button per list, so items go to the list you pick (back to Grocery after 5 quiet
