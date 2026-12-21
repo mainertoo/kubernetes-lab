@@ -30,6 +30,10 @@ spec:
     # See [[project_install_descheduler]] for the design rationale.
     kind: CronJob
     schedule: "*/15 * * * *"
+    # TEMPORARY (2026-12-21): suspended for the production K3s v1.36.8 rolling
+    # upgrade, so it does not evict pods while nodes are cordoned and draining.
+    # Remove when the upgrade is finished.
+    suspend: true
     successfulJobsHistoryLimit: 3
     failedJobsHistoryLimit: 3
 
