@@ -1,0 +1,114 @@
+# front_door_lock_watchdog.yaml — HA package: amber status light when the front door lock stops reporting.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# Why: the front door lock (Yale, `yalexs_ble`, lock.front_door_2) can lose its Bluetooth
+# link while its entity stays frozen at `locked`. In August 2026 that lasted five days:
+# the state never became `unavailable`, so the amber "state unknown" automation never
+# fired and the status light stayed green while remote unlock did not work.
+#
+# Signal: the lock entity's `last_reported`. With the integration option
+# `always_connected: true` (set 2026-12), yalexs-ble polls the lock over its held
+# connection every 25 s and writes the entity state only after the lock has answered
+# (push.py `_update` -> `_callback_state`), so `last_reported` advances about every
+# 26 s while the link works and stops when it does not. `last_changed` and the state
+# value do not move and are useless here. A state template does not re-render on
+# `last_reported`, hence the one-minute time_pattern trigger.
+#
+# What it does: no notification (declined 2026-09-29: too noisy). It only drives the
+# house-status light beside the master desk (light.0xb40ecfd7ce8c0000), like the three
+# UI automations that own it:
+#   - not reporting and the light is green -> amber (never touches red or an off light);
+#   - reporting again and the light is still amber -> runs the green automation, whose
+#     own conditions decide whether the house is secure.
+#
+# Known limits:
+#   - With `always_connected: false` the lock reports only when something happens, so
+#     this would show amber on any quiet 15 minutes. Disable the automation
+#     (haauto.py disable front_door_lock_report_watchdog) before turning that option off.
+#   - After an HA restart the restored state counts as a fresh report, so a dead link
+#     shows up 15 minutes after the restart, not at once.
+#   - The colour test reads the light's hue: green 90-150, amber 20-70.
+# ─────────────────────────────────────────────────────────────────────────────
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+      - trigger: homeassistant
+        event: start
+    binary_sensor:
+      - name: "Front Door Lock Reporting"
+        unique_id: front_door_lock_reporting
+        device_class: connectivity
+        state: >-
+          {{ states.lock.front_door_2 is not none
+             and states('lock.front_door_2') not in ['unavailable', 'unknown']
+             and (now() - states.lock.front_door_2.last_reported).total_seconds() < 900 }}
+
+automation:
+  - id: front_door_lock_report_watchdog
+    alias: "Front Door — amber status light when the lock stops reporting"
+    description: >-
+      Polls binary_sensor.front_door_lock_reporting (off = no report from
+      lock.front_door_2 for 15 minutes, or the lock is unavailable). Not reporting and
+      the house-status light is green: set it amber. Reporting again and the light is
+      still amber: run the green automation, which sets green only if its own
+      conditions hold. No notification.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.front_door_lock_reporting
+        from: "off"
+        to: "on"
+        id: recovered
+      - trigger: state
+        entity_id: binary_sensor.front_door_lock_reporting
+        from: "on"
+        to: "off"
+        id: poll
+      - trigger: time_pattern
+        minutes: "/5"
+        id: poll
+    variables:
+      hue: >-
+        {{ (state_attr('light.0xb40ecfd7ce8c0000', 'hs_color') or [-1])[0]
+           if is_state('light.0xb40ecfd7ce8c0000', 'on') else -1 }}
+    actions:
+      - choose:
+          # Stale and the light claims "secure": show "unknown" instead. Polled, so a
+          # green set later by the green automation (frozen `locked`) is corrected
+          # within five minutes.
+          - conditions:
+              - condition: state
+                entity_id: binary_sensor.front_door_lock_reporting
+                state: "off"
+              - condition: template
+                value_template: "{{ 90 < hue < 150 }}"
+            sequence:
+              - action: light.turn_on
+                target:
+                  entity_id: light.0xb40ecfd7ce8c0000
+                data:
+                  rgb_color: [255, 170, 0]
+                  brightness_pct: 25
+          # Reports are back and the light is still amber. A recovery changes no state,
+          # so nothing else would re-evaluate. Skipped while the green automation is
+          # already running (its 2-minute settle after an HA start): it is mode
+          # restart, and triggering it would cut that wait short.
+          - conditions:
+              - condition: trigger
+                id: recovered
+              - condition: template
+                value_template: "{{ 20 < hue < 70 }}"
+              - condition: template
+                value_template: >-
+                  {{ state_attr('automation.set_motion_light_green_for_house_secure', 'current') | int(0) == 0 }}
+            sequence:
+              - action: automation.trigger
+                target:
+                  entity_id: automation.set_motion_light_green_for_house_secure
+                data:
+                  skip_condition: false
