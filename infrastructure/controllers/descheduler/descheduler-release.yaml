@@ -30,6 +30,9 @@ spec:
     # See [[project_install_descheduler]] for the design rationale.
     kind: CronJob
     schedule: "*/15 * * * *"
+    # TEMPORARY (2026-12-21): suspended while the production nodes are drained
+    # and rebooted for the kernel release (k3s_os_upgrade.yml). Remove afterwards.
+    suspend: true
     successfulJobsHistoryLimit: 3
     failedJobsHistoryLimit: 3
 
