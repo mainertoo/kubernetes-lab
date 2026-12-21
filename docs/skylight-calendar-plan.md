@@ -262,7 +262,7 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
   Japan, Korea and the southern hemisphere as a weather forecast only from open-meteo.com), new snow, depth, lifts, runs, a two-week snow chart and a
   comparison. Data: onthesnow.com, plus the resort's own feed for 16 mountains, read only when somebody looks or asks. Voice:
   `script.snow_report`. The family's mountains are stored in Home Assistant, not here.
-- **Wall PIN ("sudo"):** the wall signs in as a non-admin user. Editing or deleting chores, adding chores,
+- **Wall PIN ("sudo"):** the wall signs in as a non-admin user. Editing or deleting chores,
   deleting calendar events, and changing the Snow mountains list or the slideshow's albums ask for a 4–8 digit PIN.
   Home Assistant checks it (`wall_themes/admin.py`, hash only, in HA storage) and unlocks that user for 3 minutes;
   5 wrong tries lock the pad for 5 minutes. Admins are never asked and set the PIN in the Themes panel. It guards

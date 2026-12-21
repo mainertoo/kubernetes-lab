@@ -411,7 +411,7 @@ class Leaders extends Page {
   _open() { const x = this._c.exclude_labels || []; return (this._a().tasks || []).filter((t) => !(t.labels || []).some((l) => x.includes(l.name ?? l))); }
   _who(id) { return this._c.people.find((p) => p.id === id)?.name || "Anyone"; }
   tick() {
-    const pin = this._h.user?.is_admin ? "" : this._h.states["binary_sensor.wall_pin_unlocked"]?.state === "on" ? `<button class="btn" data-a="lockpin">${icon("lock-open-variant")}Lock</button>` : `<button class="btn" data-a="unlock" title="Unlock to add chores">${icon("lock")}Grown-ups</button>`;
+    const pin = this._h.user?.is_admin ? "" : this._h.states["binary_sensor.wall_pin_unlocked"]?.state === "on" ? `<button class="btn" data-a="lockpin">${icon("lock-open-variant")}Lock</button>` : `<button class="btn" data-a="unlock" title="Unlock to edit chores">${icon("lock")}Grown-ups</button>`;
     if (pin !== this._pin) { this._pin = pin; this.$("#pin").innerHTML = pin; }
     const end = new Date(); end.setHours(24, 0, 0, 0); const a = this._a(), open = this._open();
     const ps = this._c.people.map((p) => ({ ...p, pts: Math.round(Number(this._h.states[p.points]?.state) || 0), n: (a.completed_tasks || []).filter((t) => t.completed_by === p.id).length,
@@ -422,7 +422,7 @@ class Leaders extends Page {
     this.$("#ld").innerHTML = ps.map((p) => { const r = 1 + ps.filter((q) => q.pts > p.pts).length;
       return `<div class="p r${top ? r : 0}" style="--c:${esc(p.color)}"><i>${esc(p.name[0])}${top ? `<span>${r}</span>` : ""}</i><div class="x"><em>${p.pts}</em><b>${esc(p.name)}</b><u><s style="width:${top ? (p.pts / top) * 100 : 0}%"></s></u><small>${p.n} done this week${p.left ? ` · ${p.left} to earn today` : ""}</small></div></div>`; }).join("");
   }
-  on_unlock() { window.wallPin?.ask("add and edit chores"); }
+  on_unlock() { window.wallPin?.ask("edit chores"); }
   on_lockpin() { window.wallPin?.lock(); }
   async on_all() {
     if (!(await window.wallPin?.ask("edit chores"))) return;

@@ -8,7 +8,7 @@
 #
 # Six dashboard resources (JavaScript modules): /wall_themes/wall-themes.js?v=9 (engine,
 # Family page cards), /wall_themes/wall-pages.js?v=2 (Security, Weather, Music pages),
-# /wall_themes/wall-family.js?v=5 (Day, Shopping, Meals, Sports, Chores pages),
+# /wall_themes/wall-family.js?v=6 (Day, Shopping, Meals, Sports, Chores pages),
 # /wall_themes/wall-time.js?v=1 (Clock page; rings alarms and timers on every page),
 # /wall_themes/wall-snow.js?v=3 (Snow page) and /wall_themes/wall-fitness.js?v=3 (Fitness page).
 # Raise v= whenever a file changes, so browsers fetch the new one.
