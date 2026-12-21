@@ -13,7 +13,8 @@ per mountain), for the household's own screens:
 The family's mountains live in .storage/wall_snow, never in git. Values are metric inside;
 the page and the voice answer convert them to the units Home Assistant uses.
 
-WebSocket commands (any logged-in user): wall_snow/subscribe, /search, /add, /remove, /move.
+WebSocket commands (any logged-in user): wall_snow/subscribe, /search, /add, /remove, /move
+(remove and move need the wall PIN, see admin.py).
 Action: wall_themes.snow_report(mountain) returns plain sentences and numbers for the assistant.
 """
 
@@ -44,6 +45,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
+
+from .admin import allowed
 
 _LOGGER = logging.getLogger(__name__)
 SITE = "https://www.onthesnow.com"
@@ -666,6 +669,8 @@ async def async_setup_snow(hass: HomeAssistant, domain: str) -> None:
     @websocket_api.websocket_command({vol.Required("type"): "wall_snow/remove", vol.Required("mountain"): str})
     @callback
     def ws_remove(hass, connection, msg) -> None:
+        if not allowed(hass, connection, msg["id"]):
+            return
         snow.mountains = [m for m in snow.mountains if m["id"] != msg["mountain"]]
         snow.save()
         connection.send_result(msg["id"])
@@ -679,6 +684,8 @@ async def async_setup_snow(hass: HomeAssistant, domain: str) -> None:
     )
     @callback
     def ws_move(hass, connection, msg) -> None:
+        if not allowed(hass, connection, msg["id"]):
+            return
         rows = snow.mountains
         at = next((i for i, m in enumerate(rows) if m["id"] == msg["mountain"]), None)
         to = None if at is None else at + msg["shift"]

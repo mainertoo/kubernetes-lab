@@ -151,9 +151,10 @@ class Picker extends HTMLElement {
   disconnectedCallback() { clearTimeout(this._t); window.removeEventListener("wall-theme-changed", this._re); window.removeEventListener("location-changed", this._bye); window.removeEventListener("keydown", this._key); }
   bump() { clearTimeout(this._t); this._t = setTimeout(() => this.remove(), 90000); }
   get ws() { return document.querySelector("home-assistant")?.hass?.connection; }
-  async albums() { try { this._al = await this.ws.sendMessagePromise({ type: "wall_photos/albums" }); } catch (e) { this._al = null; } this.draw(); }   // the slideshow's Immich albums
-  pick(id) {
+  async albums() { try { [this._al, this._st] = await Promise.all([this.ws.sendMessagePromise({ type: "wall_photos/albums" }), window.wallPin.status()]); } catch (e) { this._al = null; } this.draw(); }   // the slideshow's Immich albums
+  async pick(id) {
     const A = this._al, a = A.find((x) => x.id === id); if (a.on && A.filter((x) => x.on).length === 1) return;   // keep at least one
+    if (!(await window.wallPin.ask("change the photo albums"))) return;
     a.on = !a.on; this.draw(); this.ws?.sendMessagePromise({ type: "wall_photos/set", albums: A.filter((x) => x.on).map((x) => x.id) }).catch(() => {});
   }
   mini(t, part) {
@@ -185,12 +186,65 @@ p{font-size:16px;color:var(--wt-muted);margin:4px 6px 0}</style><div id="bg"></d
 <div class="seg">${[["Auto", "mdi:theme-light-dark"], ["Day", "mdi:weather-sunny"], ["Night", "mdi:weather-night"]].map(([m, i]) => `<button data-m="${m}" class="${m === mode ? "on" : ""}" aria-pressed="${m === mode}"><ha-icon icon="${i}"></ha-icon>${m}</button>`).join("")}</div>
 <div class="g">${W.themes.map((t) => `<button class="t ${t.id === theme.id ? "on" : ""}" data-t="${esc(t.id)}" aria-pressed="${t.id === theme.id}"><div class="pair">${this.mini(t, "day")}${this.mini(t, "night")}</div><strong>${esc(t.name)}${t.id === theme.id ? '<ha-icon icon="mdi:check-circle"></ha-icon>' : ""}</strong><small>${esc(t.description)}</small></button>`).join("")}</div>
 <p>Auto switches at sunrise and sunset. Every screen showing this dashboard follows your choice.</p>
-${this._al?.length ? `<h3>Photo albums</h3><div class="al">${this._al.map((a) => `<button data-al="${esc(a.id)}" class="${a.on ? "on" : ""}" aria-pressed="${a.on}"><ha-icon icon="mdi:${a.on ? "check-circle" : "circle-outline"}"></ha-icon>${esc(a.name)}</button>`).join("")}</div><p>The slideshow shows the albums that are on. An album appears here when it is shared in Immich with the wall's Immich account. Changes show within 10 minutes.</p>` : ""}</div>`;
+${this._al?.length ? `<h3>Photo albums</h3><div class="al">${this._al.map((a) => `<button data-al="${esc(a.id)}" class="${a.on ? "on" : ""}" aria-pressed="${a.on}"><ha-icon icon="mdi:${a.on ? "check-circle" : "circle-outline"}"></ha-icon>${esc(a.name)}</button>`).join("")}</div><p>The slideshow shows the albums that are on. An album appears here when it is shared in Immich with the wall's Immich account. Changes show within 10 minutes. Needs the wall PIN.</p>` : ""}${this._st?.admin ? `<h3>Wall PIN</h3><div class="al"><button data-pin="1"><ha-icon icon="mdi:lock-reset"></ha-icon>${this._st.pin_set ? "Change the wall PIN" : "Set a wall PIN"}</button></div><p>Asked on the wall before editing chores, deleting calendar events, or changing the Snow mountains or photo albums. You are an admin here, so this screen never asks.</p>` : ""}</div>`;
     const $ = (q) => this.shadowRoot.querySelectorAll(q);
     $("#bg, #x").forEach((e) => (e.onclick = this._bye));
     $("[data-m]").forEach((e) => (e.onclick = () => { this.bump(); choose({ mode: e.dataset.m }); this.draw(); }));
     $("[data-t]").forEach((e) => (e.onclick = () => { this.bump(); choose({ id: e.dataset.t }); this.draw(); }));
     $("[data-al]").forEach((e) => (e.onclick = () => { this.bump(); this.pick(e.dataset.al); }));
+    $("[data-pin]").forEach((e) => (e.onclick = async () => { this.bump(); if (await window.wallPin.set()) this.albums(); }));
+  }
+}
+
+/* ---------- the wall PIN: a short "sudo" for grown-up actions (checked by the server, admin.py) ---------- */
+const hassConn = () => document.querySelector("home-assistant")?.hass?.connection;
+window.wallPin = {
+  status: () => hassConn().sendMessagePromise({ type: "wall_admin/status" }),
+  async ask(why) {                                                     // true once this screen may do it
+    let s; try { s = await this.status(); } catch (e) { return false; }
+    if (s.unlocked) return true;
+    return new Promise((done) => { const p = document.createElement("wall-pin-pad"); Object.assign(p, { why, mode: s.pin_set ? "unlock" : "none", done }); document.body.append(p); });
+  },
+  set() { return new Promise((done) => { const p = document.createElement("wall-pin-pad"); Object.assign(p, { why: "set a new wall PIN", mode: "set", done }); document.body.append(p); }); },
+  lock: () => hassConn().sendMessagePromise({ type: "wall_admin/lock" }),
+};
+class PinPad extends HTMLElement {
+  connectedCallback() {
+    this.attachShadow({ mode: "open" }); this.pin = ""; this.first = null;
+    for (const [k, x] of Object.entries(W.on?.vars || {})) this.style.setProperty(k, x);
+    this._key = (e) => { if (/^\d$/.test(e.key)) this.press(e.key); else if (e.key === "Backspace") this.press("back"); else if (e.key === "Enter") this.press("ok"); else if (e.key === "Escape") this.end(false); };
+    window.addEventListener("keydown", this._key); this.draw(this.mode === "none" ? "No wall PIN is set yet. A parent can set one in the Themes panel, signed in as an admin." : this.mode === "set" ? "Choose 4 to 8 digits." : `Enter the PIN to ${this.why}.`);
+  }
+  disconnectedCallback() { window.removeEventListener("keydown", this._key); }
+  end(ok) { this.remove(); this.done?.(ok); }
+  draw(msg, bad) {
+    const K = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "ok"];
+    this.shadowRoot.innerHTML = `<style>:host{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.5);font-family:var(--wt-font);color:var(--wt-text)}*{box-sizing:border-box}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}#bg{position:fixed;inset:0}#b{position:relative;width:min(420px,calc(100% - 40px));padding:26px;border-radius:30px;background:var(--wt-solid,#222);box-shadow:0 20px 70px rgba(0,0,0,.45);text-align:center}
+h2{margin:0 0 6px;font-size:26px;display:flex;align-items:center;justify-content:center;gap:10px}p{margin:0 0 16px;font-size:17px;color:var(--wt-muted);min-height:44px}p.bad{color:#E0533D;font-weight:700}
+#d{display:flex;justify-content:center;gap:14px;height:24px;margin-bottom:18px}#d i{width:18px;height:18px;border-radius:50%;border:2px solid var(--wt-muted)}#d i.f{background:var(--wt-text);border-color:var(--wt-text)}
+#k{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#k button{height:74px;border-radius:24px;background:var(--wt-track,#8884);font-size:30px;font-weight:700;display:grid;place-items:center;--mdc-icon-size:30px}#k .ok{background:var(--wt-button);color:var(--wt-button-text)}#x{margin-top:16px;height:54px;width:100%;border-radius:27px;background:none;font-size:18px;font-weight:700;color:var(--wt-muted)}</style>
+<div id="bg"></div><div id="b" role="dialog" aria-label="Wall PIN"><h2><ha-icon icon="mdi:lock"></ha-icon>${this.mode === "set" ? (this.first ? "Enter it again" : "New wall PIN") : "Wall PIN"}</h2><p class="${bad ? "bad" : ""}">${esc(msg)}</p>
+${this.mode === "none" ? "" : `<div id="d">${Array.from({ length: Math.max(4, this.pin.length) }, (_, i) => `<i class="${i < this.pin.length ? "f" : ""}"></i>`).join("")}</div><div id="k">${K.map((k) => `<button data-k="${k}" class="${k === "ok" ? "ok" : ""}" aria-label="${k === "back" ? "Delete" : k === "ok" ? "Done" : k}">${k === "back" ? '<ha-icon icon="mdi:backspace-outline"></ha-icon>' : k === "ok" ? '<ha-icon icon="mdi:check"></ha-icon>' : k}</button>`).join("")}</div>`}
+<button id="x">${this.mode === "none" ? "OK" : "Cancel"}</button></div>`;
+    this.shadowRoot.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => this.press(b.dataset.k)));
+    this.shadowRoot.getElementById("x").onclick = () => this.end(false);
+    this.shadowRoot.getElementById("bg").onclick = () => this.end(false);
+    this._msg = msg; this._bad = bad;
+  }
+  async press(k) {
+    if (this.mode === "none" || this._busy) return;
+    if (k === "back") this.pin = this.pin.slice(0, -1); else if (/^\d$/.test(k) && this.pin.length < 8) this.pin += k;
+    if (k !== "ok") return this.draw(this._msg, this._bad);
+    if (this.pin.length < 4) return this.draw("At least 4 digits.", true);
+    if (this.mode === "set") {
+      if (!this.first) { this.first = this.pin; this.pin = ""; return this.draw("Same digits once more."); }
+      if (this.first !== this.pin) { this.first = null; this.pin = ""; return this.draw("Those were different. Start again.", true); }
+      try { await hassConn().sendMessagePromise({ type: "wall_admin/set_pin", pin: this.pin }); return this.end(true); } catch (e) { return this.draw(e?.message || "Could not save it.", true); }
+    }
+    this._busy = true; let r; try { r = await hassConn().sendMessagePromise({ type: "wall_admin/unlock", pin: this.pin }); } catch (e) { r = { ok: false }; } this._busy = false; this.pin = "";
+    if (r.ok) return this.end(true);
+    this.draw(r.wait ? `Too many tries. Wait ${Math.ceil(r.wait / 60)} minutes.` : r.no_pin ? "No wall PIN is set yet." : `Wrong PIN.${r.tries_left ? ` ${r.tries_left} tries left.` : ""}`, true);
   }
 }
 
@@ -286,4 +340,4 @@ small{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overf
   bind() { this.shadowRoot.querySelector("ha-card").onclick = () => this._act({ tap_action: this._c.tap_action }); }
   getGridOptions() { return { columns: "full", rows: "auto" }; }
 }
-for (const [n, c] of [["wall-theme-picker", Picker], ["wall-clock-card", Clock], ["wall-nav-card", Nav], ["wall-dinner-card", Dinner], ["wall-people-card", People]]) if (!customElements.get(n)) customElements.define(n, c);
+for (const [n, c] of [["wall-theme-picker", Picker], ["wall-pin-pad", PinPad], ["wall-clock-card", Clock], ["wall-nav-card", Nav], ["wall-dinner-card", Dinner], ["wall-people-card", People]]) if (!customElements.get(n)) customElements.define(n, c);

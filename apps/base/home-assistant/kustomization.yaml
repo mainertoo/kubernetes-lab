@@ -54,6 +54,7 @@ configMapGenerator:
   - name: home-assistant-cc-wall-themes
     files:
       - __init__.py=./custom_components/wall_themes/__init__.py
+      - admin.py=./custom_components/wall_themes/admin.py
       - manifest.json=./custom_components/wall_themes/manifest.json
       - wall-themes.js=./custom_components/wall_themes/wall-themes.js
       - wall-pages.js=./custom_components/wall_themes/wall-pages.js
