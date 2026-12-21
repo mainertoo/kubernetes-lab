@@ -4,12 +4,14 @@
 
 cluster_name: staging
 
-# K3s version pinned for both install and upgrade. Phase 5 upgrade
-# from v1.34.5+k3s1 → v1.35.5+k3s1 on 2026-05-22 as the canary
-# before production. Rancher 2.14.1 supports K3s 1.33 through 1.35;
-# 1.36 is out but breaks Rancher's matrix until the next Rancher
-# release lands.
-k3s_version: "v1.35.5+k3s1"
+# K3s version pinned for both install and upgrade. Staging is the canary
+# before production.
+#   - v1.34.5 -> v1.35.5+k3s1 on 2026-05-22.
+#   - v1.35.5 -> v1.36.8+k3s1 on 2026-12-21: first K3s release whose containerd
+#     (2.3.8) carries the AppArmor profile fix for the kernel >= 7.0.0-42
+#     gosu/MariaDB hang. The 1.35 line stays on containerd 2.2.x and never
+#     gets it. Rancher 2.16.0 supports Kubernetes 1.35 through 1.37.
+k3s_version: "v1.36.8+k3s1"
 
 # Match production's disabled built-ins.
 k3s_disable:
