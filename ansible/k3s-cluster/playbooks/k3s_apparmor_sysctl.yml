@@ -1,0 +1,76 @@
+---
+# Stop Ubuntu's host AppArmor profiles from attaching to container processes.
+#
+# Run with:
+#   ansible-playbook -i ansible/k3s-cluster/inventory/production/dynamic.sh \
+#     ansible/k3s-cluster/playbooks/k3s_apparmor_sysctl.yml
+#
+# Ubuntu 26.04 ships kernel.apparmor_restrict_unprivileged_unconfined=1. From
+# kernel 7.0.0-41/42 on, that turns a container's profile change into a stack:
+# every container process runs as `cri-containerd.apparmor.d//&unconfined`
+# instead of plain `cri-containerd.apparmor.d`. Two things follow.
+#
+#   1. containerd's old default profile denied signals between the two halves of
+#      the stack: gosu spun at 100% CPU, mariadbd and postgres hung
+#      (LP#2172640). Fixed in containerd 2.3.8 (K3s v1.36.8+k3s1), once the node
+#      has been rebooted so the new profile is loaded.
+#   2. NOT fixed by containerd: the `unconfined` half behaves like any unconfined
+#      process, so on exec it picks up whatever HOST profile is attached to that
+#      binary's path. Ubuntu loads about 180 such profiles. On 2026-12-21 the
+#      host's `mosquitto` profile (/usr/sbin/mosquitto) attached to the Mosquitto
+#      container on the first production worker running 7.0.0-48 and denied
+#      `open /mosquitto/config/mosquitto.conf`: the broker crash-looped and took
+#      zigbee2mqtt down. `fusermount3`, `chromium` and `who` attached the same
+#      way. Any image whose binary shares a path with a host profile is exposed.
+#
+# With the sysctl at 0 there is no forced stack: containers run under plain
+# `cri-containerd.apparmor.d`, exactly as they did on kernel 7.0.0-38 and
+# before. What is given up is a restriction on unprivileged unconfined
+# processes changing their own confinement, which has little value on a
+# single-purpose K3s VM with no interactive users.
+#
+# Verified on staging (kernel 7.0.0-48, K3s v1.36.8) on 2026-12-21:
+#   sysctl=1: container label `cri-containerd.apparmor.d//&unconfined`,
+#             eclipse-mosquitto exits 3 "Unable to open config file".
+#   sysctl=0: container label `cri-containerd.apparmor.d`, mosquitto loads its
+#             config, `gosu mysql id` returns at once.
+#
+# NO DRAIN, no reboot, no k3s restart. The label is set when a container
+# starts, so already-running containers keep their stack until they restart;
+# everything started afterwards (and everything after a reboot) is plain.
+#
+# To check a node:
+#   sysctl kernel.apparmor_restrict_unprivileged_unconfined
+#   for p in /proc/[0-9]*; do cat $p/attr/current 2>/dev/null; done | sort | uniq -c
+#   dmesg | grep 'apparmor="DENIED"'      # look at profile="..."
+
+- name: Disable the forced AppArmor stack on K3s nodes
+  hosts: k3s_cluster
+  become: true
+  tasks:
+    - name: Persist kernel.apparmor_restrict_unprivileged_unconfined=0
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/90-k3s-apparmor-no-forced-stack.conf
+        content: |
+          # Managed by Ansible (ansible/k3s-cluster/playbooks/k3s_apparmor_sysctl.yml).
+          # Without this, host AppArmor profiles attach to container binaries by path.
+          kernel.apparmor_restrict_unprivileged_unconfined = 0
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Apply it now
+      ansible.builtin.command: sysctl -w kernel.apparmor_restrict_unprivileged_unconfined=0
+      register: _aa_sysctl
+      changed_when: false
+
+    - name: Confirm the running value and that the drop-in wins at boot
+      ansible.builtin.shell: |
+        set -e
+        test "$(sysctl -n kernel.apparmor_restrict_unprivileged_unconfined)" = "0"
+        # The last file to set the key is the one that applies at boot.
+        last=$(grep -ls 'apparmor_restrict_unprivileged_unconfined' /usr/lib/sysctl.d/*.conf /etc/sysctl.d/*.conf /etc/sysctl.conf 2>/dev/null | xargs -n1 basename | sort | tail -1)
+        test "$last" = "90-k3s-apparmor-no-forced-stack.conf" || { echo "a later sysctl file overrides the drop-in: $last"; exit 1; }
+      args:
+        executable: /bin/bash
+      changed_when: false

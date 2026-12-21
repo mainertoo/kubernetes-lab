@@ -150,3 +150,7 @@
 
 # Play 5: Mask the crash-looping serial-getty@ttyS0 (systemd 259.9 PID 1 wedge, 2026-10-31)
 - import_playbook: k3s_mask_serial_getty.yml
+
+# Play 6: No forced AppArmor stack, so host profiles do not attach to container
+# binaries (Mosquitto outage on kernel 7.0.0-48, 2026-12-21)
+- import_playbook: k3s_apparmor_sysctl.yml
