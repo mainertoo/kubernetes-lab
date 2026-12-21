@@ -11,8 +11,9 @@ cluster_name: mainertoo
 #     (2.3.8) carries the AppArmor profile fix for the kernel >= 7.0.0-42
 #     gosu/MariaDB hang. The fixed profile is only loaded at the next node
 #     boot (containerd does not replace a profile that is already in the
-#     kernel), so the kernel hold stays until each node has been rebooted
-#     on this version. Rancher 2.16.0 supports Kubernetes 1.35 through 1.37.
+#     kernel), so the kernel hold stayed until the nodes were rebooted
+#     on this version: hold released and all six nodes on 7.0.0-48 the
+#     same day (k3s_os_upgrade.yml -e kernel_hold=unhold). Rancher 2.16.0 supports Kubernetes 1.35 through 1.37.
 k3s_version: "v1.36.8+k3s1"
 
 # K3s built-ins to disable. We run Traefik via Helm and MetalLB
