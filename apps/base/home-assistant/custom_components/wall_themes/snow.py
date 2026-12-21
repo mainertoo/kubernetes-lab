@@ -2,7 +2,11 @@
 
 Sources, both public and fetched only when somebody looks or asks (at most once per half hour
 per mountain), for the household's own screens:
-- onthesnow.com: every mountain. Depth, new snow, lifts, runs, a week back and a week ahead.
+- onthesnow.com (North America) and onthesnow.co.uk (Europe, same pages): depth, new snow,
+  lifts, runs, a week back and a week ahead.
+- open-meteo.com, a free weather forecast API, for mountains neither site covers (WEATHER: Japan,
+  Korea, the southern hemisphere): snowfall a week back and a week ahead at mid-mountain
+  height. A forecast only: no depth, no lifts; the page and the voice answer say so.
 - mtnpowder.com, the feed some resorts publish for their own site (FEEDS): first-hand depth,
   lift by lift, conditions by elevation, road status and the resort's own words.
 
@@ -22,6 +26,7 @@ import json
 import logging
 import re
 import time
+import unicodedata
 from typing import Any
 
 import aiohttp
@@ -42,6 +47,8 @@ from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 
 _LOGGER = logging.getLogger(__name__)
 SITE = "https://www.onthesnow.com"
+SITES = (SITE, "https://www.onthesnow.co.uk")  # North America, then Europe; no mountain is on both
+METEO = "https://api.open-meteo.com/v1/forecast"
 FRESH = 1800  # seconds
 LIST_FRESH = 7 * 86400
 LIMIT = 24
@@ -66,6 +73,46 @@ FEEDS = {
     "washington/crystal-mountain-wa": 80,
     "colorado/arapahoe-basin-ski-area": 93,
 }
+# Mountains no report site covers: (name, region, latitude, longitude, base m, summit m).
+WEATHER = {
+    "japan/niseko-united": ("Niseko United", "Hokkaido, Japan", 42.86, 140.69, 255, 1308),
+    "japan/rusutsu": ("Rusutsu", "Hokkaido, Japan", 42.75, 140.90, 400, 994),
+    "japan/kiroro": ("Kiroro", "Hokkaido, Japan", 43.08, 140.99, 570, 1180),
+    "japan/furano": ("Furano", "Hokkaido, Japan", 43.33, 142.36, 245, 1074),
+    "japan/tomamu": ("Hoshino Resorts Tomamu", "Hokkaido, Japan", 43.06, 142.62, 540, 1239),
+    "japan/sapporo-teine": ("Sapporo Teine", "Hokkaido, Japan", 43.08, 141.20, 400, 1023),
+    "japan/asahidake": ("Asahidake", "Hokkaido, Japan", 43.66, 142.80, 1100, 1600),
+    "japan/hakuba-happo-one": ("Hakuba Happo-one", "Nagano, Japan", 36.70, 137.83, 760, 1831),
+    "japan/hakuba-47-goryu": ("Hakuba 47 and Goryu", "Nagano, Japan", 36.66, 137.82, 750, 1676),
+    "japan/nozawa-onsen": ("Nozawa Onsen", "Nagano, Japan", 36.92, 138.45, 565, 1650),
+    "japan/shiga-kogen": ("Shiga Kogen", "Nagano, Japan", 36.71, 138.50, 1340, 2307),
+    "japan/myoko-kogen": ("Myoko Kogen", "Niigata, Japan", 36.89, 138.17, 750, 1855),
+    "japan/naeba": ("Naeba", "Niigata, Japan", 36.80, 138.78, 900, 1789),
+    "japan/appi-kogen": ("Appi Kogen", "Iwate, Japan", 40.00, 140.96, 500, 1328),
+    "japan/zao-onsen": ("Zao Onsen", "Yamagata, Japan", 38.15, 140.43, 780, 1661),
+    "south-korea/yongpyong": ("Yongpyong", "Gangwon, South Korea", 37.64, 128.68, 700, 1458),
+    "new-zealand/coronet-peak": ("Coronet Peak", "Otago, New Zealand", -44.93, 168.73, 1168, 1649),
+    "new-zealand/the-remarkables": ("The Remarkables", "Otago, New Zealand", -45.05, 168.81, 1622, 1943),
+    "new-zealand/cardrona": ("Cardrona", "Otago, New Zealand", -44.87, 168.95, 1260, 1860),
+    "new-zealand/treble-cone": ("Treble Cone", "Otago, New Zealand", -44.63, 168.90, 1200, 1960),
+    "new-zealand/mt-hutt": ("Mt Hutt", "Canterbury, New Zealand", -43.47, 171.53, 1585, 2086),
+    "new-zealand/whakapapa": ("Whakapapa", "Ruapehu, New Zealand", -39.23, 175.56, 1630, 2300),
+    "australia/perisher": ("Perisher", "New South Wales, Australia", -36.40, 148.41, 1720, 2054),
+    "australia/thredbo": ("Thredbo", "New South Wales, Australia", -36.50, 148.31, 1365, 2037),
+    "australia/mt-buller": ("Mt Buller", "Victoria, Australia", -37.15, 146.44, 1390, 1805),
+    "australia/falls-creek": ("Falls Creek", "Victoria, Australia", -36.86, 147.28, 1500, 1780),
+    "chile/valle-nevado": ("Valle Nevado", "Santiago, Chile", -33.36, -70.25, 2805, 3670),
+    "chile/portillo": ("Portillo", "Valparaiso, Chile", -32.84, -70.13, 2580, 3310),
+    "chile/la-parva": ("La Parva", "Santiago, Chile", -33.33, -70.29, 2650, 3630),
+    "argentina/cerro-catedral": ("Cerro Catedral", "Rio Negro, Argentina", -41.17, -71.44, 1030, 2100),
+    "argentina/las-lenas": ("Las Lenas", "Mendoza, Argentina", -35.15, -70.08, 2240, 3430),
+    "argentina/chapelco": ("Chapelco", "Neuquen, Argentina", -40.16, -71.21, 1250, 1980),
+    "india/gulmarg": ("Gulmarg", "Kashmir, India", 34.05, 74.38, 2650, 3980),
+}
+# Open-Meteo weather codes in the page's sky words
+SKIES = {0: "SUN", 1: "MOSTLY_SUNNY", 2: "SLIGHTLY_CLOUDY", 3: "CLOUDY", 45: "FOG", 48: "FOG"}
+SKIES.update({c: "SNOW" for c in (71, 73, 75, 77, 85, 86)})
+SKIES.update({c: "RAIN" for c in (51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99)})
 # names people use that the list does not have; they win over a namesake
 ALSO = {"california/bear-mountain": "big bear", "california/snow-summit": "big bear"}
 SMALL = {"wa", "at", "of", "the", "ski", "area", "resort", "mountain", "mt", "snow", "in", "and"}
@@ -138,7 +185,58 @@ def pair(value: Any) -> dict[str, Any]:
     return {"open": value.get("open"), "total": value.get("total") or None}
 
 
-def parse_page(page: str, mountain: str) -> dict[str, Any]:
+def parse_weather(data: dict[str, Any], mountain: str) -> dict[str, Any]:
+    """A forecast-only report from Open-Meteo, for a mountain without a report site."""
+    name, region, *_ = WEATHER[mountain]
+    hourly, daily = data["hourly"], data["daily"]
+    now = data["current"]["time"][:13]  # the mountain's own clock, to the hour
+    falls = [(t, num(v) or 0) for t, v in zip(hourly["time"], hourly["snowfall"])]
+    past = [v for t, v in falls if t[:13] <= now]
+    today = now[:10]
+    days = []
+    for i, when in enumerate(daily["time"]):
+        hours = [v for t, v in falls if t[:10] == when]
+        fell = sum(v for t, v in falls if t[:10] == when and t[:13] <= now)
+        days.append(
+            {
+                "date": when,
+                "snow": round(fell if when == today else sum(hours), 1),
+                "hi": num(daily["temperature_2m_max"][i]),
+                "lo": num(daily["temperature_2m_min"][i]),
+                "sky": SKIES.get(daily["weather_code"][i]),
+                "gust": num(daily["wind_gusts_10m_max"][i]),
+                "ahead": when > today,
+                "expected": round(sum(hours) - fell, 1) if when == today else None,
+            }
+        )
+    return {
+        "id": mountain,
+        "name": name,
+        "region": region,
+        "updated": dt_util.utcnow().isoformat(timespec="seconds"),
+        "open": None,
+        "opening": None,
+        "closing": None,
+        "depth": {"base": None, "mid": None, "summit": None},
+        "new": {f"d{n}": round(sum(past[-24 * n :]), 1) for n in (1, 2, 3)},
+        "season": None,
+        "lifts": {"open": None, "total": None},
+        "runs": {"open": None, "total": None},
+        "acres": {"open": None, "total": None},
+        "days": days,
+        "zones": [],
+        "lift_list": [],
+        "roads": [],
+        "surface": None,
+        "words": None,
+        "link": "https://open-meteo.com/",
+        "source": "the Open-Meteo weather forecast",
+        "forecast_only": True,
+        "today": today,  # the mountain's own date (Japan is a day ahead of California)
+    }
+
+
+def parse_page(page: str, mountain: str, site: str = SITE) -> dict[str, Any]:
     """Read one mountain's report from its OnTheSnow page."""
     rows, slug = page_rows(page), mountain.split("/")[1]
     keys = ("slug", "snow", "lifts", "runs", "status", "updatedAt", "weather", "forecast")
@@ -191,7 +289,7 @@ def parse_page(page: str, mountain: str) -> dict[str, Any]:
         "roads": [],
         "surface": None,
         "words": None,
-        "link": f"{SITE}/{mountain}/skireport",
+        "link": f"{site}/{mountain}/skireport",
         "source": "OnTheSnow",
     }
 
@@ -257,8 +355,10 @@ def pretty(slug: str) -> str:
 
 
 def words_of(value: str) -> list[str]:
-    """Split into lower-case words, without punctuation."""
-    return re.sub(r"[^a-z0-9]+", " ", value.lower().replace("'", "")).split()
+    """Split into lower-case words, without punctuation or accents; ue/oe/ae count as u/o/a (Kitzbuehel)."""
+    value = unicodedata.normalize("NFKD", value.lower()).encode("ascii", "ignore").decode()
+    value = re.sub(r"[^a-z0-9]+", " ", value.replace("'", ""))
+    return re.sub(r"([aou])e", r"\1", value).split()
 
 
 def match(query: str, mountains: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -275,6 +375,11 @@ def match(query: str, mountains: list[dict[str, Any]]) -> list[dict[str, Any]]:
         hits = sum(w in name for w in asked) + any(n.startswith(needed[0]) for n in name[:1])
         hits += 2 if also and all(w in also for w in needed) else 0
         found.append((-hits, len(set(name)), order, row))
+    if not found and len("".join(needed)) >= 4:  # "val d isere" for val-disere: compare without spaces
+        joined = "".join(needed)
+        for order, row in enumerate(mountains):
+            if joined in "".join(words_of(f"{row['name']} {row['id'].split('/')[1]}")):
+                found.append((0, len(row["name"]), order, row))
     return [f[3] for f in sorted(found, key=lambda f: f[:3])]
 
 
@@ -291,6 +396,7 @@ class Snow:
         self._tried: dict[str, float] = {}
         self._locks: dict[str, asyncio.Lock] = {}
         self._all: tuple[float, list[dict[str, Any]]] = (0, [])
+        self._site: dict[str, str] = {}
         self._listeners: set[CALLBACK_TYPE] = set()
 
     async def async_load(self) -> None:
@@ -325,14 +431,45 @@ class Snow:
         """Every mountain that can be added (refreshed weekly)."""
         at, rows = self._all
         if not rows or time.time() - at > LIST_FRESH:
-            page = await self._get(f"{SITE}/sitemap_website.xml")
-            ids = sorted(set(re.findall(rf"<loc>{SITE}/([a-z0-9-]+/[a-z0-9-]+)/skireport</loc>", page)))
-            if ids:
+            pages = await asyncio.gather(*(self._get(f"{site}/sitemap_website.xml") for site in SITES), return_exceptions=True)
+            found: dict[str, str] = {}
+            for site, page in zip(SITES, pages):
+                if isinstance(page, BaseException):
+                    _LOGGER.warning("No list of mountains from %s: %r", site, page)
+                    continue
+                for i in re.findall(rf"<loc>{re.escape(site)}/([a-z0-9-]+/[a-z0-9-]+)/skireport</loc>", page):
+                    found.setdefault(i, site)
+            if not found and not rows:
+                raise aiohttp.ClientError("no list of mountains")
+            if found:
+                self._site = found
                 rows = [
-                    {"id": i, "name": pretty(i.split("/")[1]), "region": pretty(i.split("/")[0])} for i in ids
-                ]
+                    {"id": i, "name": pretty(i.split("/")[1]), "region": pretty(i.split("/")[0])} for i in sorted(found)
+                ] + [{"id": i, "name": w[0], "region": w[1], "forecast_only": True} for i, w in WEATHER.items()]
                 self._all = (time.time(), rows)
         return rows
+
+    async def _read(self, mountain: str) -> dict[str, Any]:
+        """Read one mountain from wherever it is reported."""
+        if mountain in WEATHER:
+            _, _, lat, lon, base, top = WEATHER[mountain]
+            query = {
+                "latitude": lat, "longitude": lon, "elevation": round((base + top) / 2), "timezone": "auto",
+                "past_days": 7, "forecast_days": 8, "hourly": "snowfall", "current": "temperature_2m",
+                "daily": "snowfall_sum,temperature_2m_max,temperature_2m_min,weather_code,wind_gusts_10m_max",
+            }
+            session = async_get_clientsession(self.hass)
+            async with session.get(METEO, params=query, timeout=TIMEOUT, headers=HEADERS) as response:
+                response.raise_for_status()
+                return parse_weather(await response.json(), mountain)
+        if mountain not in self._site:
+            try:
+                await self.async_all()
+            except (aiohttp.ClientError, TimeoutError):
+                pass
+        site = self._site.get(mountain, SITE)
+        page = await self._get(f"{site}/{mountain}/skireport")
+        return await self.hass.async_add_executor_job(parse_page, page, mountain, site)
 
     async def async_report(self, mountain: str) -> dict[str, Any]:
         """Return a report, read again when it is older than half an hour."""
@@ -342,8 +479,7 @@ class Snow:
                 return report
             self._tried[mountain] = time.time()
             try:
-                page = await self._get(f"{SITE}/{mountain}/skireport")
-                new = await self.hass.async_add_executor_job(parse_page, page, mountain)
+                new = await self._read(mountain)
             except (aiohttp.ClientError, TimeoutError, SnowError, ValueError, LookupError, TypeError, AttributeError) as err:
                 _LOGGER.warning("No snow report for %s: %r", mountain, err)
                 self._tried[mountain] = time.time() - FRESH + 120  # try again in two minutes
@@ -412,7 +548,7 @@ def spoken(report: dict[str, Any], us: bool) -> dict[str, Any]:
     def speed(kph: float) -> str:
         return f"{round(kph / 1.609)} mph" if us else f"{round(kph)} km/h"
 
-    today = dt_util.now().date()
+    today = date.fromisoformat(report["today"]) if report.get("today") else dt_util.now().date()
     out: dict[str, Any] = {"mountain": f"{report['name']}, {report['region']}".strip(", ")}
     updated = dt_util.parse_datetime(report["updated"]) if report["updated"] else None
     if updated:
@@ -432,6 +568,12 @@ def spoken(report: dict[str, Any], us: bool) -> dict[str, Any]:
     names = {"base": "at the base", "mid": "mid-mountain", "summit": "at the summit"}
     depths = [f"{depth(v)} {names[k]}" for k, v in report["depth"].items() if v is not None]
     out["snow_depth"] = ", ".join(depths) or "not reported"
+    if report.get("forecast_only"):
+        out["note"] = (
+            "No resort report is available for this mountain: this is a weather forecast for mid-mountain, "
+            "so there is no snow depth and no lift or open status. Say so."
+        )
+        out["snow_depth"] = "not available"
     for key, name in (("d1", "new_snow_last_24_hours"), ("d2", "new_snow_last_48_hours"), ("d3", "new_snow_last_72_hours")):
         out[name] = depth(report["new"][key]) or "not reported"
     if report["season"]:
