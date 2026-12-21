@@ -106,10 +106,10 @@ spec:
             env:
               TZ: America/Los_Angeles
               # The image's entrypoint starts as root, fixes /config ownership,
-              # then drops to PUID/PGID with gosu. (On staging, Ubuntu kernel
-              # 7.0.0-42+ makes that gosu hang — LP#2172640; production is held
-              # on 7.0.0-38, so no AppArmor workaround here. Revisit if the
-              # kernel hold is lifted before K3s ships the containerd fix.)
+              # then drops to PUID/PGID with gosu. (gosu hung on Ubuntu kernel
+              # 7.0.0-42+ until K3s v1.36.8 shipped the containerd AppArmor
+              # fix, LP#2172640. Production has run that kernel line since
+              # 2026-12-21 with no workaround needed here.)
               PUID: "1000"
               PGID: "1000"
             # Memory grows with the library: every added author brings its full

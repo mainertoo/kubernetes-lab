@@ -33,6 +33,8 @@
     # the kernel meta-packages, which also stops unattended-upgrades pulling
     # one in); -e kernel_hold=unhold releases it. Default: leave holds as-is.
     # Used 2026-10-29: Ubuntu kernel 7.0.0-42 makes gosu spin forever.
+    # Released 2026-12-21 after K3s v1.36.8 (containerd 2.3.8) fixed it; no
+    # hold is in place on either cluster now.
     kernel_hold: ""
     kernel_meta_packages:
       - linux-generic
