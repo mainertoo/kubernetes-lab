@@ -164,19 +164,19 @@ class Picker extends HTMLElement {
 :host{position:fixed;inset:0;z-index:9;font-family:var(--wt-font);color:var(--wt-text)}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;border:0;cursor:pointer;text-align:left}button:focus-visible{outline:3px solid var(--wt-accent);outline-offset:3px}
 #bg{position:absolute;inset:0}
-#p{position:absolute;right:24px;top:24px;bottom:24px;width:min(440px,calc(100% - 48px));padding:24px;border-radius:30px;background:var(--wt-solid);box-shadow:0 20px 70px rgba(0,0,0,.4);overflow-y:auto}
+#p{position:absolute;right:24px;top:24px;bottom:24px;width:min(880px,calc(100% - 48px));padding:24px;border-radius:30px;background:var(--wt-solid);box-shadow:0 20px 70px rgba(0,0,0,.4);overflow-y:auto}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}h2{margin:0;font-size:30px;font-weight:var(--wt-weight)}
 #x{width:52px;height:52px;border-radius:50%;background:var(--wt-track);display:grid;place-items:center}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;border-radius:20px;background:var(--wt-track);margin-bottom:20px}
 .seg button{height:54px;border-radius:15px;background:transparent;font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}.seg .on{background:var(--wt-button);color:var(--wt-button-text)}
-.t{display:block;width:100%;padding:12px;margin-bottom:14px;border-radius:24px;background:var(--wt-column);border:3px solid transparent}.t.on{border-color:var(--wt-accent)}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}.t{display:block;width:100%;padding:12px;border-radius:24px;background:var(--wt-column);border:3px solid transparent}.t.on{border-color:var(--wt-accent)}
 .t strong{display:flex;justify-content:space-between;align-items:center;font-size:21px;margin:10px 6px 2px}.t small{display:block;font-size:16px;color:var(--wt-muted);margin:0 6px 2px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.m{border-radius:15px;padding:10px;overflow:hidden}.m b{font-size:15px}.m .r{display:flex;gap:5px;margin:7px 0}
 .c{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;height:62px}.c span{display:flex;align-items:flex-start;padding:4px;border-radius:5px}
 p{font-size:16px;color:var(--wt-muted);margin:4px 6px 0}</style><div id="bg"></div>
 <div id="p" role="dialog" aria-label="Themes"><header><h2>Themes</h2><button id="x" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button></header>
 <div class="seg">${[["Auto", "mdi:theme-light-dark"], ["Day", "mdi:weather-sunny"], ["Night", "mdi:weather-night"]].map(([m, i]) => `<button data-m="${m}" class="${m === mode ? "on" : ""}" aria-pressed="${m === mode}"><ha-icon icon="${i}"></ha-icon>${m}</button>`).join("")}</div>
-${W.themes.map((t) => `<button class="t ${t.id === theme.id ? "on" : ""}" data-t="${esc(t.id)}" aria-pressed="${t.id === theme.id}"><div class="pair">${this.mini(t, "day")}${this.mini(t, "night")}</div><strong>${esc(t.name)}${t.id === theme.id ? '<ha-icon icon="mdi:check-circle"></ha-icon>' : ""}</strong><small>${esc(t.description)}</small></button>`).join("")}
+<div class="g">${W.themes.map((t) => `<button class="t ${t.id === theme.id ? "on" : ""}" data-t="${esc(t.id)}" aria-pressed="${t.id === theme.id}"><div class="pair">${this.mini(t, "day")}${this.mini(t, "night")}</div><strong>${esc(t.name)}${t.id === theme.id ? '<ha-icon icon="mdi:check-circle"></ha-icon>' : ""}</strong><small>${esc(t.description)}</small></button>`).join("")}</div>
 <p>Auto switches at sunrise and sunset. Every screen showing this dashboard follows your choice.</p></div>`;
     const $ = (q) => this.shadowRoot.querySelectorAll(q);
     $("#bg, #x").forEach((e) => (e.onclick = this._bye));
