@@ -9,7 +9,7 @@ Apple's HEIC photos (and other formats browsers cannot show) resolve to Immich's
 through the Immich integration's own /immich/... view; photos browsers can show, and videos, keep
 the Immich integration's full-size address. No Immich key or address reaches the browser.
 
-WebSocket commands (any logged-in user): wall_photos/albums, wall_photos/set.
+WebSocket commands (any logged-in user): wall_photos/albums, wall_photos/set (needs the wall PIN).
 """
 
 from __future__ import annotations
@@ -24,6 +24,8 @@ from homeassistant.components.media_player import BrowseError, MediaClass
 from homeassistant.components.media_source import BrowseMediaSource, MediaSource, MediaSourceItem, PlayMedia, Unresolvable
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.storage import Store
+
+from .admin import allowed
 
 _LOGGER = logging.getLogger(__name__)
 DOMAIN = "wall_themes"
@@ -133,6 +135,8 @@ async def async_setup_photos(hass: HomeAssistant) -> None:
     @websocket_api.websocket_command({vol.Required("type"): "wall_photos/set", vol.Required("albums"): [str]})
     @callback
     def ws_set(hass, connection, msg) -> None:
+        if not allowed(hass, connection, msg["id"]):
+            return
         picks.set(msg["albums"])
         connection.send_result(msg["id"])
 

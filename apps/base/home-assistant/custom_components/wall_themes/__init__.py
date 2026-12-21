@@ -7,6 +7,7 @@
 - /wall_themes/wall-snow.js     Snow page (dashboard resource)
 - /wall_themes/wall-fitness.js  Fitness page: Apple Watch rings from the iPhone app's Apple Health sensors (dashboard resource);
   workouts arrive from Health Auto Export at a webhook (fitness.py)
+- admin.py: the wall PIN ("sudo" for editing chores, deleting events, Snow and album lists)
 - media-source://wall_themes       the slideshow's photos: the Immich albums picked in the Themes panel (media_source.py)
 - wall_clock/* WebSocket API    cities, alarms and timers behind it (clock.py)
 - wall_music/* WebSocket API    song lists and queue editing for the Music page (music.py)
@@ -33,6 +34,7 @@ from aiohttp import web
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.core import HomeAssistant
 
+from .admin import async_setup_admin
 from .clock import async_setup_clock
 from .fitness import async_setup_fitness
 from .media_source import async_setup_photos
@@ -89,6 +91,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         [StaticPathConfig(f"/wall_themes/{name}", str(HERE / name), False) for name in names]
     )
     hass.http.register_view(WallThemesView(hass))
+    await async_setup_admin(hass)
     await async_setup_clock(hass)
     async_setup_music(hass)
     await async_setup_snow(hass, DOMAIN)

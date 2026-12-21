@@ -118,7 +118,8 @@ ${!e.p.readonly && e.uid ? `<div class="bar" style="margin-top:22px"><button cla
   }
   async on_del(_, b) {
     if (!this._sure(b, "Tap again to delete")) return; const e = this._open;
-    if (await this._do(this._h.callWS({ type: "calendar/event/delete", entity_id: e.p.calendar, uid: e.uid, ...(e.recurrence_id ? { recurrence_id: e.recurrence_id } : {}) }), "Deleted")) { this._close(); this._load(); }
+    if (!(await window.wallPin?.ask("delete an event"))) return;
+    if (await this._do(this._h.callWS({ type: "wall_admin/calendar_delete", entity_id: e.p.calendar, uid: e.uid, ...(e.recurrence_id ? { recurrence_id: e.recurrence_id } : {}) }), "Deleted")) { this._close(); this._load(); }
   }
   on_slot({ i, h }, b, ev) { const px = parseFloat(this.$("#tl").style.getPropertyValue("--h")); this._form(Number(i), Number(h) + Math.floor(((ev.clientY - b.getBoundingClientRect().top) / b.getBoundingClientRect().height * b.offsetHeight / px) * 2) / 2); }
   on_add() { this._form(0, this._d === iso(new Date()) ? Math.min(22, new Date().getHours() + 1) : 9); }
@@ -404,12 +405,14 @@ class Leaders extends Page {
 .x{flex:1;min-width:0}.x b{font-size:21px}.x em{float:right;font-style:normal;font-size:24px;font-weight:800}.x small{display:block;font-size:16px}u{display:block;height:8px;margin:7px 0 5px;border-radius:9px;background:var(--wt-track,rgba(128,128,128,.3));overflow:hidden}u s{display:block;height:100%;border-radius:9px;background:var(--c)}
 .t{display:flex;width:100%;align-items:center;gap:12px;min-height:62px;padding:8px 16px;margin-bottom:8px;border-radius:18px;background:var(--wt-column,rgba(128,128,128,.14));text-align:left}.t b{flex:1;font-size:19px;min-width:0;overflow-wrap:anywhere}.t small{font-size:16px}.t em{font-style:normal;font-weight:800;font-size:18px;min-width:74px;text-align:right}
 #box label{display:block;margin:16px 0 8px;font-size:17px;font-weight:700;color:var(--wt-muted)}#box input{width:100%}#pv{min-width:120px;text-align:center;font-size:34px;font-weight:800}.bar .btn.st{font-size:26px;width:60px;height:60px;border-radius:30px}`; }
-  frame() { return `<ha-card><div class="bar"><h2>Leaderboard</h2><small class="sp" id="sub"></small>${this._h.user?.is_admin ? `<button class="btn" data-a="all">${icon("pencil")}Edit chores</button>` : ""}</div><div id="ld"></div></ha-card>`; }
+  frame() { return `<ha-card><div class="bar"><h2>Leaderboard</h2><small class="sp" id="sub"></small><span id="pin"></span><button class="btn" data-a="all">${icon("pencil")}Edit chores</button></div><div id="ld"></div></ha-card>`; }
   start() { this._k = null; this.tick(); }
   _a() { return this._h.states[this._c.entity]?.attributes || {}; }
   _open() { const x = this._c.exclude_labels || []; return (this._a().tasks || []).filter((t) => !(t.labels || []).some((l) => x.includes(l.name ?? l))); }
   _who(id) { return this._c.people.find((p) => p.id === id)?.name || "Anyone"; }
   tick() {
+    const pin = this._h.user?.is_admin ? "" : this._h.states["binary_sensor.wall_pin_unlocked"]?.state === "on" ? `<button class="btn" data-a="lockpin">${icon("lock-open-variant")}Lock</button>` : `<button class="btn" data-a="unlock" title="Unlock to add chores">${icon("lock")}Grown-ups</button>`;
+    if (pin !== this._pin) { this._pin = pin; this.$("#pin").innerHTML = pin; }
     const end = new Date(); end.setHours(24, 0, 0, 0); const a = this._a(), open = this._open();
     const ps = this._c.people.map((p) => ({ ...p, pts: Math.round(Number(this._h.states[p.points]?.state) || 0), n: (a.completed_tasks || []).filter((t) => t.completed_by === p.id).length,
       left: open.filter((t) => t.assigned_to === p.id && (!t.next_due_date || new Date(t.next_due_date) <= end)).reduce((s, t) => s + (t.points || 0), 0) })).sort((x, y) => y.pts - x.pts);
@@ -419,14 +422,17 @@ class Leaders extends Page {
     this.$("#ld").innerHTML = ps.map((p) => { const r = 1 + ps.filter((q) => q.pts > p.pts).length;
       return `<div class="p r${top ? r : 0}" style="--c:${esc(p.color)}"><i>${esc(p.name[0])}${top ? `<span>${r}</span>` : ""}</i><div class="x"><em>${p.pts}</em><b>${esc(p.name)}</b><u><s style="width:${top ? (p.pts / top) * 100 : 0}%"></s></u><small>${p.n} done this week${p.left ? ` · ${p.left} to earn today` : ""}</small></div></div>`; }).join("");
   }
-  on_all() {
+  on_unlock() { window.wallPin?.ask("add and edit chores"); }
+  on_lockpin() { window.wallPin?.lock(); }
+  async on_all() {
+    if (!(await window.wallPin?.ask("edit chores"))) return;
     const l = this._open().sort((x, y) => (x.assigned_to ?? 99) - (y.assigned_to ?? 99) || x.name.localeCompare(y.name));
     this._sheet(`<header><h2>Edit chores</h2>${X}</header>${l.map((t) => `<button class="t" data-a="edit" data-id="${t.task_id}"><b>${esc(t.name)}</b><small>${esc(this._who(t.assigned_to))}</small><em>${t.points || 0} pts</em></button>`).join("") || `<div class="msg">No chores yet.</div>`}`);
   }
   on_edit({ id }) {
     const t = this._open().find((x) => x.task_id === Number(id)); if (!t) return;
     this._e = { id: t.task_id, pts: t.points || 0, who: t.assigned_to ?? null, name: t.name, old: { pts: t.points || 0, who: t.assigned_to ?? null, name: t.name } };
-    this._sheet(`<header><h2>Edit chore</h2>${X}</header><label for="nm">Name</label><input type="text" id="nm" value="${esc(t.name)}"><label>Points</label><div class="bar"><button class="btn st" data-a="add" data-n="-1" aria-label="One less">−</button><span id="pv">${this._e.pts}</span><button class="btn st" data-a="add" data-n="1" aria-label="One more">+</button>${[0, 5, 10, 15, 20].map((n) => `<button class="btn" data-a="set" data-n="${n}">${n}</button>`).join("")}</div><label>Who does it</label><div class="bar" id="wh"></div><div class="bar" style="margin-top:26px"><button class="btn" data-a="all">${icon("arrow-left")}All chores</button><span class="sp"></span><button class="btn main" data-a="save">Save</button></div>`);
+    this._sheet(`<header><h2>Edit chore</h2>${X}</header><label for="nm">Name</label><input type="text" id="nm" value="${esc(t.name)}"><label>Points</label><div class="bar"><button class="btn st" data-a="add" data-n="-1" aria-label="One less">−</button><span id="pv">${this._e.pts}</span><button class="btn st" data-a="add" data-n="1" aria-label="One more">+</button>${[0, 5, 10, 15, 20].map((n) => `<button class="btn" data-a="set" data-n="${n}">${n}</button>`).join("")}</div><label>Who does it</label><div class="bar" id="wh"></div><div class="bar" style="margin-top:26px"><button class="btn" data-a="all">${icon("arrow-left")}All chores</button><button class="btn" data-a="deltask">${icon("delete")}Delete</button><span class="sp"></span><button class="btn main" data-a="save">Save</button></div>`);
     this._people();
   }
   _people() { this.$("#wh").innerHTML = [...this._c.people, { id: null, name: "Anyone" }].map((p) => `<button class="btn ${p.id === this._e.who ? "on" : ""}" data-a="who" data-id="${p.id ?? ""}" aria-pressed="${p.id === this._e.who}">${esc(p.name)}</button>`).join(""); }
@@ -437,9 +443,11 @@ class Leaders extends Page {
     const e = this._e, name = this.$("#nm").value.trim(), d = {};
     if (name && name !== e.old.name) d.name = name; if (e.pts !== e.old.pts) d.points = e.pts; if (e.who !== e.old.who) d.assigned_to = e.who;
     if (!Object.keys(d).length) return this._close();
-    b.disabled = true; const r = await this._do(this._h.callService("donetick", "update_task", { task_id: e.id, config_entry_id: this._a().config_entry_id, ...d }), "Saved"); b.disabled = false;
+    b.disabled = true; const r = await this._do(this._admin("update_task", { task_id: e.id, config_entry_id: this._a().config_entry_id, ...d }), "Saved"); b.disabled = false;
     if (r) this._close();
   }
+  _admin(service, data) { return this._h.connection.sendMessagePromise({ type: "wall_admin/call", domain: "donetick", service, data }); }   // checked against the wall PIN by the server
+  async on_deltask(_, b) { if (!this._sure(b, "Tap again to delete")) return; if (await this._do(this._admin("delete_task", { task_id: this._e.id, config_entry_id: this._a().config_entry_id }), "Deleted")) this.on_all(); }
 }
 
 /* ---------- taps on the Family page's other cards ----------
