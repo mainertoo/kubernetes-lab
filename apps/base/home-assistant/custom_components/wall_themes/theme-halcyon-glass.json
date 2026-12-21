@@ -2,7 +2,7 @@
   "id": "halcyon-glass",
   "name": "Halcyon Glass",
   "order": 108,
-  "description": "frosted panels over coloured light",
+  "description": "Frosted panels over coloured light",
   "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
   "font": {
     "family": "Inter",

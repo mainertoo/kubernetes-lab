@@ -25,7 +25,7 @@ for order, (full, t) in enumerate(d.items()):
     n = full.replace('Halcyon ', ''); desc, weight, ev, colour, lines = INFO[n]
     fam = re.match(r'\s*"([^"]+)"', t['halcyon-font']); fam = fam.group(1) if fam and fam.group(1) in FONTS else 'Inter'
     r = float(t['halcyon-round']); px = lambda v: f'{round(v * r)}px'
-    out = {'id': 'halcyon-' + n.lower(), 'name': 'Halcyon ' + n, 'order': 100 + order, 'description': desc,
+    out = {'id': 'halcyon-' + n.lower(), 'name': 'Halcyon ' + n, 'order': 100 + order, 'description': desc[0].upper() + desc[1:],
            'credit': 'Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon',
            'font': {'family': fam, 'url': GF.format(fam.replace(' ', '+'), FONTS[fam])},
            'shape': {'radius': px(22), 'button_radius': px(999) if r >= 1 else px(14), 'icon_radius': '50%' if r >= .8 else px(12),

@@ -2,7 +2,7 @@
   "id": "halcyon-monochrome",
   "name": "Halcyon Monochrome",
   "order": 109,
-  "description": "black, white and greys only",
+  "description": "Black, white and greys only",
   "credit": "Colours and shapes from Halcyon by M1ck0 (MIT licence), github.com/M1ck0/halcyon",
   "font": {
     "family": "Inter",
