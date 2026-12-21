@@ -4,12 +4,16 @@
 
 cluster_name: mainertoo
 
-# K3s version pinned for both install and upgrade. Phase 5b of the
-# two-cluster restoration bumps production from v1.34.5+k3s1 →
-# v1.35.5+k3s1 on 2026-05-22, after staging successfully ran the
-# same upgrade and soaked. Rancher 2.14.1 still tops at 1.35; 1.36
-# is out but breaks Rancher's matrix.
-k3s_version: "v1.35.5+k3s1"
+# K3s version pinned for both install and upgrade. Staging runs each
+# upgrade first as the canary.
+#   - v1.34.5 -> v1.35.5+k3s1 on 2026-05-22.
+#   - v1.35.5 -> v1.36.8+k3s1 on 2026-12-21: first K3s release whose containerd
+#     (2.3.8) carries the AppArmor profile fix for the kernel >= 7.0.0-42
+#     gosu/MariaDB hang. The fixed profile is only loaded at the next node
+#     boot (containerd does not replace a profile that is already in the
+#     kernel), so the kernel hold stays until each node has been rebooted
+#     on this version. Rancher 2.16.0 supports Kubernetes 1.35 through 1.37.
+k3s_version: "v1.36.8+k3s1"
 
 # K3s built-ins to disable. We run Traefik via Helm and MetalLB
 # for service LoadBalancers.
