@@ -81,13 +81,14 @@ spec:
                     - PodsWithLocalStorage
             - name: LowNodeUtilization
               args:
-                # Pod-count balancing only. CPU/memory imbalance is rare
-                # and the scheduler already optimizes for those at create
-                # time.
-                # Underutilized: <50% of node max-pods (≈55 of 110)
-                # Overutilized:  >60% of node max-pods (≈66 of 110)
+                # Pod count + memory requests (memory added 2026-12-21, see
+                # below: the scheduler did NOT keep memory balanced at create
+                # time).
+                # History of the old fixed (absolute) pod thresholds below;
+                # the current deviation rule also catches every distribution
+                # listed here (e.g. 86 / 47 / 77: average 70, 47 under, 86 over).
                 #
-                # Two real worker distributions this is sized for:
+                # Two real worker distributions the fixed thresholds were sized for:
                 #   Phase 5b upgrade (2026-05-22):     105 /  62 /  10
                 #   First-run observation (17:45):      91 /  57 /  38
                 # 40/60 catches both: in each case one worker is over the
@@ -117,11 +118,29 @@ spec:
                   exclude:
                     - kube-system
                     - kube-prometheus-stack
+                #
+                # 2026-12-21: switched to deviation thresholds and added memory.
+                # Fixed cut-offs kept going stale: at 58 / 81 / 51 % pods
+                # (worker-1/2/3) with worker-2 at 95 % of its memory REQUESTED
+                # (vs 47 / 56 %) no worker was under 50 %, so every run logged
+                # "No node is underutilized" while worker-2 ran out of page
+                # cache (NodeMemoryMajorPagesFaults, containerd 53 M major
+                # faults). With useDeviationThresholds the numbers are
+                # percentage points around the worker average:
+                #   underutilized = EVERY listed resource < average - 5
+                #   overutilized  = ANY listed resource  > average + 10
+                # On the numbers above (averages pods 63, memory 66) that makes
+                # worker-1 and worker-3 under and worker-2 over. Memory here is
+                # the sum of pod requests (what the scheduler sees), not actual
+                # use. Pods pinned to worker-2 (home-assistant & co) are left
+                # alone by nodeFit, since they fit nowhere else.
                 thresholds:
-                  pods: 50
+                  pods: 5
+                  memory: 5
                 targetThresholds:
-                  pods: 60
-                useDeviationThresholds: false
+                  pods: 10
+                  memory: 10
+                useDeviationThresholds: true
           plugins:
             balance:
               enabled:
