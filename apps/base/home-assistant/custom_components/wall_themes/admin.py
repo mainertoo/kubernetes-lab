@@ -1,14 +1,14 @@
 """The wall's PIN: a short "sudo" for grown-up actions on the family wall.
 
 The wall signs in as an ordinary (non-admin) Home Assistant user. Actions behind the PIN only run
-here, on the server, while that user is unlocked: editing chores (Donetick update/delete/create),
+here, on the server, while that user is unlocked: editing and deleting chores (Donetick),
 deleting calendar events, changing the Snow mountains and the slideshow's albums. A correct PIN
 unlocks the user for UNLOCK_S seconds (each protected action extends it). Home Assistant admins are
 always unlocked and set the PIN. Five wrong PINs lock the pad for LOCKOUT_S seconds.
 
 The PIN is kept only as a PBKDF2 hash with its salt in .storage/wall_admin (never in git).
-binary_sensor.wall_pin_unlocked is on while a wall user is unlocked; the dashboard uses it to show
-cards that cannot ask for the PIN themselves (Donetick's "Add a chore" card).
+binary_sensor.wall_pin_unlocked is on while a wall user is unlocked (drives the Leaderboard's
+Grown-ups / Lock button). Adding a chore stays open on purpose.
 
 Limit: a user who can send Home Assistant commands directly could still call those services with
 the wall's login. This guards the touch screen, not the account.
@@ -38,7 +38,7 @@ TRIES = 5
 SENSOR = "binary_sensor.wall_pin_unlocked"
 ROUNDS = 200_000
 # Services the wall may call through wall_admin/call, and only while unlocked.
-ALLOWED = {("donetick", "update_task"), ("donetick", "delete_task"), ("donetick", "create_task")}
+ALLOWED = {("donetick", "update_task"), ("donetick", "delete_task")}
 DATA = "wall_admin"
 
 
