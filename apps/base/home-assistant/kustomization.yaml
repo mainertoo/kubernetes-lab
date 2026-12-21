@@ -60,6 +60,7 @@ configMapGenerator:
       - wall-family.js=./custom_components/wall_themes/wall-family.js
       - wall-time.js=./custom_components/wall_themes/wall-time.js
       - wall-snow.js=./custom_components/wall_themes/wall-snow.js
+      - wall-fitness.js=./custom_components/wall_themes/wall-fitness.js
       - clock.py=./custom_components/wall_themes/clock.py
       - music.py=./custom_components/wall_themes/music.py
       - snow.py=./custom_components/wall_themes/snow.py
