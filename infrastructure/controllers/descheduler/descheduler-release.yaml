@@ -127,16 +127,24 @@ spec:
                 # cache (NodeMemoryMajorPagesFaults, containerd 53 M major
                 # faults). With useDeviationThresholds the numbers are
                 # percentage points around the worker average:
-                #   underutilized = EVERY listed resource < average - 5
+                #   underutilized = EVERY listed resource < average - 0 (was 5)
                 #   overutilized  = ANY listed resource  > average + 10
                 # On the numbers above (averages pods 63, memory 66) that makes
                 # worker-1 and worker-3 under and worker-2 over. Memory here is
                 # the sum of pod requests (what the scheduler sees), not actual
                 # use. Pods pinned to worker-2 (home-assistant & co) are left
                 # alone by nodeFit, since they fit nowhere else.
+                #
+                # 2026-12-21 (later): underutilized band 5 -> 0. After the first
+                # run moved 3 pods, worker-1 sat at 59 % pods against a cut-off
+                # of 58.94 and worker-3 at 61 % memory against 61.01, so 8 runs
+                # in a row found no receiver while worker-2 stayed at 96 %
+                # memory requested. Now any worker below the average on both
+                # resources can receive; the 0..+10 gap plus 3 evictions per
+                # node per run keeps pods from bouncing back and forth.
                 thresholds:
-                  pods: 5
-                  memory: 5
+                  pods: 0
+                  memory: 0
                 targetThresholds:
                   pods: 10
                   memory: 10
