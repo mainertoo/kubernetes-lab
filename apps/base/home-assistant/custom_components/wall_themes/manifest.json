@@ -4,11 +4,15 @@
   "codeowners": [],
   "dependencies": [
     "http",
+    "media_source",
     "webhook",
     "websocket_api"
   ],
   "documentation": "https://github.com/mainertoo/kubernetes-lab",
   "integration_type": "system",
   "iot_class": "local_push",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "after_dependencies": [
+    "immich"
+  ]
 }

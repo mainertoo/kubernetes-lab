@@ -146,10 +146,16 @@ class Picker extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" }); this._bye = () => this.remove(); this._key = (e) => e.key === "Escape" && this.remove();
     this._re = () => this.draw(); window.addEventListener("wall-theme-changed", this._re);
-    window.addEventListener("location-changed", this._bye); window.addEventListener("keydown", this._key); this.draw(); this.bump();
+    window.addEventListener("location-changed", this._bye); window.addEventListener("keydown", this._key); this.draw(); this.bump(); this.albums();
   }
   disconnectedCallback() { clearTimeout(this._t); window.removeEventListener("wall-theme-changed", this._re); window.removeEventListener("location-changed", this._bye); window.removeEventListener("keydown", this._key); }
   bump() { clearTimeout(this._t); this._t = setTimeout(() => this.remove(), 90000); }
+  get ws() { return document.querySelector("home-assistant")?.hass?.connection; }
+  async albums() { try { this._al = await this.ws.sendMessagePromise({ type: "wall_photos/albums" }); } catch (e) { this._al = null; } this.draw(); }   // the slideshow's Immich albums
+  pick(id) {
+    const A = this._al, a = A.find((x) => x.id === id); if (a.on && A.filter((x) => x.on).length === 1) return;   // keep at least one
+    a.on = !a.on; this.draw(); this.ws?.sendMessagePromise({ type: "wall_photos/set", albums: A.filter((x) => x.on).map((x) => x.id) }).catch(() => {});
+  }
   mini(t, part) {
     const p = t[part], s = t.shape, dot = (c) => `<i style="flex:1;height:11px;border-radius:${s.event_radius === "8px" ? "3px" : "6px"};background:${c}"></i>`;
     return `<div class="m" style="background:${esc(p.bg)};background-size:cover;color:${esc(p.text)}"><b>${part === "day" ? "Day" : "Night"}</b>
@@ -171,17 +177,20 @@ header{display:flex;justify-content:space-between;align-items:center;margin-bott
 .seg button{height:54px;border-radius:15px;background:transparent;font-size:19px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}.seg .on{background:var(--wt-button);color:var(--wt-button-text)}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}.t{display:block;width:100%;padding:12px;border-radius:24px;background:var(--wt-column);border:3px solid transparent}.t.on{border-color:var(--wt-accent)}
 .t strong{display:flex;justify-content:space-between;align-items:center;font-size:21px;margin:10px 6px 2px}.t small{display:block;font-size:16px;color:var(--wt-muted);margin:0 6px 2px}
+.al{display:flex;flex-wrap:wrap;gap:10px}.al button{min-height:54px;padding:0 18px;border-radius:27px;background:var(--wt-track);font-size:18px;font-weight:700;display:inline-flex;align-items:center;gap:8px}.al .on{background:var(--wt-button);color:var(--wt-button-text)}h3{margin:26px 6px 12px;font-size:22px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.m{border-radius:15px;padding:10px;overflow:hidden}.m b{font-size:15px}.m .r{display:flex;gap:5px;margin:7px 0}
 .c{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;height:62px}.c span{display:flex;align-items:flex-start;padding:4px;border-radius:5px}
 p{font-size:16px;color:var(--wt-muted);margin:4px 6px 0}</style><div id="bg"></div>
 <div id="p" role="dialog" aria-label="Themes"><header><h2>Themes</h2><button id="x" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button></header>
 <div class="seg">${[["Auto", "mdi:theme-light-dark"], ["Day", "mdi:weather-sunny"], ["Night", "mdi:weather-night"]].map(([m, i]) => `<button data-m="${m}" class="${m === mode ? "on" : ""}" aria-pressed="${m === mode}"><ha-icon icon="${i}"></ha-icon>${m}</button>`).join("")}</div>
 <div class="g">${W.themes.map((t) => `<button class="t ${t.id === theme.id ? "on" : ""}" data-t="${esc(t.id)}" aria-pressed="${t.id === theme.id}"><div class="pair">${this.mini(t, "day")}${this.mini(t, "night")}</div><strong>${esc(t.name)}${t.id === theme.id ? '<ha-icon icon="mdi:check-circle"></ha-icon>' : ""}</strong><small>${esc(t.description)}</small></button>`).join("")}</div>
-<p>Auto switches at sunrise and sunset. Every screen showing this dashboard follows your choice.</p></div>`;
+<p>Auto switches at sunrise and sunset. Every screen showing this dashboard follows your choice.</p>
+${this._al?.length ? `<h3>Photo albums</h3><div class="al">${this._al.map((a) => `<button data-al="${esc(a.id)}" class="${a.on ? "on" : ""}" aria-pressed="${a.on}"><ha-icon icon="mdi:${a.on ? "check-circle" : "circle-outline"}"></ha-icon>${esc(a.name)}</button>`).join("")}</div><p>The slideshow shows the albums that are on. An album appears here when it is shared in Immich with the wall's Immich account. Changes show within 10 minutes.</p>` : ""}</div>`;
     const $ = (q) => this.shadowRoot.querySelectorAll(q);
     $("#bg, #x").forEach((e) => (e.onclick = this._bye));
     $("[data-m]").forEach((e) => (e.onclick = () => { this.bump(); choose({ mode: e.dataset.m }); this.draw(); }));
     $("[data-t]").forEach((e) => (e.onclick = () => { this.bump(); choose({ id: e.dataset.t }); this.draw(); }));
+    $("[data-al]").forEach((e) => (e.onclick = () => { this.bump(); this.pick(e.dataset.al); }));
   }
 }
 
