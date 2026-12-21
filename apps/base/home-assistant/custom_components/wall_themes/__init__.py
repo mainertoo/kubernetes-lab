@@ -5,7 +5,8 @@
 - /wall_themes/wall-family.js   Day, Shopping, Meals, Sports and Chores pages (dashboard resource)
 - /wall_themes/wall-time.js     Clock page, and the alarm that rings on any page (dashboard resource)
 - /wall_themes/wall-snow.js     Snow page (dashboard resource)
-- /wall_themes/wall-fitness.js  Fitness page: Apple Watch rings from the iPhone app's Apple Health sensors (dashboard resource)
+- /wall_themes/wall-fitness.js  Fitness page: Apple Watch rings from the iPhone app's Apple Health sensors (dashboard resource);
+  workouts arrive from Health Auto Export at a webhook (fitness.py)
 - wall_clock/* WebSocket API    cities, alarms and timers behind it (clock.py)
 - wall_music/* WebSocket API    song lists and queue editing for the Music page (music.py)
 - wall_snow/* WebSocket API     mountains and snow reports, and the snow_report action (snow.py)
@@ -32,6 +33,7 @@ from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.core import HomeAssistant
 
 from .clock import async_setup_clock
+from .fitness import async_setup_fitness
 from .music import async_setup_music
 from .snow import async_setup_snow
 
@@ -88,4 +90,5 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     await async_setup_clock(hass)
     async_setup_music(hass)
     await async_setup_snow(hass, DOMAIN)
+    await async_setup_fitness(hass)
     return True
