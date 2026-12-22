@@ -1,0 +1,90 @@
+#!/bin/bash
+# Installed by ansible/fleet/playbooks/pve_guest_start_retry.yml; run every few
+# minutes by pve-guest-start-retry.timer.
+#
+# Starts onboot guests that pve-guests could not start at boot. pve-guests tries
+# each guest once and never retries, so a guest whose disk is on a storage that
+# comes up late stays down until someone starts it by hand. On 2026-12-11
+# pve-mac's USB Ceph NIC appeared 16 minutes after boot; CT104 (AdGuard) and
+# CT110 (debian-tailscale), both on ceph-shared, had failed 8 minutes earlier
+# and stayed down for 9 hours.
+#
+# A guest is started only if all of these hold:
+#   - it has `onboot: 1`, is not a template and is not locked
+#   - it is stopped and has not been seen running since this boot
+#   - every storage its disks are on is active
+# Once a guest has been seen running, this script never touches it again until
+# the next boot, so stopping a guest by hand stays stopped. To keep a guest
+# that failed at boot stopped, `touch /run/pve-guest-start-retry/<vmid>`.
+# The script does nothing once the host has been up longer than MAX_UPTIME.
+set -u
+STATE=${STATE:-/run/pve-guest-start-retry}
+MAX_UPTIME=${MAX_UPTIME:-86400}
+DRY_RUN=${DRY_RUN:-0}
+
+up=$(cut -d. -f1 /proc/uptime)
+if [ "$up" -gt "$MAX_UPTIME" ]; then
+  echo "host up ${up}s, past the ${MAX_UPTIME}s window: nothing to do"
+  exit 0
+fi
+# pve-guests is a oneshot: "activating" while its own startall is running.
+if ! systemctl is-active --quiet pve-guests.service; then
+  echo "pve-guests has not finished its own start: nothing to do yet"
+  exit 0
+fi
+mkdir -p "$STATE"
+
+active=$(timeout 60 pvesm status 2>/dev/null | awk 'NR>1 && $3=="active"{print $1}')
+started=0 waiting=0
+
+for conf in /etc/pve/lxc/*.conf /etc/pve/qemu-server/*.conf; do
+  [ -e "$conf" ] || continue
+  id=$(basename "$conf" .conf)
+  case "$conf" in */lxc/*) cmd=pct ;; *) cmd=qm ;; esac
+  [ -e "$STATE/$id" ] && continue
+  main=$(sed '/^\[/q' "$conf")            # skip the snapshot sections
+  grep -q '^onboot: 1' <<<"$main" || continue
+  grep -q '^template: 1' <<<"$main" && continue
+
+  status=$(timeout 30 $cmd status "$id" 2>/dev/null)
+  if [ "$status" = "status: running" ]; then
+    touch "$STATE/$id"
+    continue
+  fi
+  if [ "$status" != "status: stopped" ]; then
+    echo "$cmd $id: unexpected status '${status}', will retry"
+    waiting=$((waiting + 1))
+    continue
+  fi
+  if grep -q '^lock:' <<<"$main"; then
+    echo "$cmd $id: locked, will retry"
+    waiting=$((waiting + 1))
+    continue
+  fi
+
+  missing=
+  for s in $(sed -nE 's/^(rootfs|mp[0-9]+|scsi[0-9]+|virtio[0-9]+|sata[0-9]+|ide[0-9]+|efidisk[0-9]+|tpmstate[0-9]+): ([A-Za-z0-9_.-]+):.*/\2/p' <<<"$main" | sort -u); do
+    grep -qx "$s" <<<"$active" || missing="$missing $s"
+  done
+  if [ -n "$missing" ]; then
+    echo "$cmd $id: waiting for storage:$missing"
+    waiting=$((waiting + 1))
+    continue
+  fi
+
+  if [ "$DRY_RUN" = 1 ]; then
+    echo "$cmd $id: would start (dry run)"
+    continue
+  fi
+  echo "$cmd $id: stopped since boot and its storage is active, starting"
+  if timeout 300 $cmd start "$id"; then
+    touch "$STATE/$id"
+    started=$((started + 1))
+  else
+    echo "$cmd $id: start failed, will retry" >&2
+    waiting=$((waiting + 1))
+  fi
+done
+
+echo "done: started $started, still waiting $waiting"
+exit 0

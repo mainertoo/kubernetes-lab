@@ -1,0 +1,101 @@
+---
+# Retry onboot guests that pve-guests could not start at boot. No reboot, no
+# guest restarts on a healthy host.
+#
+#   cd ansible/fleet
+#   ansible-playbook playbooks/pve_guest_start_retry.yml
+#
+# pve-guests starts each onboot guest once. If the guest's storage is not up
+# yet, the start fails after 5 minutes and nothing tries again. On 2026-12-11
+# pve-mac booted without its USB Ceph NIC (it appeared 16 minutes later), so
+# CT104 (AdGuard) and CT110 (debian-tailscale), both on ceph-shared, stayed
+# down for 9 hours and the lab lost its DNS filter and a subnet router.
+#
+# pve_guest_storage_wait.yml does not cover this: it delays pve-guests by at
+# most 120 s, for bind mounts. This one retries for a day after boot. The rules
+# for what gets started are in the header of files/pve-guest-start-retry.
+#
+# Hosts opt in with `guest_start_retry: true` in the inventory. Hosts without
+# it are skipped.
+
+- name: Retry onboot guests whose storage was late at boot
+  hosts: pve
+  gather_facts: false
+  tasks:
+    - name: Skip hosts without guest_start_retry
+      ansible.builtin.meta: end_host
+      when: not (guest_start_retry | default(false) | bool)
+
+    - name: Install the retry script
+      ansible.builtin.copy:
+        src: ../files/pve-guest-start-retry
+        dest: /usr/local/sbin/pve-guest-start-retry
+        mode: "0755"
+
+    - name: Install the service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/pve-guest-start-retry.service
+        content: |
+          # Managed by ansible/fleet/playbooks/pve_guest_start_retry.yml
+          [Unit]
+          Description=Start onboot guests that failed to start at boot
+          After=pve-guests.service
+          ConditionPathExists=/usr/sbin/pct
+
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/sbin/pve-guest-start-retry
+          TimeoutStartSec=30min
+        mode: "0644"
+      register: service_unit
+
+    - name: Install the timer
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/pve-guest-start-retry.timer
+        content: |
+          # Managed by ansible/fleet/playbooks/pve_guest_start_retry.yml
+          [Unit]
+          Description=Retry onboot guests that failed to start at boot
+
+          [Timer]
+          OnBootSec=8min
+          OnUnitInactiveSec=3min
+          AccuracySec=30s
+
+          [Install]
+          WantedBy=timers.target
+        mode: "0644"
+      register: timer_unit
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: service_unit is changed or timer_unit is changed
+
+    # A dry run never starts anything. MAX_UPTIME is lifted so that it also
+    # reports on a host that has been up for longer than the retry window.
+    - name: Dry-run the script
+      ansible.builtin.command: /usr/local/sbin/pve-guest-start-retry
+      environment:
+        DRY_RUN: "1"
+        MAX_UPTIME: "999999999"
+        STATE: /run/pve-guest-start-retry-dryrun
+      register: dry_run
+      changed_when: false
+      failed_when: "'done:' not in dry_run.stdout"
+
+    - name: Remove the dry-run state
+      ansible.builtin.file:
+        path: /run/pve-guest-start-retry-dryrun
+        state: absent
+      changed_when: false
+
+    - name: Enable the timer
+      ansible.builtin.systemd:
+        name: pve-guest-start-retry.timer
+        enabled: true
+        state: started
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ dry_run.stdout_lines }}"
