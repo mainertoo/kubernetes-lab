@@ -1,0 +1,171 @@
+---
+# Power-outage hardening for the PVE hosts, from the wiki plan
+# infrastructure/hardware/ups-nut-hardening-plan. No reboot, no guest restarts,
+# no Ceph daemon restarts.
+#
+#   cd ansible/fleet
+#   ansible-playbook playbooks/pve_power_outage_hardening.yml --check   # dry run
+#   ansible-playbook playbooks/pve_power_outage_hardening.yml
+#
+# Play 1 - NUT rides through a UPS comms glitch.
+#   upsmon's rule is: on battery + no comms for DEADTIME seconds = dead UPS =
+#   shut down now. The default is 15 s. The CyberPower USB driver bug
+#   (networkupstools/nut#3808) drops comms for 1-2 minutes many times a day,
+#   so on 2026-12-11 the pr1500 island shut down 2 minutes into a 35 minute
+#   battery. DEADTIME 120 on every upsmon, and MAXAGE 90 on every upsd (how
+#   long it keeps serving the last reading while the driver reconnects), cover
+#   every drop-out seen so far. All members of a UPS island must agree, and
+#   DEADTIME must be >= MAXAGE.
+#
+#   upsmon is restarted only when its file changed, and only if every UPS it
+#   monitors is on mains (OL) at that moment.
+#
+# Play 2 - ceph-mds never gives up.
+#   The packaged unit stops retrying after 3 failures in 30 minutes. When the
+#   mons are late (cold start of the whole rack) the MDS hits that limit and
+#   stays dead while Ceph still reports HEALTH_OK. Seen on 2026-12-09 and
+#   2026-12-11. The drop-in takes effect at daemon-reload; the running MDS is
+#   not restarted.
+
+- name: NUT rides through UPS comms glitches
+  hosts: pve
+  gather_facts: false
+  vars:
+    nut_deadtime: 120
+    nut_maxage: 90
+  tasks:
+    - name: Read the NUT mode
+      ansible.builtin.command: grep -E '^MODE=' /etc/nut/nut.conf
+      register: nut_mode
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Skip hosts without NUT
+      ansible.builtin.meta: end_host
+      when: nut_mode.rc != 0
+
+    - name: Read the current values
+      ansible.builtin.shell: |
+        echo "DEADTIME=$(awk '$1=="DEADTIME"{print $2}' /etc/nut/upsmon.conf)"
+        echo "MAXAGE=$(awk '$1=="MAXAGE"{print $2}' /etc/nut/upsd.conf 2>/dev/null)"
+      register: nut_before
+      changed_when: false
+      check_mode: false
+
+    # Every UPS this host's upsmon watches must be on mains before upsmon is
+    # touched. Only the UPS name is read from the MONITOR lines.
+    - name: Read the status of every monitored UPS
+      ansible.builtin.shell: |
+        set -e
+        for u in $(awk '$1=="MONITOR"{print $2}' /etc/nut/upsmon.conf); do
+          echo "$u $(upsc "$u" ups.status 2>/dev/null || echo UNREACHABLE)"
+        done
+      register: ups_status
+      changed_when: false
+      check_mode: false
+
+    - name: Stop unless every monitored UPS is on mains
+      ansible.builtin.assert:
+        that: "item.split()[1:] | intersect(['OL']) | length == 1 and 'OB' not in item.split()"
+        fail_msg: "{{ item }}: not plainly on mains, leaving NUT alone"
+        quiet: true
+      loop: "{{ ups_status.stdout_lines }}"
+
+    # diff is off on purpose: the file holds the monitor password and a diff
+    # would print the lines around the change.
+    - name: Set DEADTIME in upsmon.conf
+      ansible.builtin.lineinfile:
+        path: /etc/nut/upsmon.conf
+        regexp: '^\s*DEADTIME\s'
+        line: "DEADTIME {{ nut_deadtime }}"
+        backup: true
+      diff: false
+      notify: Restart upsmon
+
+    - name: Set MAXAGE in upsd.conf (hosts that run upsd)
+      ansible.builtin.lineinfile:
+        path: /etc/nut/upsd.conf
+        regexp: '^\s*MAXAGE\s'
+        line: "MAXAGE {{ nut_maxage }}"
+        backup: true
+      diff: false
+      when: "'netserver' in nut_mode.stdout"
+      notify: Reload upsd
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ nut_mode.stdout }} | before: {{ nut_before.stdout_lines | join(' ') }} | UPS: {{ ups_status.stdout_lines | join('; ') }}"
+
+  handlers:
+    # A reload keeps the clients connected. Through systemd, not `upsd -c
+    # reload`: upsd runs in the foreground without a PID file, so the bare
+    # command can't find it.
+    - name: Reload upsd
+      ansible.builtin.systemd:
+        name: nut-server.service
+        state: reloaded
+
+    - name: Restart upsmon
+      ansible.builtin.systemd:
+        name: nut-monitor.service
+        state: restarted
+
+    - name: Check upsmon came back and still sees its UPS
+      ansible.builtin.shell: |
+        set -e
+        sleep 5
+        systemctl is-active nut-monitor.service
+        for u in $(awk '$1=="MONITOR"{print $2}' /etc/nut/upsmon.conf); do
+          upsc "$u" ups.status
+        done
+      changed_when: false
+      listen: Restart upsmon
+
+- name: Ceph MDS keeps retrying
+  hosts: pve
+  gather_facts: false
+  tasks:
+    - name: Skip hosts without an MDS
+      ansible.builtin.meta: end_host
+      when: "'mds' not in (ceph_roles | default([]))"
+
+    - name: Create the drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/ceph-mds@.service.d
+        state: directory
+        mode: "0755"
+
+    - name: Install the retry drop-in
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/ceph-mds@.service.d/retry.conf
+        content: |
+          # Managed by ansible/fleet/playbooks/pve_power_outage_hardening.yml
+          # The packaged unit gives up after 3 failures in 30 minutes, which a
+          # cold start with late mons reaches. Keep retrying every 30 s.
+          [Unit]
+          StartLimitIntervalSec=0
+
+          [Service]
+          Restart=always
+          RestartSec=30
+        mode: "0644"
+      register: mds_dropin
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: mds_dropin is changed
+
+    - name: Read the MDS unit's settings
+      ansible.builtin.shell: |
+        u="ceph-mds@$(hostname).service"
+        echo "$u $(systemctl is-active "$u") pid=$(systemctl show "$u" -p MainPID --value)"
+        systemctl show "$u" -p Restart -p RestartUSec -p StartLimitIntervalUSec | tr '\n' ' '
+      register: mds_state
+      changed_when: false
+      check_mode: false
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ mds_state.stdout_lines }}"
