@@ -24,6 +24,7 @@ configMapGenerator:
       - upstairs_bathroom_fan.yaml=./packages/upstairs_bathroom_fan.yaml
       - master_ceiling_fan.yaml=./packages/master_ceiling_fan.yaml
       - mason_ceiling_fan.yaml=./packages/mason_ceiling_fan.yaml
+      - govee_fan_lights.yaml=./packages/govee_fan_lights.yaml
       - ecobee_thermostats.yaml=./packages/ecobee_thermostats.yaml
       - music_dashboard.yaml=./packages/music_dashboard.yaml
       - music_assistant_panel.yaml=./packages/music_assistant_panel.yaml
@@ -42,6 +43,15 @@ configMapGenerator:
       - __init__.py=./custom_components/skylight_calendar/__init__.py
       - manifest.json=./custom_components/skylight_calendar/manifest.json
       - services.yaml=./custom_components/skylight_calendar/services.yaml
+  # Git-managed custom integration: Govee LAN API commands for the H1310 ceiling fans'
+  # separate lights, ring effects and direction. Mounted read-only at
+  # /config/custom_components/govee_lan; loaded by packages/govee_fan_lights.yaml.
+  - name: home-assistant-cc-govee-lan
+    files:
+      - __init__.py=./custom_components/govee_lan/__init__.py
+      - frames.py=./custom_components/govee_lan/frames.py
+      - manifest.json=./custom_components/govee_lan/manifest.json
+      - services.yaml=./custom_components/govee_lan/services.yaml
   # House Control touch map: card + login-protected picture view (no house data in git).
   - name: home-assistant-cc-house-map
     files:
