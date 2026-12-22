@@ -1,0 +1,124 @@
+# AMT power-on watchdog: brings the MS-01 hosts back when they stay off after a
+# power outage. No reboot. Design: wiki infrastructure/hardware/ups-nut-hardening-plan
+# (workstream 2a). The rules for when it acts are in files/amt-poweron-watchdog.
+#
+#   cd ansible/fleet
+#   ansible-playbook playbooks/pve_amt_poweron_watchdog.yml \
+#     -e amt_cred_src=/path/to/file-with-the-AMT-admin-password    # first install only
+#
+# The AMT admin password is a secret and is never stored in this repo. It lives
+# on the host in /etc/amt-poweron-watchdog/cred (root, 0600). To install or
+# replace it, pass amt_cred_src: a file on the control machine whose first line
+# is the password, bare or as `LABEL: password`. Without it the password already on the host is kept.
+#
+# The service runs at every boot of the host for 45 minutes and then exits.
+# Kill switch for planned work: touch /etc/amt-watchdog.disable on the host.
+#
+# Hosts opt in with `amt_poweron_watchdog: true` in the inventory (pve-ugreen:
+# it boots by itself when power returns and sits on a different UPS).
+
+- name: AMT power-on watchdog
+  hosts: pve
+  gather_facts: false
+  vars:
+    amt_cred_src: ""
+    amt_targets:
+      - { name: pve-whistler, host: 192.168.1.107, amt: 192.168.1.207 }
+      - { name: pve-mammoth, host: 192.168.1.109, amt: 192.168.1.209 }
+      - { name: pve-zermatt, host: 192.168.1.108, amt: 192.168.1.208 }
+  tasks:
+    - name: Skip hosts without amt_poweron_watchdog
+      ansible.builtin.meta: end_host
+      when: not (amt_poweron_watchdog | default(false) | bool)
+
+    - name: Create the config directory
+      ansible.builtin.file:
+        path: /etc/amt-poweron-watchdog
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Install the AMT password
+      ansible.builtin.copy:
+        dest: /etc/amt-poweron-watchdog/cred
+        content: "{{ lookup('ansible.builtin.file', amt_cred_src).splitlines() | first | regex_replace('^[A-Za-z0-9_-]+:\\s+', '') }}\n"
+        owner: root
+        group: root
+        mode: "0600"
+      when: amt_cred_src | length > 0
+      no_log: true
+      diff: false
+
+    - name: Install the host list
+      ansible.builtin.copy:
+        dest: /etc/amt-poweron-watchdog/hosts
+        content: |
+          # Managed by ansible/fleet/playbooks/pve_amt_poweron_watchdog.yml
+          # name host_ip amt_ip
+          {% for t in amt_targets %}
+          {{ t.name }} {{ t.host }} {{ t.amt }}
+          {% endfor %}
+        mode: "0644"
+
+    - name: Install the watchdog
+      ansible.builtin.copy:
+        src: ../files/amt-poweron-watchdog
+        dest: /usr/local/sbin/amt-poweron-watchdog
+        mode: "0755"
+
+    - name: Install the service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/amt-poweron-watchdog.service
+        content: |
+          # Managed by ansible/fleet/playbooks/pve_amt_poweron_watchdog.yml
+          [Unit]
+          Description=Power on MS-01 hosts over AMT if they stay off after an outage
+          Wants=network-online.target nut-server.service
+          After=network-online.target nut-server.service
+
+          [Service]
+          Type=exec
+          ExecStartPre=/bin/sleep 120
+          ExecStart=/usr/local/sbin/amt-poweron-watchdog
+          TimeoutStartSec=5min
+
+          [Install]
+          WantedBy=multi-user.target
+        mode: "0644"
+      register: service_unit
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: service_unit is changed
+
+    - name: Check the password and read each host's AMT power state (read-only)
+      ansible.builtin.command: /usr/local/sbin/amt-poweron-watchdog --status
+      register: amt_status
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Show the AMT power states
+      ansible.builtin.debug:
+        var: amt_status.stdout_lines
+      when: not ansible_check_mode
+
+    - name: Dry run (must do nothing while every host is up)
+      ansible.builtin.command: /usr/local/sbin/amt-poweron-watchdog --once --ignore-uptime --dry-run
+      register: amt_dry
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Show the dry run
+      ansible.builtin.debug:
+        var: amt_dry.stdout_lines
+      when: not ansible_check_mode
+
+    # Enabled only: it starts at the next boot. Starting it now would exit at
+    # once, because this host has been up longer than the window.
+    - name: Enable the service for the next boot
+      ansible.builtin.systemd:
+        name: amt-poweron-watchdog.service
+        enabled: true
+      when: not ansible_check_mode
