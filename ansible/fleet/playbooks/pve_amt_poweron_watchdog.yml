@@ -6,10 +6,12 @@
 #   ansible-playbook playbooks/pve_amt_poweron_watchdog.yml \
 #     -e amt_cred_src=/path/to/file-with-the-AMT-admin-password    # first install only
 #
-# The AMT admin password is a secret and is never stored in this repo. It lives
-# on the host in /etc/amt-poweron-watchdog/cred (root, 0600). To install or
-# replace it, pass amt_cred_src: a file on the control machine whose first line
-# is the password, bare or as `LABEL: password`. Without it the password already on the host is kept.
+# The AMT admin password is a secret. The watchdog reads it on the host from
+# /etc/amt-poweron-watchdog/cred (root, 0600). To install or replace it, pass
+# amt_cred_src: a file on the control machine whose first line is the password,
+# bare or as `LABEL: password`. Without it the password already on the host is
+# kept. A SOPS-encrypted copy for disaster recovery is in vars/amt.sops.yaml
+# (`sops -d ansible/fleet/vars/amt.sops.yaml`); keep the two in step.
 #
 # The service runs at every boot of the host for 45 minutes and then exits.
 # Kill switch for planned work: touch /etc/amt-watchdog.disable on the host.
