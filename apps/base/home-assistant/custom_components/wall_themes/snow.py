@@ -15,6 +15,7 @@ the page and the voice answer convert them to the units Home Assistant uses.
 
 WebSocket commands (any logged-in user): wall_snow/subscribe, /search, /add, /remove, /move
 (remove and move need the wall PIN, see admin.py).
+Trail maps (runs and lifts, and the resort's own map): trails.py.
 Action: wall_themes.snow_report(mountain) returns plain sentences and numbers for the assistant.
 """
 
@@ -47,6 +48,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 
 from .admin import allowed
+from .trails import async_setup_trails
 
 _LOGGER = logging.getLogger(__name__)
 SITE = "https://www.onthesnow.com"
@@ -620,6 +622,7 @@ async def async_setup_snow(hass: HomeAssistant, domain: str) -> None:
     """Load the list, register the commands and the action for the assistant."""
     snow = Snow(hass)
     await snow.async_load()
+    async_setup_trails(hass, snow)
 
     @websocket_api.websocket_command({vol.Required("type"): "wall_snow/subscribe"})
     @callback

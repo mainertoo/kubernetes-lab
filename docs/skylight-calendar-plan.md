@@ -262,6 +262,16 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
   Japan, Korea and the southern hemisphere as a weather forecast only from open-meteo.com), new snow, depth, lifts, runs, a two-week snow chart and a
   comparison. Data: onthesnow.com, plus the resort's own feed for 16 mountains, read only when somebody looks or asks. Voice:
   `script.snow_report`. The family's mountains are stored in Home Assistant, not here.
+- **Trail maps (Snow page):** each mountain's **Trail map** button opens two views.
+  - *Trail map*: runs and lifts drawn from OpenStreetMap (ODbL, credited on screen). The ski area comes
+    from OpenSkiMap's search, turned to its usual viewing direction; runs and lifts come from the
+    public Overpass API. It's kept in Home Assistant for 30 days. Pinch or drag to zoom and pan, tap
+    a run or lift for its name. Lifts show running or closed where the resort feed gives lift status.
+    OpenSkiMap's own map tiles are not used (its site does not allow it).
+  - *Resort's map*: the trail map files the resort links from its own website (often a James Niehues
+    painting). Only the links are kept; the file passes through Home Assistant when shown and is
+    never stored or committed. The family picks the right file once and the wall remembers it.
+    Sites behind a bot check (Vail Resorts: Whistler, Vail) can't be read and say so.
 - **Wall PIN ("sudo"):** the wall signs in as a non-admin user. Editing or deleting chores,
   deleting calendar events, and changing the Snow mountains list or the slideshow's albums ask for a 4–8 digit PIN.
   Home Assistant checks it (`wall_themes/admin.py`, hash only, in HA storage) and unlocks that user for 3 minutes;

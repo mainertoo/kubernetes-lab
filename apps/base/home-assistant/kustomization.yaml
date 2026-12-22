@@ -66,6 +66,7 @@ configMapGenerator:
       - clock.py=./custom_components/wall_themes/clock.py
       - music.py=./custom_components/wall_themes/music.py
       - snow.py=./custom_components/wall_themes/snow.py
+      - trails.py=./custom_components/wall_themes/trails.py
       - fitness.py=./custom_components/wall_themes/fitness.py
       - media_source.py=./custom_components/wall_themes/media_source.py
       - theme-warm.json=./custom_components/wall_themes/theme-warm.json
