@@ -1,0 +1,38 @@
+# Outside heartbeat (dead-man's switch).
+#
+# The always-firing `Watchdog` alert is forwarded to a Healthchecks.io check
+# (`cluster-alerting`, period 5 min, grace 10 min). If Prometheus, Alertmanager,
+# the cluster, the house power or the internet goes away, the pings stop and
+# Healthchecks.io raises the alarm from outside the house.
+#
+# The ping URL lives in the SOPS secret `alertmanager-heartbeat` (key `url`).
+# The operator merges this object into the Alertmanager config as a sub-route
+# with `continue: true`, so the Discord routing in `alertmanager-secret` is
+# unchanged. `Watchdog` has no namespace label, so the Alertmanager object is
+# set to `alertmanagerConfigMatcherStrategy: None` in the HelmRelease.
+#
+# The second heartbeat comes from pve-ugreen:
+# ansible/fleet/playbooks/pve_outside_heartbeat.yml
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: heartbeat
+  namespace: kube-prometheus-stack
+spec:
+  route:
+    receiver: healthchecks
+    matchers:
+      - name: alertname
+        matchType: "="
+        value: Watchdog
+    groupBy: ["alertname"]
+    groupWait: 0s
+    groupInterval: 1m
+    repeatInterval: 4m
+  receivers:
+    - name: healthchecks
+      webhookConfigs:
+        - urlSecret:
+            name: alertmanager-heartbeat
+            key: url
+          sendResolved: false

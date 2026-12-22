@@ -93,6 +93,11 @@ spec:
         replicas: &replicasCount 1
         useExistingSecret: true
         configSecret: alertmanager-secret
+        # Lets alertmanager-heartbeat.yaml route `Watchdog`, which has no
+        # namespace label. Any AlertmanagerConfig added later must carry its
+        # own namespace matcher if it should be limited to one namespace.
+        alertmanagerConfigMatcherStrategy:
+          type: None
         storage:
           volumeClaimTemplate:
             spec:

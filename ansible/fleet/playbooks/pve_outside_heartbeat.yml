@@ -1,0 +1,138 @@
+# Outside heartbeat (dead-man's switch) from a PVE host. No reboot.
+#
+#   cd ansible/fleet
+#   ansible-playbook playbooks/pve_outside_heartbeat.yml \
+#     -e heartbeat_url_src=/path/to/ping.url        # first install only
+#
+# A timer pings a Healthchecks.io check every 5 minutes. When the pings stop
+# (host down, house power out, internet out), Healthchecks.io raises the alarm
+# from outside the house. The cluster sends a second, independent heartbeat
+# (apps/base/kube-prometheus-stack/alertmanager-heartbeat.yaml); pve-ugreen is
+# on a different UPS and outside the rack, so the two together tell "cluster
+# down" from "whole house dark".
+#
+# The ping URL is a secret and is never stored in this repo. It lives on the
+# host in /etc/outside-heartbeat/ping.url (root, 0600). To install or replace
+# it, pass heartbeat_url_src: a file on the control machine holding the URL,
+# either bare or as `NAME: https://hc-ping.com/<uuid>`. Without it the URL
+# already on the host is kept; a host with no URL fails.
+#
+# Hosts opt in with `outside_heartbeat: true` in the inventory.
+
+- name: Outside heartbeat to Healthchecks.io
+  hosts: pve
+  gather_facts: false
+  vars:
+    heartbeat_url_src: ""
+    heartbeat_url_file: /etc/outside-heartbeat/ping.url
+  tasks:
+    - name: Skip hosts without outside_heartbeat
+      ansible.builtin.meta: end_host
+      when: not (outside_heartbeat | default(false) | bool)
+
+    - name: Read the ping URL from the control machine
+      ansible.builtin.set_fact:
+        heartbeat_url: "{{ lookup('ansible.builtin.file', heartbeat_url_src) | regex_search('https://hc-ping\\.com/[0-9a-f-]{36}') }}"
+      when: heartbeat_url_src | length > 0
+      no_log: true
+
+    - name: The source file must hold one Healthchecks ping URL
+      ansible.builtin.assert:
+        that: heartbeat_url | default('', true) | length > 0
+        fail_msg: "{{ heartbeat_url_src }} has no https://hc-ping.com/<uuid> URL"
+        quiet: true
+      when: heartbeat_url_src | length > 0
+
+    - name: Create the config directory
+      ansible.builtin.file:
+        path: "{{ heartbeat_url_file | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Install the ping URL
+      ansible.builtin.copy:
+        dest: "{{ heartbeat_url_file }}"
+        content: "{{ heartbeat_url }}\n"
+        owner: root
+        group: root
+        mode: "0600"
+      when: heartbeat_url_src | length > 0
+      no_log: true
+      diff: false
+
+    - name: Check a ping URL is on the host
+      ansible.builtin.command: grep -c -E '^https://hc-ping\.com/[0-9a-f-]{36}$' {{ heartbeat_url_file }}
+      changed_when: false
+
+    - name: Install the ping script
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/outside-heartbeat
+        content: |
+          #!/bin/bash
+          # Managed by ansible/fleet/playbooks/pve_outside_heartbeat.yml
+          # Pings the Healthchecks.io check whose URL is in the file below.
+          # The URL is passed to curl through a config on stdin, so it never
+          # shows up in the process list or the journal.
+          set -euo pipefail
+          URL_FILE={{ heartbeat_url_file }}
+          url=$(head -n1 "$URL_FILE")
+          printf 'url = "%s"\n' "$url" |
+            curl --config - --silent --show-error --fail --max-time 10 \
+                 --retry 3 --retry-delay 5 --output /dev/null
+        mode: "0755"
+
+    - name: Install the service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/outside-heartbeat.service
+        content: |
+          # Managed by ansible/fleet/playbooks/pve_outside_heartbeat.yml
+          [Unit]
+          Description=Outside heartbeat ping (Healthchecks.io)
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/sbin/outside-heartbeat
+          TimeoutStartSec=90
+        mode: "0644"
+      register: service_unit
+
+    - name: Install the timer
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/outside-heartbeat.timer
+        content: |
+          # Managed by ansible/fleet/playbooks/pve_outside_heartbeat.yml
+          [Unit]
+          Description=Outside heartbeat ping every 5 minutes
+
+          [Timer]
+          OnBootSec=2min
+          OnUnitActiveSec=5min
+          AccuracySec=15s
+
+          [Install]
+          WantedBy=timers.target
+        mode: "0644"
+      register: timer_unit
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: service_unit is changed or timer_unit is changed
+
+    - name: Send one ping now (fails the play if Healthchecks.io does not accept it)
+      ansible.builtin.systemd:
+        name: outside-heartbeat.service
+        state: started
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Enable the timer
+      ansible.builtin.systemd:
+        name: outside-heartbeat.timer
+        enabled: true
+        state: started
+      when: not ansible_check_mode
