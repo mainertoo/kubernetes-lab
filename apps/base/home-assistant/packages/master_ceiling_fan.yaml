@@ -452,7 +452,7 @@ script:
         description: "true = reverse (updraft), false = forward"
         required: true
         selector:
-          boolean: {}
+          boolean:
     sequence:
       - action: "input_boolean.turn_{{ 'on' if reverse else 'off' }}"
         target:
