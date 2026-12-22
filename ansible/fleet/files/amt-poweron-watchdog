@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""Power on MS-01 hosts over Intel AMT when they stay off after a power outage.
+
+Installed by ansible/fleet/playbooks/pve_amt_poweron_watchdog.yml on a host
+that boots by itself when power returns (pve-ugreen). Background: on 2026-12-11
+the UPS that feeds the three MS-01s lost its USB link on battery, the outlets
+were never power-cycled, and the hosts stayed off for hours with mains back.
+
+The service starts at boot and checks once a minute for WINDOW minutes, then
+exits. A host is powered on only when ALL of these hold:
+
+  * the kill switch /etc/amt-watchdog.disable does not exist;
+  * this machine booted less than WINDOW minutes ago (a boot here means a
+    power event just happened);
+  * our own UPS reports OL and not OB (mains is back);
+  * the host does not answer ping or TCP 22 or 8006 for FAILS checks in a row;
+  * its AMT port answers (it has standby power);
+  * AMT reports the host as powered off. A host that AMT reports as on is
+    never touched: it is booting or hung, and this tool does not reset.
+
+At most ATTEMPTS power-on requests are sent per host, RETRY seconds apart.
+Everything is logged to the journal (unit amt-poweron-watchdog).
+
+Files:
+  /etc/amt-poweron-watchdog/hosts   one "name host_ip amt_ip" per line
+  /etc/amt-poweron-watchdog/cred    AMT admin password (root, 0600)
+  /etc/amt-watchdog.disable         kill switch: touch before planned work
+
+Manual use:
+  amt-poweron-watchdog --status                  AMT power state of each host
+  amt-poweron-watchdog --once --ignore-uptime --dry-run
+  amt-poweron-watchdog --once --ignore-uptime --fails 1 --only pve-whistler
+"""
+import argparse
+import hashlib
+import http.client
+import os
+import re
+import socket
+import ssl
+import subprocess
+import sys
+import time
+import uuid
+
+HOSTS_FILE = "/etc/amt-poweron-watchdog/hosts"
+CRED_FILE = "/etc/amt-poweron-watchdog/cred"
+KILL_SWITCH = "/etc/amt-watchdog.disable"
+AMT_PORT = 16993
+AMT_USER = "admin"
+CIM = "http://schemas.dmtf.org/wbem/wscim/1/cim-schema/2/"
+# CIM_AssociatedPowerManagementService.PowerState
+POWER_STATES = {2: "on", 3: "sleep-light", 4: "sleep-deep", 6: "off-hard",
+                7: "hibernate", 8: "off-soft", 9: "power-cycle", 13: "off-hard-graceful"}
+OFF_STATES = {6, 7, 8, 13}
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def tcp_open(ip, port, timeout=3):
+    try:
+        with socket.create_connection((ip, port), timeout):
+            return True
+    except OSError:
+        return False
+
+
+def host_up(ip):
+    if subprocess.run(["ping", "-c", "2", "-W", "2", ip],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        return True
+    return tcp_open(ip, 22) or tcp_open(ip, 8006)
+
+
+def uptime_seconds():
+    with open("/proc/uptime") as f:
+        return float(f.read().split()[0])
+
+
+def ups_on_mains(ups):
+    try:
+        out = subprocess.run(["upsc", ups, "ups.status"], capture_output=True,
+                             text=True, timeout=15).stdout.split()
+    except (OSError, subprocess.TimeoutExpired):
+        return False, "upsc failed"
+    return ("OL" in out and "OB" not in out), " ".join(out) or "no answer"
+
+
+class Amt:
+    """Minimal WS-Management client for Intel AMT.
+
+    AMT sends a malformed digest challenge (qop="auth,auth-int, auth"), which
+    curl --digest and urllib reject, so the digest response is computed here
+    with qop=auth. AMT's TLS also needs legacy renegotiation on OpenSSL 3.
+    """
+
+    def __init__(self, ip, password):
+        self.ip, self.password = ip, password
+        self.ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        self.ctx.check_hostname = False
+        self.ctx.verify_mode = ssl.CERT_NONE   # self-signed AMT certificate
+        self.ctx.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
+        self.ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
+
+    def _post(self, body, auth=None):
+        conn = http.client.HTTPSConnection(self.ip, AMT_PORT, timeout=15, context=self.ctx)
+        try:
+            headers = {"Content-Type": "application/soap+xml;charset=UTF-8"}
+            if auth:
+                headers["Authorization"] = auth
+            conn.request("POST", "/wsman", body=body.encode(), headers=headers)
+            resp = conn.getresponse()
+            return resp.status, resp.getheader("WWW-Authenticate", ""), resp.read().decode(errors="replace")
+        finally:
+            conn.close()
+
+    def call(self, body):
+        status, challenge, text = self._post(body)
+        if status != 401:
+            raise RuntimeError(f"expected a 401 challenge, got HTTP {status}")
+        realm = re.search(r'realm="([^"]*)"', challenge)
+        nonce = re.search(r'nonce="([^"]*)"', challenge)
+        if not (realm and nonce):
+            raise RuntimeError("no digest challenge from AMT")
+        opaque = re.search(r'opaque="([^"]*)"', challenge)
+        md5 = lambda s: hashlib.md5(s.encode()).hexdigest()
+        nc, cnonce = "00000001", uuid.uuid4().hex[:16]
+        ha1 = md5(f"{AMT_USER}:{realm.group(1)}:{self.password}")
+        ha2 = md5("POST:/wsman")
+        response = md5(f"{ha1}:{nonce.group(1)}:{nc}:{cnonce}:auth:{ha2}")
+        auth = (f'Digest username="{AMT_USER}", realm="{realm.group(1)}", nonce="{nonce.group(1)}", '
+                f'uri="/wsman", response="{response}", qop=auth, nc={nc}, cnonce="{cnonce}"')
+        if opaque:
+            auth += f', opaque="{opaque.group(1)}"'
+        status, _, text = self._post(body, auth)
+        if status == 401:
+            raise RuntimeError("AMT rejected the password (HTTP 401)")
+        if status != 200:
+            raise RuntimeError(f"AMT answered HTTP {status}")
+        return text
+
+    @staticmethod
+    def _envelope(action, resource, body):
+        return ('<?xml version="1.0" encoding="utf-8"?>'
+                '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" '
+                'xmlns:a="http://schemas.xmlsoap.org/ws/2004/08/addressing" '
+                'xmlns:w="http://schemas.dmtf.org/wbem/wsman/1/wsman.xsd">'
+                '<s:Header>'
+                f'<a:Action>{action}</a:Action>'
+                '<a:To>/wsman</a:To>'
+                f'<w:ResourceURI>{resource}</w:ResourceURI>'
+                f'<a:MessageID>uuid:{uuid.uuid4()}</a:MessageID>'
+                '<a:ReplyTo><a:Address>http://schemas.xmlsoap.org/ws/2004/08/addressing/role/anonymous</a:Address></a:ReplyTo>'
+                '<w:OperationTimeout>PT30S</w:OperationTimeout>'
+                '</s:Header>'
+                f'<s:Body>{body}</s:Body></s:Envelope>')
+
+    def power_state(self):
+        res = CIM + "CIM_AssociatedPowerManagementService"
+        text = self.call(self._envelope("http://schemas.xmlsoap.org/ws/2004/09/transfer/Get", res, ""))
+        m = re.search(r"<[^>/]*:?PowerState>(\d+)<", text)
+        if not m:
+            raise RuntimeError("no PowerState in the AMT answer")
+        return int(m.group(1))
+
+    def power_on(self):
+        res = CIM + "CIM_PowerManagementService"
+        body = (f'<r:RequestPowerStateChange_INPUT xmlns:r="{res}">'
+                '<r:PowerState>2</r:PowerState>'
+                '<r:ManagedElement>'
+                '<a:Address>http://schemas.xmlsoap.org/ws/2004/08/addressing/role/anonymous</a:Address>'
+                '<a:ReferenceParameters>'
+                f'<w:ResourceURI>{CIM}CIM_ComputerSystem</w:ResourceURI>'
+                '<w:SelectorSet>'
+                '<w:Selector Name="CreationClassName">CIM_ComputerSystem</w:Selector>'
+                '<w:Selector Name="Name">ManagedSystem</w:Selector>'
+                '</w:SelectorSet>'
+                '</a:ReferenceParameters>'
+                '</r:ManagedElement>'
+                '</r:RequestPowerStateChange_INPUT>')
+        text = self.call(self._envelope(res + "/RequestPowerStateChange", res, body))
+        m = re.search(r"<[^>/]*:?ReturnValue>(\d+)<", text)
+        if not m:
+            raise RuntimeError("no ReturnValue in the AMT answer")
+        return int(m.group(1))
+
+
+def read_hosts(only):
+    hosts = []
+    with open(HOSTS_FILE) as f:
+        for line in f:
+            parts = line.split("#")[0].split()
+            if len(parts) == 3 and (not only or parts[0] in only):
+                hosts.append(tuple(parts))
+    return hosts
+
+
+def read_password():
+    with open(CRED_FILE) as f:
+        return f.readline().rstrip("\n")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--status", action="store_true", help="print each host's AMT power state and exit")
+    ap.add_argument("--once", action="store_true", help="one check, then exit")
+    ap.add_argument("--dry-run", action="store_true", help="never send a power-on request")
+    ap.add_argument("--ignore-uptime", action="store_true", help="act outside the boot window (tests)")
+    ap.add_argument("--only", action="append", default=[], help="limit to this host name (repeatable)")
+    ap.add_argument("--window", type=int, default=45, help="minutes after boot in which to act")
+    ap.add_argument("--fails", type=int, default=3, help="failed checks in a row before acting")
+    ap.add_argument("--interval", type=int, default=60, help="seconds between checks")
+    ap.add_argument("--attempts", type=int, default=2, help="power-on requests per host")
+    ap.add_argument("--retry", type=int, default=300, help="seconds between power-on requests")
+    ap.add_argument("--ups", default="upstairs", help="local NUT UPS that shows mains is back")
+    args = ap.parse_args()
+
+    hosts = read_hosts(args.only)
+    if not hosts:
+        log("no hosts configured")
+        return 1
+
+    if args.status:
+        password, rc = read_password(), 0
+        for name, ip, amt in hosts:
+            try:
+                state = Amt(amt, password).power_state()
+                log(f"{name}: AMT power state {state} ({POWER_STATES.get(state, 'unknown')}), "
+                    f"host {'up' if host_up(ip) else 'DOWN'}")
+            except Exception as e:  # noqa: BLE001
+                log(f"{name}: AMT query failed: {e}")
+                rc = 1
+        return rc
+
+    fails = {name: 0 for name, _, _ in hosts}
+    attempts = {name: 0 for name, _, _ in hosts}
+    last_try = {name: 0.0 for name, _, _ in hosts}
+    log(f"watching {', '.join(fails)} (window {args.window} min, dry-run {args.dry_run})")
+
+    while True:
+        if not args.ignore_uptime and uptime_seconds() > args.window * 60:
+            log(f"past the {args.window} min boot window: done")
+            return 0
+        if os.path.exists(KILL_SWITCH):
+            log(f"{KILL_SWITCH} exists: doing nothing")
+        else:
+            mains, status = ups_on_mains(args.ups)
+            if not mains:
+                log(f"UPS {args.ups} is not on mains ({status}): doing nothing")
+            for name, ip, amt in hosts if mains else []:
+                if host_up(ip):
+                    if fails[name]:
+                        log(f"{name}: up again")
+                    fails[name] = 0
+                    continue
+                if not tcp_open(amt, AMT_PORT):
+                    log(f"{name}: down and AMT {amt} does not answer (no standby power?)")
+                    fails[name] = 0
+                    continue
+                fails[name] += 1
+                log(f"{name}: down, AMT answers ({fails[name]}/{args.fails})")
+                if fails[name] < args.fails:
+                    continue
+                if attempts[name] >= args.attempts:
+                    log(f"{name}: already sent {attempts[name]} power-on requests, giving up")
+                    continue
+                if time.monotonic() - last_try[name] < args.retry and attempts[name]:
+                    continue
+                try:
+                    client = Amt(amt, read_password())
+                    state = client.power_state()
+                    label = POWER_STATES.get(state, "unknown")
+                    if state not in OFF_STATES:
+                        log(f"{name}: AMT says power state {state} ({label}), not off: leaving it alone")
+                        continue
+                    if args.dry_run:
+                        log(f"{name}: power state {state} ({label}): DRY RUN, would power on")
+                        continue
+                    rv = client.power_on()
+                    attempts[name] += 1
+                    last_try[name] = time.monotonic()
+                    log(f"{name}: power state {state} ({label}): power-on sent, "
+                        f"ReturnValue={rv} ({'accepted' if rv == 0 else 'REFUSED'}), "
+                        f"attempt {attempts[name]}/{args.attempts}")
+                except Exception as e:  # noqa: BLE001
+                    log(f"{name}: AMT request failed: {e}")
+        if args.once:
+            return 0
+        time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
