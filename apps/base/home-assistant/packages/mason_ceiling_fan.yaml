@@ -1,0 +1,399 @@
+# mason_ceiling_fan.yaml — HA package: button actions for the Govee H1310 ceiling fan in Mason's room.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# The Govee H1310 (Matter over Wi-Fi, same model and firmware as the master bedroom fan)
+# replaced the Bond-controlled fan on 2026-12-21. This file is a copy of
+# master_ceiling_fan.yaml with the entity ids swapped: every Govee Matter quirk documented
+# there applies here too (no bare on/toggle, light reports level 1 after a plain "on",
+# presets only, no direction, top/bottom lights not separable). Keep the two in step.
+#
+# Mason's switch is a ZEN32, not a ZEN35 (HA device "Main Light and Fan Switch", node with
+# Relay Control P19 = 0 "local control disabled"). Its relay `switch.main_light_and_fan_switch`
+# is NOT used: the fan has constant power. Never switch that relay off from an automation —
+# the fan would go unavailable and Matter needs a power cycle to report state again.
+#
+# These scripts are called by the blueprint automation
+# `automation.mason_room_scene_controller` (UI editor, rwalker777/ZEN32-control-track):
+#   Relay     tap → light toggle   2x → 50 % ↔ 100 %   hold/release → dim
+#   Button 1  tap → fan toggle     2x → faster          3x → slower
+#   Button 2  tap → next colour    2x → colour loop on/off   3x → warm/cool
+#   Buttons 3 and 4 are unused (no bedside lights in this room).
+# Relay-button 3x is deliberately unused: it is the ZEN32's Z-Wave learn-mode gesture.
+#
+# Apple Home: the HomeKit Mason Room bridge gets fan.mason_ceiling_fan_homekit (template
+# fan, 3-step speed slider, no preset tiles) and light.mason_ceiling_light; the Matter fan
+# itself stays off the bridge. Same reasoning as the master bedroom.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Internal state (hidden in scripts/home-assistant/registry-overrides.yaml). No `initial:`
+# so HA restores the last value across restarts.
+input_number:
+  mason_ceiling_light_last_brightness:
+    name: Mason ceiling light last brightness
+    min: 1
+    max: 255
+    step: 1
+    mode: box
+
+input_select:
+  mason_ceiling_fan_last_preset:
+    name: Mason ceiling fan last speed
+    options:
+      - low
+      - medium
+      - high
+
+template:
+  - fan:
+      - name: "Mason Ceiling Fan"
+        unique_id: mason_ceiling_fan_homekit
+        default_entity_id: fan.mason_ceiling_fan_homekit
+        state: "{{ is_state('fan.mason_ceiling_fan', 'on') }}"
+        availability: "{{ has_value('fan.mason_ceiling_fan') }}"
+        speed_count: 3
+        # auto has no fixed speed; show it as medium.
+        percentage: >-
+          {% set p = state_attr('fan.mason_ceiling_fan', 'preset_mode') %}
+          {% if not is_state('fan.mason_ceiling_fan', 'on') %}0
+          {% elif p == 'low' %}33
+          {% elif p == 'high' %}100
+          {% else %}67{% endif %}
+        turn_on:
+          - action: script.mason_ceiling_fan_set_speed
+            data:
+              percentage: "{{ percentage if percentage is defined and percentage is not none else -1 }}"
+        turn_off:
+          - action: fan.turn_off
+            target:
+              entity_id: fan.mason_ceiling_fan
+        set_percentage:
+          - action: script.mason_ceiling_fan_set_speed
+            data:
+              percentage: "{{ percentage }}"
+
+automation:
+  - id: mason_ceiling_fan_remember_settings
+    alias: "Mason ceiling fan — remember last brightness and speed"
+    description: >-
+      Records the light's last real brightness and the fan's last speed so the button
+      scripts can turn them back on explicitly (the Govee ignores / mis-reports a bare on).
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: light.mason_ceiling_light
+        attribute: brightness
+        id: light
+      - trigger: state
+        entity_id: fan.mason_ceiling_fan
+        attribute: preset_mode
+        id: fan
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: light
+              # Ignore the bogus level 1 the Govee reports after a bare "on".
+              - condition: template
+                value_template: "{{ (trigger.to_state.attributes.brightness or 0) > 3 }}"
+            sequence:
+              - action: input_number.set_value
+                target:
+                  entity_id: input_number.mason_ceiling_light_last_brightness
+                data:
+                  value: "{{ trigger.to_state.attributes.brightness }}"
+          - conditions:
+              - condition: trigger
+                id: fan
+              - condition: template
+                value_template: "{{ trigger.to_state.attributes.preset_mode in ['low', 'medium', 'high'] }}"
+            sequence:
+              - action: input_select.select_option
+                target:
+                  entity_id: input_select.mason_ceiling_fan_last_preset
+                data:
+                  option: "{{ trigger.to_state.attributes.preset_mode }}"
+
+script:
+  mason_ceiling_light_toggle:
+    alias: "Mason ceiling light — toggle"
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.mason_ceiling_light_color_loop
+      - if:
+          - condition: state
+            entity_id: light.mason_ceiling_light
+            state: "on"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: light.mason_ceiling_light
+        else:
+          # Explicit brightness: a bare "on" comes up at the Govee's default level.
+          - action: light.turn_on
+            target:
+              entity_id: light.mason_ceiling_light
+            data:
+              brightness: >-
+                {% set b = states('input_number.mason_ceiling_light_last_brightness') | int(0) %}
+                {{ b if b > 3 else 255 }}
+
+  # Double tap: 50 % ↔ 100 %. From off, or anything other than ~50 %, go to 50 %.
+  mason_ceiling_light_half_full:
+    alias: "Mason ceiling light — 50 % / 100 %"
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.mason_ceiling_light_color_loop
+      - action: light.turn_on
+        target:
+          entity_id: light.mason_ceiling_light
+        data:
+          brightness: >-
+            {% set b = state_attr('light.mason_ceiling_light', 'brightness') or 0 %}
+            {{ 255 if is_state('light.mason_ceiling_light', 'on') and 110 <= b <= 145 else 128 }}
+
+  mason_ceiling_light_warm_cool:
+    alias: "Mason ceiling light — swap warm/cool white"
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.mason_ceiling_light_color_loop
+      # Warm (2700 K) → cool (5000 K); anything else (cool, a colour, off) → warm.
+      - variables:
+          kelvin: >-
+            {% set k = state_attr('light.mason_ceiling_light', 'color_temp_kelvin') %}
+            {{ 5000 if is_state('light.mason_ceiling_light', 'on')
+                       and state_attr('light.mason_ceiling_light', 'color_mode') == 'color_temp'
+                       and k is number and k < 4000
+               else 2700 }}
+      - action: light.turn_on
+        target:
+          entity_id: light.mason_ceiling_light
+        data:
+          color_temp_kelvin: "{{ kelvin }}"
+          brightness: >-
+            {% set b = states('input_number.mason_ceiling_light_last_brightness') | int(0) %}
+            {{ state_attr('light.mason_ceiling_light', 'brightness')
+               if is_state('light.mason_ceiling_light', 'on') and (state_attr('light.mason_ceiling_light', 'brightness') or 0) > 3
+               else (b if b > 3 else 255) }}
+
+  # Hold on the relay button: brighten if the light is off or below half, else dim. The
+  # blueprint's release action stops it with script.turn_off; the repeat count is only a
+  # backstop (25 × 0.4 s ≈ 10 s) in case the release event is missed.
+  mason_ceiling_light_dim:
+    alias: "Mason ceiling light — hold to dim"
+    mode: restart
+    sequence:
+      - variables:
+          step: >-
+            {{ 10 if is_state('light.mason_ceiling_light', 'off')
+                     or (state_attr('light.mason_ceiling_light', 'brightness') or 0) < 128
+               else -10 }}
+      - repeat:
+          count: 25
+          sequence:
+            # Never step down to 0: brightness_step_pct to 0 turns the light off.
+            - if:
+                - condition: template
+                  value_template: >-
+                    {{ step < 0 and (state_attr('light.mason_ceiling_light', 'brightness') or 0) <= 26 }}
+              then:
+                - stop: "At minimum brightness."
+            - action: light.turn_on
+              target:
+                entity_id: light.mason_ceiling_light
+              data:
+                brightness_step_pct: "{{ step }}"
+                transition: 0.4
+            - delay:
+                milliseconds: 400
+
+  mason_ceiling_light_dim_stop:
+    alias: "Mason ceiling light — stop dimming"
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.mason_ceiling_light_dim
+
+  mason_ceiling_light_next_color:
+    alias: "Mason ceiling light — next colour"
+    mode: queued
+    sequence:
+      - action: script.turn_off
+        target:
+          entity_id: script.mason_ceiling_light_color_loop
+      # Steps 45° round the wheel from the current hue; from white or off it starts at red.
+      - variables:
+          hue: >-
+            {% set hs = state_attr('light.mason_ceiling_light', 'hs_color') %}
+            {% if is_state('light.mason_ceiling_light', 'on')
+                  and state_attr('light.mason_ceiling_light', 'color_mode') in ['hs', 'xy']
+                  and hs %}
+              {{ ((hs[0] | float(0)) + 45) % 360 }}
+            {% else %}0{% endif %}
+      - action: light.turn_on
+        target:
+          entity_id: light.mason_ceiling_light
+        data:
+          hs_color: ["{{ hue }}", 100]
+          brightness: >-
+            {% set b = states('input_number.mason_ceiling_light_last_brightness') | int(0) %}
+            {{ state_attr('light.mason_ceiling_light', 'brightness')
+               if is_state('light.mason_ceiling_light', 'on') and (state_attr('light.mason_ceiling_light', 'brightness') or 0) > 3
+               else (b if b > 3 else 255) }}
+
+  # Colour loop: double press on button 2 starts it, a second double press stops it.
+  # Any other light button (toggle, warm/cool, next colour) stops it too.
+  mason_ceiling_light_color_loop_toggle:
+    alias: "Mason ceiling light — colour loop on/off"
+    mode: queued
+    sequence:
+      - if:
+          - condition: state
+            entity_id: script.mason_ceiling_light_color_loop
+            state: "on"
+        then:
+          - action: script.turn_off
+            target:
+              entity_id: script.mason_ceiling_light_color_loop
+        else:
+          - action: script.turn_on
+            target:
+              entity_id: script.mason_ceiling_light_color_loop
+
+  mason_ceiling_light_color_loop:
+    alias: "Mason ceiling light — colour loop"
+    mode: single
+    sequence:
+      - variables:
+          start: >-
+            {% set hs = state_attr('light.mason_ceiling_light', 'hs_color') %}
+            {{ (hs[0] | float(0)) if hs else 0 }}
+      - action: light.turn_on
+        target:
+          entity_id: light.mason_ceiling_light
+        data:
+          hs_color: ["{{ start }}", 100]
+          brightness: >-
+            {% set b = states('input_number.mason_ceiling_light_last_brightness') | int(0) %}
+            {{ state_attr('light.mason_ceiling_light', 'brightness')
+               if is_state('light.mason_ceiling_light', 'on') and (state_attr('light.mason_ceiling_light', 'brightness') or 0) > 3
+               else (b if b > 3 else 255) }}
+      # One Matter command every 2 s (45° with a matching fade, ~16 s per full loop; 15°/3 s
+      # was too slow to notice). Stops when the light goes off
+      # (from anywhere), or after 12 h as a backstop.
+      - repeat:
+          while:
+            - condition: state
+              entity_id: light.mason_ceiling_light
+              state: "on"
+            - condition: template
+              value_template: "{{ repeat.index < 21600 }}"
+          sequence:
+            - action: light.turn_on
+              target:
+                entity_id: light.mason_ceiling_light
+              data:
+                hs_color: ["{{ (start + repeat.index * 45) % 360 }}", 100]
+                transition: 2
+            - delay:
+                seconds: 2
+
+  mason_ceiling_fan_toggle:
+    alias: "Mason ceiling fan — toggle"
+    mode: queued
+    sequence:
+      - if:
+          - condition: state
+            entity_id: fan.mason_ceiling_fan
+            state: "on"
+        then:
+          - action: fan.turn_off
+            target:
+              entity_id: fan.mason_ceiling_fan
+        else:
+          # A bare fan.turn_on leaves the Govee reporting Off; a preset starts it properly.
+          - action: fan.set_preset_mode
+            target:
+              entity_id: fan.mason_ceiling_fan
+            data:
+              preset_mode: >-
+                {% set p = states('input_select.mason_ceiling_fan_last_preset') %}
+                {{ p if p in ['low', 'medium', 'high'] else 'medium' }}
+
+  # Used by the HomeKit template fan. 0 = off, 1–34 low, 35–67 medium, 68+ high;
+  # -1 (a bare "on") = the last speed. Always a preset, never a bare fan.turn_on.
+  mason_ceiling_fan_set_speed:
+    alias: "Mason ceiling fan — set speed"
+    mode: queued
+    fields:
+      percentage:
+        description: "0–100, or -1 for the last speed"
+        selector:
+          number:
+            min: -1
+            max: 100
+    sequence:
+      - variables:
+          pct: "{{ percentage | int(-1) }}"
+      - if:
+          - condition: template
+            value_template: "{{ pct == 0 }}"
+        then:
+          - action: fan.turn_off
+            target:
+              entity_id: fan.mason_ceiling_fan
+          - stop: "Off."
+      - action: fan.set_preset_mode
+        target:
+          entity_id: fan.mason_ceiling_fan
+        data:
+          preset_mode: >-
+            {% if pct < 0 %}
+              {% set p = states('input_select.mason_ceiling_fan_last_preset') %}
+              {{ p if p in ['low', 'medium', 'high'] else 'medium' }}
+            {% elif pct <= 34 %}low
+            {% elif pct <= 67 %}medium
+            {% else %}high{% endif %}
+
+  # Speed steps use the fan's presets: Matter exposes no multispeed feature, and
+  # fan.increase_speed would move it by 1 % (percentage_step is 1).
+  mason_ceiling_fan_faster:
+    alias: "Mason ceiling fan — faster"
+    mode: queued
+    sequence:
+      - variables:
+          preset: >-
+            {% set p = state_attr('fan.mason_ceiling_fan', 'preset_mode') %}
+            {% if is_state('fan.mason_ceiling_fan', 'off') %}low
+            {% elif p == 'low' %}medium
+            {% else %}high{% endif %}
+      - action: fan.set_preset_mode
+        target:
+          entity_id: fan.mason_ceiling_fan
+        data:
+          preset_mode: "{{ preset }}"
+
+  mason_ceiling_fan_slower:
+    alias: "Mason ceiling fan — slower"
+    mode: queued
+    sequence:
+      - variables:
+          preset: >-
+            {% set p = state_attr('fan.mason_ceiling_fan', 'preset_mode') %}
+            {% if is_state('fan.mason_ceiling_fan', 'off') or p in ['low', 'medium', 'auto'] %}low
+            {% else %}medium{% endif %}
+      - action: fan.set_preset_mode
+        target:
+          entity_id: fan.mason_ceiling_fan
+        data:
+          preset_mode: "{{ preset }}"

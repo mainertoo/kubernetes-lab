@@ -23,6 +23,7 @@ configMapGenerator:
       - master_suite_auto_off.yaml=./packages/master_suite_auto_off.yaml
       - upstairs_bathroom_fan.yaml=./packages/upstairs_bathroom_fan.yaml
       - master_ceiling_fan.yaml=./packages/master_ceiling_fan.yaml
+      - mason_ceiling_fan.yaml=./packages/mason_ceiling_fan.yaml
       - ecobee_thermostats.yaml=./packages/ecobee_thermostats.yaml
       - music_dashboard.yaml=./packages/music_dashboard.yaml
       - music_assistant_panel.yaml=./packages/music_assistant_panel.yaml
