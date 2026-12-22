@@ -106,7 +106,7 @@ ${r.forecast_only ? `<div class="warn" style="margin-top:4px">${icon("weather-sn
   async _ours(id) {
     const slow = setTimeout(() => { const v = this.$("#mv .msg"); if (v) v.textContent = "Drawing this mountain for the first time. This can take a minute…"; }, 2500);
     this._T ||= {}; let T;
-    try { T = await (this._T[id] ||= this._ask2("wall_snow/trails").catch((e) => { delete this._T[id]; throw e; })); } catch (e) { clearTimeout(slow); if (this._cur === id && this._src === "ours" && this.$("#mv")) this.$("#mv").innerHTML = `<div class="msg">${esc(e?.message || "The map could not be read right now.")}</div>`; return; }
+    try { T = await (this._T[id] ||= this._ask2("wall_snow/trails").catch((e) => { delete this._T[id]; throw e; })); } catch (e) { clearTimeout(slow); if (this._cur === id && this._src === "ours" && this.$("#mv")) { this.$("#mv").innerHTML = `<div class="msg">${esc(e?.message || "The map could not be read right now.")}</div>`; if (e?.code === "pending") setTimeout(() => { if (this._cur === id && this._src === "ours" && this.$("#mv")) this._ours(id); }, 10000); } return; }
     clearTimeout(slow); if (this._cur !== id || this._src !== "ours" || !this.$("#mv")) return;
     this._data = T; this._drawMap();
   }

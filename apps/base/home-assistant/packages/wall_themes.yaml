@@ -10,7 +10,7 @@
 # Family page cards), /wall_themes/wall-pages.js?v=2 (Security, Weather, Music pages),
 # /wall_themes/wall-family.js?v=6 (Day, Shopping, Meals, Sports, Chores pages),
 # /wall_themes/wall-time.js?v=1 (Clock page; rings alarms and timers on every page),
-# /wall_themes/wall-snow.js?v=4 (Snow page) and /wall_themes/wall-fitness.js?v=3 (Fitness page).
+# /wall_themes/wall-snow.js?v=5 (Snow page) and /wall_themes/wall-fitness.js?v=3 (Fitness page).
 # Raise v= whenever a file changes, so browsers fetch the new one.
 #
 # Adding a theme: copy custom_components/wall_themes/theme-warm.json, change id, name and

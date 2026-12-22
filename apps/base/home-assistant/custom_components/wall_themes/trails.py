@@ -44,6 +44,8 @@ OVERPASS = (
     "https://overpass.private.coffee/api/interpreter",
 )  # public Overpass servers, tried in turn (the main one is often busy)
 KEEP = 30 * 86400
+WAITS = (0, 10, 20, 40, 80)  # seconds before each round of tries: the busy main server asks for doubling waits (about 2.5 minutes in all)
+ON_WALL = 40  # seconds the wall waits for a map before it is told the map is still coming
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; family wall display)"}
 OPEN = {"User-Agent": "family-wall-display/1.0 (Home Assistant, one household)"}  # OpenSkiMap and Overpass want an honest name
 LIFTS = {"cable_car", "gondola", "mixed_lift", "chair_lift", "drag_lift", "t-bar", "j-bar", "platter", "rope_tow", "magic_carpet"}
@@ -56,6 +58,10 @@ PLAIN = {"mountain", "mountains", "resort", "ski", "area", "the", "and", "de", "
 
 class TrailError(Exception):
     """Shown on the wall as is."""
+
+
+class Pending(TrailError):
+    """The map is still being fetched in the background; the wall asks again shortly."""
 
 
 def words(value: str) -> set[str]:
@@ -249,7 +255,7 @@ class Trails:
         self.hass, self.snow = hass, snow
         self._stores: dict[str, Store] = {}
         self._cache: dict[str, dict[str, Any]] = {}
-        self._locks: dict[str, asyncio.Lock] = {}
+        self._jobs: dict[str, asyncio.Task] = {}
 
     def _store(self, mountain: str) -> Store:
         key = "wall_trails." + re.sub(r"[^a-z0-9-]+", ".", mountain)
@@ -281,36 +287,60 @@ class Trails:
         raise TrailError(f"No open map data found for {m['name']}")
 
     async def async_get(self, mountain: str, again: bool = False) -> dict[str, Any]:
-        async with self._locks.setdefault(mountain, asyncio.Lock()):
-            data = await self._load(mountain)
-            if data.get("map") and not again and time.time() - data["map"].get("fetched", 0) < KEEP:
-                return data["map"]
+        """A mountain's runs and lifts. A fetch runs in the background, so a busy map server costs the
+        wall a short wait, not an error, and an old map stays up when a refresh fails."""
+        data = await self._load(mountain)
+        old = data.get("map")
+        if old and not again and time.time() - old.get("fetched", 0) < KEEP:
+            return old
+        job = self._jobs.get(mountain)
+        if job is None or job.done():
+            job = self._jobs[mountain] = self.hass.async_create_background_task(self._fetch(mountain), f"wall_trails {mountain}")
+            job.add_done_callback(lambda t: t.cancelled() or t.exception())  # nobody may be waiting for the end
+        done, _ = await asyncio.wait({job}, timeout=ON_WALL)
+        if job not in done:
+            if old:
+                return old
+            raise Pending("The map server is busy. Still trying, the map will appear here by itself…")
+        try:
+            return job.result()
+        except TrailError:
+            if old:
+                return old
+            raise
+
+    async def _fetch(self, mountain: str) -> dict[str, Any]:
+        session = async_get_clientsession(self.hass)
+        area = query = None
+        for n, wait in enumerate(WAITS):
+            if wait:
+                await asyncio.sleep(wait)
             try:
-                area = await self._area(mountain)
-                south, west, north, east = box(area)
-                bb = f"{south:.5f},{west:.5f},{north:.5f},{east:.5f}"
-                query = f'[out:json][timeout:90];(way["piste:type"="downhill"]({bb});way[aerialway]({bb}););out tags geom qt;'
-                session = async_get_clientsession(self.hass)
-                elements = None
-                for url in (*OVERPASS, OVERPASS[0]):
+                if area is None:
+                    area = await self._area(mountain)  # a mountain OpenSkiMap does not know fails at once
+                    south, west, north, east = box(area)
+                    bb = f"{south:.5f},{west:.5f},{north:.5f},{east:.5f}"
+                    query = f'[out:json][timeout:90];(way["piste:type"="downhill"]({bb});way[aerialway]({bb}););out tags geom qt;'
+                for url in OVERPASS:
                     try:
                         async with session.post(url, data={"data": query}, headers=OPEN, timeout=aiohttp.ClientTimeout(total=120)) as r:
                             r.raise_for_status()
                             elements = (await r.json(content_type=None))["elements"]
-                            break
+                        break
                     except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as err:
-                        _LOGGER.info("Overpass %s: %r", url, err)
-                if elements is None:
-                    raise TrailError("The map data could not be read right now")
-                new = await self.hass.async_add_executor_job(shape, area, elements)
-            except (aiohttp.ClientError, TimeoutError) as err:
-                if data.get("map"):
-                    return data["map"]
-                raise TrailError("The map data could not be read right now") from err
+                        _LOGGER.info("Overpass %s (round %d): %r", url, n + 1, err)
+                else:
+                    continue
+            except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+                _LOGGER.info("OpenSkiMap for %s (round %d): %r", mountain, n + 1, err)
+                continue
+            new = await self.hass.async_add_executor_job(shape, area, elements)
             new["fetched"] = time.time()
-            data["map"] = new
+            (await self._load(mountain))["map"] = new
             self._save(mountain)
             return new
+        _LOGGER.warning("No trail map data for %s after %d rounds of tries", mountain, len(WAITS))
+        raise TrailError("The map data could not be read right now")
 
     async def async_maps(self, mountain: str, again: bool = False) -> dict[str, Any]:
         """The resort's own trail maps, found on its website (links only)."""
@@ -388,7 +418,7 @@ def async_setup_trails(hass: HomeAssistant, snow) -> None:
         try:
             connection.send_result(msg["id"], await job)
         except TrailError as err:
-            connection.send_error(msg["id"], "unavailable", str(err))
+            connection.send_error(msg["id"], "pending" if isinstance(err, Pending) else "unavailable", str(err))
         except (aiohttp.ClientError, TimeoutError, ValueError, KeyError) as err:
             _LOGGER.warning("Trail map for %s: %r", msg.get("mountain"), err)
             connection.send_error(msg["id"], "unavailable", "The map could not be read right now")
