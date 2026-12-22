@@ -1,0 +1,10 @@
+{
+  "domain": "govee_lan",
+  "name": "Govee LAN (H1310 ceiling fan extras)",
+  "codeowners": [],
+  "dependencies": [],
+  "documentation": "https://github.com/mainertoo/kubernetes-lab/tree/master/apps/base/home-assistant/custom_components/govee_lan",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "1.0.0"
+}

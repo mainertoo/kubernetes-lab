@@ -1,0 +1,378 @@
+# govee_fan_lights.yaml — HA package: separate Top Ring and Bottom Light for both Govee H1310 ceiling fans.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# Each Govee H1310 has a BOTTOM LIGHT and a TOP RING (8 colour sections). Matter exposes them
+# as ONE light (light.<fan>_ceiling_light: one on/off, brightness and colour for both). The
+# fans also take Govee LAN commands that reach each light on its own (tested 2026-12-21,
+# wiki smart-home/devices/govee-master-ceiling-fan/ble-capture-project), sent by the
+# git-managed integration `govee_lan` (../custom_components/govee_lan, loaded by the key
+# below; LAN Control must be ON in the Govee app for each fan).
+#
+# Entities, per fan (master = 192.168.20.40, mason = 192.168.20.41):
+#   light.<fan>_ceiling_fan_top_ring      on/off, colour, effects (patterns, rainbow spin)
+#   light.<fan>_ceiling_fan_bottom_light  on/off, colour
+# The Matter light stays the "both lights" control: wall switch, brightness, warm/cool white.
+#
+# STATE IS OPTIMISTIC. The fans never report which light is lit or each light's colour
+# locally (LAN replies and BLE adverts only say "some light is on"; measured 2026-12-21), so
+# HA remembers what it sent, in hidden helpers, and re-syncs from the Matter light:
+#   - Matter light goes OFF            -> both lights off (the fan is dark)
+#   - Matter light comes ON while HA thought both lights were off (wall switch, voice,
+#     Apple Home "Ceiling Light")      -> both lights on, and both are switched on over LAN
+#     so the fan really shows both
+#   - any colour / white command sent to the Matter light -> both lights follow it, so the
+#     stored per-light colours and the ring effect are cleared
+# Turning ONE light on from off sets its flag first and then sends the LAN command, so when
+# Matter then reports "on" the sync sees a flag already on and leaves the other light off.
+# Drift only happens if someone changes a light in the Govee app.
+#
+# Brightness is shared by both lights in the fan itself, so these lights have none: use the
+# Matter light. A light's colour applies at that brightness.
+# ─────────────────────────────────────────────────────────────────────────────
+
+govee_lan:
+
+# Internal state (hidden in scripts/home-assistant/registry-overrides.yaml). No `initial:`
+# so HA restores the last value across restarts.
+input_boolean:
+  master_ceiling_fan_top_ring_on:
+    name: Master ceiling fan top ring on
+  master_ceiling_fan_bottom_light_on:
+    name: Master ceiling fan bottom light on
+  mason_ceiling_fan_top_ring_on:
+    name: Mason ceiling fan top ring on
+  mason_ceiling_fan_bottom_light_on:
+    name: Mason ceiling fan bottom light on
+
+# "h,s" of the last colour HA set on that light; empty = it shows the Matter light's colour.
+# The effect is the ring's current effect name; empty = none.
+input_text:
+  master_ceiling_fan_top_ring_hs:
+    name: Master ceiling fan top ring colour
+    max: 32
+  master_ceiling_fan_bottom_light_hs:
+    name: Master ceiling fan bottom light colour
+    max: 32
+  master_ceiling_fan_top_ring_effect:
+    name: Master ceiling fan top ring effect
+    max: 32
+  mason_ceiling_fan_top_ring_hs:
+    name: Mason ceiling fan top ring colour
+    max: 32
+  mason_ceiling_fan_bottom_light_hs:
+    name: Mason ceiling fan bottom light colour
+    max: 32
+  mason_ceiling_fan_top_ring_effect:
+    name: Mason ceiling fan top ring effect
+    max: 32
+
+template:
+  - light:
+      - name: "Master Ceiling Fan Top Ring"
+        unique_id: master_ceiling_fan_top_ring
+        default_entity_id: light.master_ceiling_fan_top_ring
+        icon: mdi:circle-outline
+        availability: "{{ has_value('light.master_ceiling_light') }}"
+        state: >-
+          {{ is_state('light.master_ceiling_light', 'on')
+             and is_state('input_boolean.master_ceiling_fan_top_ring_on', 'on') }}
+        hs: >-
+          {% set v = states('input_text.master_ceiling_fan_top_ring_hs') %}
+          {% if v.count(',') == 1 %}{{ v.split(',') | map('float') | list }}
+          {% else %}{{ state_attr('light.master_ceiling_light', 'hs_color') }}{% endif %}
+        effect_list: &ring_effects
+          - Rainbow
+          - Rainbow spin
+          - Christmas
+          - Halloween
+          - Ocean
+          - Sunset
+          - Red white and blue
+          - Candy cane
+        effect: >-
+          {% set e = states('input_text.master_ceiling_fan_top_ring_effect') %}
+          {{ e if e not in ['', 'unknown', 'unavailable'] else none }}
+        turn_on:
+          - action: script.govee_fan_light
+            data: {fan: master, light: top, command: "on"}
+        turn_off:
+          - action: script.govee_fan_light
+            data: {fan: master, light: top, command: "off"}
+        set_hs:
+          - action: script.govee_fan_light
+            data: {fan: master, light: top, command: color, hs: "{{ [h, s] }}"}
+        set_effect:
+          - action: script.govee_fan_light
+            data: {fan: master, light: top, command: effect, effect: "{{ effect }}"}
+
+      - name: "Master Ceiling Fan Bottom Light"
+        unique_id: master_ceiling_fan_bottom_light
+        default_entity_id: light.master_ceiling_fan_bottom_light
+        icon: mdi:ceiling-light
+        availability: "{{ has_value('light.master_ceiling_light') }}"
+        state: >-
+          {{ is_state('light.master_ceiling_light', 'on')
+             and is_state('input_boolean.master_ceiling_fan_bottom_light_on', 'on') }}
+        hs: >-
+          {% set v = states('input_text.master_ceiling_fan_bottom_light_hs') %}
+          {% if v.count(',') == 1 %}{{ v.split(',') | map('float') | list }}
+          {% else %}{{ state_attr('light.master_ceiling_light', 'hs_color') }}{% endif %}
+        turn_on:
+          - action: script.govee_fan_light
+            data: {fan: master, light: bottom, command: "on"}
+        turn_off:
+          - action: script.govee_fan_light
+            data: {fan: master, light: bottom, command: "off"}
+        set_hs:
+          - action: script.govee_fan_light
+            data: {fan: master, light: bottom, command: color, hs: "{{ [h, s] }}"}
+
+      - name: "Mason Ceiling Fan Top Ring"
+        unique_id: mason_ceiling_fan_top_ring
+        default_entity_id: light.mason_ceiling_fan_top_ring
+        icon: mdi:circle-outline
+        availability: "{{ has_value('light.mason_ceiling_light') }}"
+        state: >-
+          {{ is_state('light.mason_ceiling_light', 'on')
+             and is_state('input_boolean.mason_ceiling_fan_top_ring_on', 'on') }}
+        hs: >-
+          {% set v = states('input_text.mason_ceiling_fan_top_ring_hs') %}
+          {% if v.count(',') == 1 %}{{ v.split(',') | map('float') | list }}
+          {% else %}{{ state_attr('light.mason_ceiling_light', 'hs_color') }}{% endif %}
+        effect_list: *ring_effects
+        effect: >-
+          {% set e = states('input_text.mason_ceiling_fan_top_ring_effect') %}
+          {{ e if e not in ['', 'unknown', 'unavailable'] else none }}
+        turn_on:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: top, command: "on"}
+        turn_off:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: top, command: "off"}
+        set_hs:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: top, command: color, hs: "{{ [h, s] }}"}
+        set_effect:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: top, command: effect, effect: "{{ effect }}"}
+
+      - name: "Mason Ceiling Fan Bottom Light"
+        unique_id: mason_ceiling_fan_bottom_light
+        default_entity_id: light.mason_ceiling_fan_bottom_light
+        icon: mdi:ceiling-light
+        availability: "{{ has_value('light.mason_ceiling_light') }}"
+        state: >-
+          {{ is_state('light.mason_ceiling_light', 'on')
+             and is_state('input_boolean.mason_ceiling_fan_bottom_light_on', 'on') }}
+        hs: >-
+          {% set v = states('input_text.mason_ceiling_fan_bottom_light_hs') %}
+          {% if v.count(',') == 1 %}{{ v.split(',') | map('float') | list }}
+          {% else %}{{ state_attr('light.mason_ceiling_light', 'hs_color') }}{% endif %}
+        turn_on:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: bottom, command: "on"}
+        turn_off:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: bottom, command: "off"}
+        set_hs:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: bottom, command: color, hs: "{{ [h, s] }}"}
+
+script:
+  govee_fan_light:
+    alias: "Govee ceiling fan — one light (top ring / bottom light)"
+    description: >-
+      Backs the Top Ring / Bottom Light template lights: records the new state in the
+      hidden helpers FIRST (the Matter sync automation reads them), then sends the Govee
+      LAN command.
+    mode: queued
+    max: 20
+    fields:
+      fan: {description: "master or mason", required: true, selector: {select: {options: [master, mason]}}}
+      light: {description: "top or bottom", required: true, selector: {select: {options: [top, bottom]}}}
+      command: {description: "on, off, color or effect", required: true, selector: {select: {options: ["on", "off", color, effect]}}}
+      hs: {description: "[hue, saturation] for command color", selector: {object: {}}}
+      effect: {description: "ring effect name for command effect", selector: {text: {}}}
+    variables:
+      host: "{{ {'master': '192.168.20.40', 'mason': '192.168.20.41'}[fan] }}"
+      key: "{{ fan }}_ceiling_fan_{{ 'top_ring' if light == 'top' else 'bottom_light' }}"
+      flag: "input_boolean.{{ key }}_on"
+      hs_text: "input_text.{{ key }}_hs"
+      effect_text: "input_text.{{ fan }}_ceiling_fan_top_ring_effect"
+      # One colour per ring section, 1-8 going round. Keep the names in step with
+      # effect_list above (&ring_effects).
+      patterns:
+        Rainbow: [[255, 0, 0], [255, 96, 0], [255, 208, 0], [0, 255, 0], [0, 255, 255], [0, 0, 255], [160, 0, 255], [255, 0, 160]]
+        Rainbow spin: [[255, 0, 0], [255, 96, 0], [255, 208, 0], [0, 255, 0], [0, 255, 255], [0, 0, 255], [160, 0, 255], [255, 0, 160]]
+        Christmas: [[255, 0, 0], [0, 255, 0], [255, 0, 0], [0, 255, 0], [255, 0, 0], [0, 255, 0], [255, 0, 0], [0, 255, 0]]
+        Halloween: [[255, 80, 0], [140, 0, 255], [255, 80, 0], [140, 0, 255], [255, 80, 0], [140, 0, 255], [255, 80, 0], [140, 0, 255]]
+        Ocean: [[0, 40, 255], [0, 140, 255], [0, 255, 220], [0, 140, 255], [0, 40, 255], [0, 140, 255], [0, 255, 220], [0, 140, 255]]
+        Sunset: [[255, 0, 0], [255, 50, 0], [255, 110, 0], [255, 170, 0], [255, 110, 0], [255, 50, 0], [255, 0, 0], [255, 0, 90]]
+        Red white and blue: [[255, 0, 0], [255, 255, 255], [0, 0, 255], [255, 0, 0], [255, 255, 255], [0, 0, 255], [255, 0, 0], [255, 255, 255]]
+        Candy cane: [[255, 0, 0], [255, 255, 255], [255, 0, 0], [255, 255, 255], [255, 0, 0], [255, 255, 255], [255, 0, 0], [255, 255, 255]]
+    sequence:
+      - choose:
+          - conditions: "{{ command == 'off' }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target: {entity_id: "{{ flag }}"}
+              - action: govee_lan.light_power
+                data: {host: "{{ host }}", light: "{{ light }}", "on": false}
+
+          - conditions: "{{ command == 'on' }}"
+            sequence:
+              - action: input_boolean.turn_on
+                target: {entity_id: "{{ flag }}"}
+              - action: govee_lan.light_power
+                data: {host: "{{ host }}", light: "{{ light }}", "on": true}
+
+          - conditions: "{{ command == 'color' and hs is defined and hs | count == 2 }}"
+            sequence:
+              - action: input_boolean.turn_on
+                target: {entity_id: "{{ flag }}"}
+              - action: input_text.set_value
+                target: {entity_id: "{{ hs_text }}"}
+                data: {value: "{{ hs[0] | float | round(1) }},{{ hs[1] | float | round(1) }}"}
+              - if: "{{ light == 'top' }}"
+                then:
+                  - action: input_text.set_value
+                    target: {entity_id: "{{ effect_text }}"}
+                    data: {value: ""}
+              - action: govee_lan.light_power
+                data: {host: "{{ host }}", light: "{{ light }}", "on": true}
+              - action: govee_lan.set_zone_color
+                data: {host: "{{ host }}", zone: "{{ light }}", hs_color: "{{ hs }}"}
+
+          - conditions: "{{ command == 'effect' and light == 'top' and effect in patterns }}"
+            sequence:
+              - action: input_boolean.turn_on
+                target: {entity_id: "{{ flag }}"}
+              - action: input_text.set_value
+                target: {entity_id: "{{ effect_text }}"}
+                data: {value: "{{ effect }}"}
+              - action: govee_lan.light_power
+                data: {host: "{{ host }}", light: top, "on": true}
+              - if: "{{ effect == 'Rainbow spin' }}"
+                then:
+                  - action: govee_lan.start_ring_spin
+                    data: {host: "{{ host }}", colors: "{{ patterns[effect] }}", interval: 1.5}
+                else:
+                  - action: govee_lan.set_ring_colors
+                    data: {host: "{{ host }}", colors: "{{ patterns[effect] }}"}
+        default:
+          - stop: "Unknown or incomplete command."
+            error: true
+
+automation:
+  - id: govee_fan_lights_sync_from_matter
+    alias: "Govee ceiling fans — keep Top Ring / Bottom Light in step with the Matter light"
+    description: >-
+      The fans never report which light is lit, so the Top Ring / Bottom Light state is
+      what HA last sent. This re-syncs it from the Matter light: off = both off; on from
+      "both off" (wall switch, voice, Apple Home) = both on, sent over LAN too. Colour
+      commands are handled by the next automation.
+    mode: queued
+    max: 20
+    triggers:
+      - trigger: state
+        entity_id: light.master_ceiling_light
+        from: "on"
+        to: "off"
+        id: "off"
+        variables: {fan: master}
+      - trigger: state
+        entity_id: light.mason_ceiling_light
+        from: "on"
+        to: "off"
+        id: "off"
+        variables: {fan: mason}
+      - trigger: state
+        entity_id: light.master_ceiling_light
+        from: "off"
+        to: "on"
+        id: "on"
+        variables: {fan: master}
+      - trigger: state
+        entity_id: light.mason_ceiling_light
+        from: "off"
+        to: "on"
+        id: "on"
+        variables: {fan: mason}
+    actions:
+      - repeat:
+          for_each: "{{ [fan] }}"
+          sequence:
+            - variables:
+                f: "{{ repeat.item }}"
+                host: "{{ {'master': '192.168.20.40', 'mason': '192.168.20.41'}[f] }}"
+                top: "input_boolean.{{ f }}_ceiling_fan_top_ring_on"
+                bottom: "input_boolean.{{ f }}_ceiling_fan_bottom_light_on"
+            - choose:
+                - conditions: "{{ trigger.id == 'off' }}"
+                  sequence:
+                    - action: govee_lan.stop_effect
+                      data: {host: "{{ host }}"}
+                    - action: input_boolean.turn_off
+                      target: {entity_id: ["{{ top }}", "{{ bottom }}"]}
+                    # A spin cannot survive the light going off; the ring keeps its last frame.
+                    - if: "{{ is_state('input_text.' ~ f ~ '_ceiling_fan_top_ring_effect', 'Rainbow spin') }}"
+                      then:
+                        - action: input_text.set_value
+                          target: {entity_id: "input_text.{{ f }}_ceiling_fan_top_ring_effect"}
+                          data: {value: ""}
+                - conditions:
+                    - "{{ trigger.id == 'on' }}"
+                    # Only when HA thought both lights were off: a single light turned on
+                    # by its own template light has already set its flag.
+                    - "{{ is_state(top, 'off') and is_state(bottom, 'off') }}"
+                  sequence:
+                    - action: input_boolean.turn_on
+                      target: {entity_id: ["{{ top }}", "{{ bottom }}"]}
+                    - action: govee_lan.light_power
+                      data: {host: "{{ host }}", light: top, "on": true}
+                    - action: govee_lan.light_power
+                      data: {host: "{{ host }}", light: bottom, "on": true}
+
+  - id: govee_fan_lights_follow_matter_colour
+    alias: "Govee ceiling fans — both lights follow a colour sent to the Matter light"
+    description: >-
+      A colour or white command to the Matter ceiling light recolours BOTH lights in the
+      fan, so the Top Ring / Bottom Light forget their own colour and the ring effect stops.
+      Watches every light.turn_on in HA (scripts, wall switch, Apple Home, voice, UI)
+      because the fan applies a Matter colour even when HA's reported colour does not
+      change. Parallel and filtered at once: most light.turn_on calls are other lights.
+    mode: parallel
+    max: 50
+    max_exceeded: silent
+    triggers:
+      - trigger: event
+        event_type: call_service
+        event_data: {domain: light, service: turn_on}
+    variables:
+      targets: >-
+        {% set e = trigger.event.data.service_data.entity_id | default([]) %}
+        {{ [e] if e is string else e | list }}
+      colour_keys: [hs_color, rgb_color, rgbw_color, rgbww_color, xy_color, color_temp_kelvin, kelvin, color_temp, color_name, white]
+      fans: >-
+        {{ ['master', 'mason'] | select('in', targets | map('replace', 'light.', '') | map('replace', '_ceiling_light', '') | list) | list }}
+    conditions:
+      - "{{ fans | count > 0 }}"
+      - "{{ trigger.event.data.service_data.keys() | select('in', colour_keys) | list | count > 0 }}"
+    actions:
+      - repeat:
+          for_each: "{{ fans }}"
+          sequence:
+            - action: govee_lan.stop_effect
+              data:
+                host: "{{ {'master': '192.168.20.40', 'mason': '192.168.20.41'}[repeat.item] }}"
+            - action: input_text.set_value
+              target:
+                entity_id:
+                  - "input_text.{{ repeat.item }}_ceiling_fan_top_ring_hs"
+                  - "input_text.{{ repeat.item }}_ceiling_fan_bottom_light_hs"
+                  - "input_text.{{ repeat.item }}_ceiling_fan_top_ring_effect"
+              data: {value: ""}

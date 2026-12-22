@@ -12,7 +12,7 @@
 # These scripts are called by the ZEN35 blueprint automation
 # `automation.zooz_zen35_master_bedroom` (UI editor, rwalker777/ZEN32-control-track):
 #   Paddle    tap → light toggle   2x → 50 % ↔ 100 %   hold/release → dim
-#   Button 1  tap → fan toggle     2x → faster          3x → slower
+#   Button 1  tap → fan toggle     2x → faster          3x → slower   (6 speeds, since 2026-12-21)
 #   Button 2  tap → next colour    2x → colour loop on/off   3x → warm/cool
 # Paddle 3x is deliberately unused: three quick paddle taps also put the ZEN35 into its
 # Z-Wave learn mode (LED flashes blue), and the 3x scene only reaches HA ~30 s later.
@@ -23,8 +23,11 @@
 #   brightness. So the last real brightness is remembered in
 #   input_number.master_ceiling_light_last_brightness and every "on" sends it explicitly.
 # - Fan: a plain fan.turn_on / fan.toggle starts the motor but the Govee keeps reporting
-#   FanMode Off, so HA's state is wrong; a preset/percentage starts it and reports it.
-#   The last preset is remembered in input_select.master_ceiling_fan_last_preset.
+#   FanMode Off, so HA's state is wrong; a percentage starts it and reports it.
+#   The last speed (1-6) is remembered in input_number.master_ceiling_fan_last_speed.
+# - Six speeds: the Matter presets low/medium/high reach only three of them (medium = speed 4),
+#   but the Matter PERCENTAGE reaches all six (tested 2026-12-21: 16 % -> speed 1, 83 % ->
+#   speed 5). The fan reports them as 16/33/50/66/83/100 %.
 # - After a power cycle the light reports no level/colour until the first command.
 # - After ~15 min on 2026-12-10 the fan's Wi-Fi hung (no ARP/ping while UniFi still
 #   showed it associated); only a power cycle (breaker) brought it back. Cause: it shared
@@ -33,17 +36,22 @@
 #   Once it has, a power cycle does not reopen it; factory-reset and pair in HA first.
 #
 # What Matter exposes (checked 2026-12-10): ONE extended-colour light (endpoint 1) and
-# a fan (endpoint 2) with presets off/low/medium/high/auto only — no multispeed steps,
-# no direction. The top and bottom lights are only separable in the Govee app. The light's
-# ColorControl does support a native colour loop, but HA has no way to send it, so the
-# colour loop here is a script stepping the hue.
+# a fan (endpoint 2) with presets and a percentage, no direction. The light's ColorControl
+# does support a native colour loop, but HA has no way to send it, so the colour loop here
+# is a script stepping the hue.
 #
-# Apple Home: the Matter fan is NOT on the HomeKit bridge. HA's HomeKit turns every
-# preset into its own switch tile next to the fan (low/medium/high/auto), and a bare
-# "on" from Home hits the turn_on quirk above. HomeKit gets fan.master_ceiling_fan_homekit
-# instead, a template fan wrapping this one: on/off plus a 3-step speed slider
-# (33/67/100 % = low/medium/high), no presets. It is hidden in HA and not exposed to
-# Assist (registry-overrides.yaml) so HA and voice keep using the Matter fan.
+# Beyond Matter, over the Govee LAN API (integration govee_lan, LAN Control on in the Govee
+# app): direction here, and the separate Top Ring / Bottom Light in govee_fan_lights.yaml.
+#
+# THE FAN TO USE is fan.master_ceiling_fan_homekit ("Master Ceiling Fan"), a template fan
+# wrapping the Matter one: on/off, a 6-step speed slider and direction, no preset tiles
+# (HA's HomeKit turns every preset into its own switch tile). It is on the HomeKit Master
+# Bedroom bridge, visible in HA and exposed to Assist; the Matter fan underneath is hidden
+# and not exposed (registry-overrides.yaml). The entity id keeps its old "_homekit" suffix:
+# renaming it would drop it from the HomeKit bridge.
+# Direction is remembered, not read back (the fan never reports it locally). Changing it
+# while the fan is off is stored and sent when the fan next starts: Govee reports that a
+# direction change while off starts the motor.
 # ─────────────────────────────────────────────────────────────────────────────
 
 # Internal state (hidden in scripts/home-assistant/registry-overrides.yaml). No `initial:`
@@ -56,13 +64,19 @@ input_number:
     step: 1
     mode: box
 
-input_select:
-  master_ceiling_fan_last_preset:
+  master_ceiling_fan_last_speed:
     name: Master ceiling fan last speed
-    options:
-      - low
-      - medium
-      - high
+    min: 1
+    max: 6
+    step: 1
+    mode: box
+
+input_boolean:
+  master_ceiling_fan_reverse:
+    name: Master ceiling fan reverse
+  # Direction chosen while the fan was off, to send when it starts.
+  master_ceiling_fan_direction_pending:
+    name: Master ceiling fan direction pending
 
 template:
   - fan:
@@ -71,14 +85,11 @@ template:
         default_entity_id: fan.master_ceiling_fan_homekit
         state: "{{ is_state('fan.master_ceiling_fan', 'on') }}"
         availability: "{{ has_value('fan.master_ceiling_fan') }}"
-        speed_count: 3
-        # auto has no fixed speed; show it as medium.
+        speed_count: 6
         percentage: >-
-          {% set p = state_attr('fan.master_ceiling_fan', 'preset_mode') %}
-          {% if not is_state('fan.master_ceiling_fan', 'on') %}0
-          {% elif p == 'low' %}33
-          {% elif p == 'high' %}100
-          {% else %}67{% endif %}
+          {{ (state_attr('fan.master_ceiling_fan', 'percentage') or 0)
+             if is_state('fan.master_ceiling_fan', 'on') else 0 }}
+        direction: "{{ 'reverse' if is_state('input_boolean.master_ceiling_fan_reverse', 'on') else 'forward' }}"
         turn_on:
           - action: script.master_ceiling_fan_set_speed
             data:
@@ -91,6 +102,10 @@ template:
           - action: script.master_ceiling_fan_set_speed
             data:
               percentage: "{{ percentage }}"
+        set_direction:
+          - action: script.master_ceiling_fan_set_direction
+            data:
+              reverse: "{{ direction == 'reverse' }}"
 
 automation:
   - id: master_ceiling_fan_remember_settings
@@ -106,7 +121,7 @@ automation:
         id: light
       - trigger: state
         entity_id: fan.master_ceiling_fan
-        attribute: preset_mode
+        attribute: percentage
         id: fan
     actions:
       - choose:
@@ -126,13 +141,37 @@ automation:
               - condition: trigger
                 id: fan
               - condition: template
-                value_template: "{{ trigger.to_state.attributes.preset_mode in ['low', 'medium', 'high'] }}"
+                value_template: "{{ (trigger.to_state.attributes.percentage or 0) > 0 }}"
             sequence:
-              - action: input_select.select_option
+              - action: input_number.set_value
                 target:
-                  entity_id: input_select.master_ceiling_fan_last_preset
+                  entity_id: input_number.master_ceiling_fan_last_speed
                 data:
-                  option: "{{ trigger.to_state.attributes.preset_mode }}"
+                  value: "{{ [1, [6, (trigger.to_state.attributes.percentage * 6 / 100) | round(0) | int] | min] | max }}"
+
+  - id: master_ceiling_fan_apply_pending_direction
+    alias: "Master ceiling fan — send a direction chosen while it was off"
+    description: >-
+      Direction changes made while the fan is off are only remembered (the fan may start
+      its motor on a direction command); this sends the remembered direction once it runs.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: fan.master_ceiling_fan
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.master_ceiling_fan_direction_pending
+        state: "on"
+    actions:
+      - action: govee_lan.set_direction
+        data:
+          host: 192.168.20.40
+          reverse: "{{ is_state('input_boolean.master_ceiling_fan_reverse', 'on') }}"
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.master_ceiling_fan_direction_pending
 
 script:
   master_ceiling_light_toggle:
@@ -338,30 +377,31 @@ script:
             target:
               entity_id: fan.master_ceiling_fan
         else:
-          # A bare fan.turn_on leaves the Govee reporting Off; a preset starts it properly.
-          - action: fan.set_preset_mode
-            target:
-              entity_id: fan.master_ceiling_fan
+          # A bare fan.turn_on leaves the Govee reporting Off; a percentage starts it properly.
+          - action: script.master_ceiling_fan_set_speed
             data:
-              preset_mode: >-
-                {% set p = states('input_select.master_ceiling_fan_last_preset') %}
-                {{ p if p in ['low', 'medium', 'high'] else 'medium' }}
+              percentage: -1
 
-  # Used by the HomeKit template fan. 0 = off, 1–34 low, 35–67 medium, 68+ high;
-  # -1 (a bare "on") = the last speed. Always a preset, never a bare fan.turn_on.
+  # 0 = off; 1-100 = the nearest of the six speeds; -1 (a bare "on") = the last speed.
+  # Always a percentage, never a bare fan.turn_on. Sends the fan's own values for each
+  # step (16/33/50/66/83/100), which it reports back unchanged.
   master_ceiling_fan_set_speed:
     alias: "Master ceiling fan — set speed"
     mode: queued
     fields:
       percentage:
-        description: "0–100, or -1 for the last speed"
+        description: "0-100, or -1 for the last speed"
         selector:
           number:
             min: -1
             max: 100
     sequence:
       - variables:
-          pct: "{{ percentage | int(-1) }}"
+          pct: "{{ percentage | float(-1) }}"
+          steps: [16, 33, 50, 66, 83, 100]
+          speed: >-
+            {% if pct < 0 %}{{ states('input_number.master_ceiling_fan_last_speed') | int(3) }}
+            {% else %}{{ [1, [6, (pct * 6 / 100) | round(0) | int] | min] | max }}{% endif %}
       - if:
           - condition: template
             value_template: "{{ pct == 0 }}"
@@ -370,47 +410,66 @@ script:
             target:
               entity_id: fan.master_ceiling_fan
           - stop: "Off."
-      - action: fan.set_preset_mode
+      - action: fan.set_percentage
         target:
           entity_id: fan.master_ceiling_fan
         data:
-          preset_mode: >-
-            {% if pct < 0 %}
-              {% set p = states('input_select.master_ceiling_fan_last_preset') %}
-              {{ p if p in ['low', 'medium', 'high'] else 'medium' }}
-            {% elif pct <= 34 %}low
-            {% elif pct <= 67 %}medium
-            {% else %}high{% endif %}
+          percentage: "{{ steps[[1, [6, speed | int] | min] | max - 1] }}"
 
-  # Speed steps use the fan's presets: Matter exposes no multispeed feature, and
-  # fan.increase_speed would move it by 1 % (percentage_step is 1).
+  # Wall Button 1 2x / 3x: one of the six speeds up / down, stopping at 6 and 1.
+  # From off, both start the fan at speed 1.
   master_ceiling_fan_faster:
     alias: "Master ceiling fan — faster"
     mode: queued
     sequence:
       - variables:
-          preset: >-
-            {% set p = state_attr('fan.master_ceiling_fan', 'preset_mode') %}
-            {% if is_state('fan.master_ceiling_fan', 'off') %}low
-            {% elif p == 'low' %}medium
-            {% else %}high{% endif %}
-      - action: fan.set_preset_mode
-        target:
-          entity_id: fan.master_ceiling_fan
+          now: >-
+            {{ ((state_attr('fan.master_ceiling_fan', 'percentage') or 0) * 6 / 100) | round(0) | int
+               if is_state('fan.master_ceiling_fan', 'on') else 0 }}
+      - action: script.master_ceiling_fan_set_speed
         data:
-          preset_mode: "{{ preset }}"
+          percentage: "{{ ([now + 1, 6] | min) * 100 / 6 }}"
 
   master_ceiling_fan_slower:
     alias: "Master ceiling fan — slower"
     mode: queued
     sequence:
       - variables:
-          preset: >-
-            {% set p = state_attr('fan.master_ceiling_fan', 'preset_mode') %}
-            {% if is_state('fan.master_ceiling_fan', 'off') or p in ['low', 'medium', 'auto'] %}low
-            {% else %}medium{% endif %}
-      - action: fan.set_preset_mode
-        target:
-          entity_id: fan.master_ceiling_fan
+          now: >-
+            {{ ((state_attr('fan.master_ceiling_fan', 'percentage') or 0) * 6 / 100) | round(0) | int
+               if is_state('fan.master_ceiling_fan', 'on') else 0 }}
+      - action: script.master_ceiling_fan_set_speed
         data:
-          preset_mode: "{{ preset }}"
+          percentage: "{{ ([now - 1, 1] | max) * 100 / 6 }}"
+
+  # Direction, remembered in input_boolean.master_ceiling_fan_reverse (the fan never
+  # reports it locally). Sent now if the fan runs, otherwise when it next starts.
+  master_ceiling_fan_set_direction:
+    alias: "Master ceiling fan — set direction"
+    mode: queued
+    fields:
+      reverse:
+        description: "true = reverse (updraft), false = forward"
+        required: true
+        selector:
+          boolean: {}
+    sequence:
+      - action: "input_boolean.turn_{{ 'on' if reverse else 'off' }}"
+        target:
+          entity_id: input_boolean.master_ceiling_fan_reverse
+      - if:
+          - condition: state
+            entity_id: fan.master_ceiling_fan
+            state: "on"
+        then:
+          - action: govee_lan.set_direction
+            data:
+              host: 192.168.20.40
+              reverse: "{{ reverse }}"
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.master_ceiling_fan_direction_pending
+        else:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.master_ceiling_fan_direction_pending

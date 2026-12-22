@@ -356,6 +356,15 @@ spec:
           - path: /config/custom_components/skylight_calendar
             readOnly: true
 
+      # Git-managed custom integration (custom_components/govee_lan): Govee LAN API
+      # commands for the H1310 ceiling fans (separate lights, ring effects, direction).
+      cc-govee-lan:
+        type: configMap
+        name: home-assistant-cc-govee-lan
+        globalMounts:
+          - path: /config/custom_components/govee_lan
+            readOnly: true
+
       # House Control touch map (custom_components/house_map). Pictures and the device
       # list are private and stay on the PVC in /config/house_map, never in git.
       cc-house-map:
