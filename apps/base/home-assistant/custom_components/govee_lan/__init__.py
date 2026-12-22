@@ -12,7 +12,11 @@ in the Govee app). This integration sends them:
     govee_lan.start_ring_spin(host, colors, interval)            rotate them round the ring
     govee_lan.stop_effect(host)
 
-Any command to a fan stops a spin running on that fan. Send-only: the fans' replies (UDP
+Any command to a fan stops a spin running on that fan.
+
+It also adds binary_sensor.<key>_ceiling_fan_light_ble per fan listed in the config: whether
+the fan's own Bluetooth advert says a light is lit (binary_sensor.py; used to repair Matter
+after a power cut). Send-only: the fans' replies (UDP
 4002) are blocked by the IoT firewall, and they carry no per-light state anyway (tested
 2026-12-21), so callers keep their own state.
 
@@ -30,9 +34,11 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers import discovery
 from homeassistant.util.color import color_hs_to_RGB
 
 from . import frames as fr
@@ -48,7 +54,10 @@ ZONES = {"bottom": (0,), "top": fr.RING_ZONES}
 RGB = vol.All(vol.ExactSequence([cv.byte, cv.byte, cv.byte]), vol.Coerce(tuple))
 HOST = {vol.Required("host"): cv.string}
 
-CONFIG_SCHEMA = vol.Schema({DOMAIN: vol.Schema({})}, extra=vol.ALLOW_EXTRA)
+FAN = vol.Schema({vol.Required("key"): cv.slug, vol.Required("name"): cv.string,
+                  vol.Required("bluetooth"): cv.string})
+CONFIG_SCHEMA = vol.Schema(
+    {DOMAIN: vol.Any(None, vol.Schema({vol.Optional("fans", default=[]): [FAN]}))}, extra=vol.ALLOW_EXTRA)
 
 
 class _Sender:
@@ -147,4 +156,9 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
         vol.Schema({**HOST, vol.Required("colors"): colors,
                     vol.Optional("interval", default=1.5): vol.All(vol.Coerce(float), vol.Range(min=0.5, max=60))}))
     reg(DOMAIN, "stop_effect", stop_effect, vol.Schema(HOST))
+
+    fans = (config.get(DOMAIN) or {}).get("fans") or []
+    if fans:
+        hass.async_create_task(discovery.async_load_platform(
+            hass, Platform.BINARY_SENSOR, DOMAIN, {"fans": fans}, config))
     return True

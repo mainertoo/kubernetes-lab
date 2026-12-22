@@ -49,6 +49,7 @@ configMapGenerator:
   - name: home-assistant-cc-govee-lan
     files:
       - __init__.py=./custom_components/govee_lan/__init__.py
+      - binary_sensor.py=./custom_components/govee_lan/binary_sensor.py
       - frames.py=./custom_components/govee_lan/frames.py
       - manifest.json=./custom_components/govee_lan/manifest.json
       - services.yaml=./custom_components/govee_lan/services.yaml
