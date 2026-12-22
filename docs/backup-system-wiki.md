@@ -922,13 +922,24 @@ fi
 exit $EXIT_CODE
 ```
 
-### 6d. USB Ceph NIC re-attach on `pve-ugreen`
+### 6d. USB Ceph NIC re-attach on `pve-ugreen`, `pve-s13` and `pve-mac`
 
-`pve-ugreen` reaches the Ceph public network (`192.168.99.0/24`) through a USB 5GbE NIC (`enx803f5dd27d1f`, Realtek `0bda:8157`) that is the only port of `vmbr9`. ifupdown2 does not react to hotplug, so a USB re-enumeration leaves the new netdev down and outside the bridge. A udev rule now starts a oneshot service that puts it back. Verified 2026-12-04 by de-authorizing and re-authorizing the USB device: `vmbr9` had carrier again after 17 s.
+> **Fleet-managed since 2026-12-22 (PR #2954).** Source: `ansible/fleet/files/ceph-nic-reattach.sh`, installed by `ansible/fleet/playbooks/pve_usb_ceph_nic_reattach.yml` on every host with `ceph_bridge: vmbr9` in the inventory. pve-ugreen ran a host-local copy from 2026-12-04; the fleet version reads the NIC from the bridge's `bridge-ports` line, so the same file is on all three hosts. Do not edit the files on a host: change the repo and rerun the playbook.
 
-**`/etc/udev/rules.d/99-usb-ceph-nic-reattach.rules`**
+All three hosts reach the Ceph public network through a USB NIC that is the only port of `vmbr9`. ifupdown2 does not react to hotplug, so a NIC that appears after `networking.service` has run, or re-enumerates on the bus, stays admin-DOWN and outside the bridge until someone runs `ifreload -a`.
+
+| Host | USB NIC | What happened |
+|---|---|---|
+| pve-ugreen | `enx803f5dd27d1f` | 2026-11-24: re-enumerated, nine days without Ceph, backups stalled. 2026-12-11: portless at boot, repaired by the service in 65 s |
+| pve-mac | `enx803f5dd27950` | 2026-12-11: enumerated 16 minutes after boot, fixed by hand; CT 104 and CT 110 stayed down |
+| pve-s13 | `enx0024271562a2` | a cold boot has come up with `vmbr9` portless |
+
+**Tests:** pve-ugreen 2026-12-04 (17 s). pve-s13 2026-12-22: NIC taken out of the bridge and set down, udev `add` event triggered; back in the bridge after 14 s, Ceph monitor reachable after 18 s, VM 701 (disk on Ceph) unaffected. The repair path on pve-mac has not been exercised.
+
+**`/etc/udev/rules.d/99-usb-ceph-nic-reattach.rules`** (the MAC is each host's own NIC; pve-ugreen shown)
 
 ```
+# Managed by ansible/fleet/playbooks/pve_usb_ceph_nic_reattach.yml
 # When the USB Ceph NIC (re)appears, start the service that puts it back in vmbr9.
 # Matched by MAC, not KERNEL name: at "add" time the kernel name is still eth0.
 # vmbr9 inherits the same MAC, hence the KERNEL exclusion.
@@ -938,12 +949,14 @@ ACTION=="add|move", SUBSYSTEM=="net", KERNEL!="vmbr*", ATTR{address}=="80:3f:5d:
 **`/etc/systemd/system/ceph-nic-reattach.service`** (no `[Install]` section: it is only ever started by udev or by hand)
 
 ```ini
+# Managed by ansible/fleet/playbooks/pve_usb_ceph_nic_reattach.yml
 [Unit]
 Description=Re-attach USB Ceph NIC to vmbr9 after a USB re-enumeration
 After=networking.service
 
 [Service]
 Type=oneshot
+Environment=CEPH_BRIDGE=vmbr9
 ExecStart=/usr/local/sbin/ceph-nic-reattach.sh
 ```
 
@@ -951,22 +964,35 @@ ExecStart=/usr/local/sbin/ceph-nic-reattach.sh
 
 ```bash
 #!/bin/bash
-# Re-attach the USB 5GbE Ceph NIC to its bridge after a USB re-enumeration.
+# Managed by ansible/fleet/playbooks/pve_usb_ceph_nic_reattach.yml
 #
-# pve-ugreen reaches the Ceph public network (192.168.99.0/24) through a USB
-# NIC that is the only port of vmbr9. ifupdown2 does not react to hotplug: when
-# the NIC drops off the bus and comes back (2026-11-24, "Tx status -71") the new
-# netdev stays admin-DOWN and outside the bridge, and the host silently loses
-# Ceph until someone runs `ifreload -a`. That outage lasted nine days.
+# Put the USB Ceph NIC back into its bridge when it (re)appears.
+#
+# pve-ugreen, pve-s13 and pve-mac reach the Ceph public network
+# (192.168.99.0/24) through a USB NIC that is the only port of vmbr9. ifupdown2
+# does not react to hotplug. When the NIC shows up after networking.service has
+# run (cold boot: pve-s13, pve-ugreen; 16 minutes late on pve-mac, 2026-12-11)
+# or drops off the bus and comes back (pve-ugreen 2026-11-24, nine days without
+# Ceph), the netdev stays admin-DOWN and outside the bridge until someone runs
+# `ifreload -a`.
 #
 # Started by udev (99-usb-ceph-nic-reattach.rules) through
-# ceph-nic-reattach.service every time the NIC appears. Safe to run by hand.
+# ceph-nic-reattach.service every time the NIC appears. Safe to run by hand:
+# on a healthy host it reports "nothing to do".
+#
+# The NIC name is read from the bridge's bridge-ports line, so this file is the
+# same on every host. Override with CEPH_BRIDGE / CEPH_NIC for a test.
 set -u
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-NIC="${CEPH_NIC:-enx803f5dd27d1f}"
 BRIDGE="${CEPH_BRIDGE:-vmbr9}"
+NIC="${CEPH_NIC:-$(awk -v b="$BRIDGE" '$1=="iface" && $2==b {f=1; next} $1=="iface" {f=0} f && $1=="bridge-ports" {print $2; exit}' /etc/network/interfaces)}"
 log() { logger -t ceph-nic-reattach -- "$*"; echo "$*"; }
+
+if [ -z "$NIC" ]; then
+    log "FAILED: no bridge-ports found for ${BRIDGE} in /etc/network/interfaces"
+    exit 1
+fi
 
 attached() {
     [ "$(basename "$(readlink "/sys/class/net/${NIC}/master" 2>/dev/null)" 2>/dev/null)" = "${BRIDGE}" ] \
@@ -1000,7 +1026,7 @@ log "FAILED: ${NIC} is still not attached to ${BRIDGE} after 6 attempts"
 exit 1
 ```
 
-After editing: `systemctl daemon-reload && udevadm control --reload`. Manual run: `systemctl start ceph-nic-reattach.service`.
+Manual run: `systemctl start ceph-nic-reattach.service` (a healthy host logs "nothing to do"). What it did: `journalctl -t ceph-nic-reattach`.
 
 ---
 
@@ -1630,7 +1656,7 @@ The CSV path survives if Ceph is gone; the `.meta.txt` path survives if PBS is g
 - **A namespace missing from `allowedNamespaces`** on `ClusterRepository volsync` — kopiur does not back it up.
 - **Restoring an RBD image into the wrong pool** — `k3s-rbd` is the live pool for production PVCs (`staging-rbd` for staging). The legacy `kube-rbd` pool was removed on 2026-09-15.
 - **PBS file-level extract requires the encryption keyfile** if the backup was encrypted. PBS backups here are unencrypted today.
-- **`kopia-lxc` (CT 111) stuck with `lock: backup`** is a symptom, not the fault. On 2026-11-24 the USB Ceph NIC on `pve-ugreen` dropped off `vmbr9`; the next vzdump hung in `rsync` on the dead CephFS bind mounts and held the lock for nine days, the RBD export wiped its staging dir and then failed every night, and Kopia snapshotted the empty dir as a success. Check `ip -br link show vmbr9` and `dmesg | grep libceph` before `pct unlock`. The NIC now re-attaches itself and both scripts refuse to proceed ([§6a](#6a-rbd-nightly-backupsh), [§6c](#6c-kopia-snapshot-notifysh), [§6d](#6d-usb-ceph-nic-re-attach-on-pve-ugreen)).
+- **`kopia-lxc` (CT 111) stuck with `lock: backup`** is a symptom, not the fault. On 2026-11-24 the USB Ceph NIC on `pve-ugreen` dropped off `vmbr9`; the next vzdump hung in `rsync` on the dead CephFS bind mounts and held the lock for nine days, the RBD export wiped its staging dir and then failed every night, and Kopia snapshotted the empty dir as a success. Check `ip -br link show vmbr9` and `dmesg | grep libceph` before `pct unlock`. The NIC now re-attaches itself and both scripts refuse to proceed ([§6a](#6a-rbd-nightly-backupsh), [§6c](#6c-kopia-snapshot-notifysh), [§6d](#6d-usb-ceph-nic-re-attach-on-pve-ugreen-pve-s13-and-pve-mac)).
 - **A kernel CephFS client that was offline for days does not come back when the link does**, even with `recover_session=clean`: the mons refuse the old session (`cephx ... authentication failed: -13`). `umount -f` the mount so hung processes fail with EIO, `umount -l` and `mount` it again on the host, then restart CT 111, whose bind mounts keep the dead superblock until it restarts.
 - **Kopia mount on a privileged LXC** is fine; on an unprivileged LXC, FUSE may not work — use `kopia restore` to a target dir instead.
 - **`rbd export` from a busy pool can take a long time** — schedule restores during quiet hours, or `rbd snap create` first and export the snap.
