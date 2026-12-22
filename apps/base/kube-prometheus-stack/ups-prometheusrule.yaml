@@ -1,0 +1,81 @@
+---
+# UPS alerts, from the NUT exporter (nut-exporter.yaml). Written after the
+# 2026-12-11 power outage, which nobody was told about: the rack shut down
+# 2 minutes into a 35 minute battery because the UPS stopped answering over
+# USB. Plan: wiki infrastructure/hardware/ups-nut-hardening-plan.
+#
+# Limit: Prometheus, Alertmanager and the network all run on these UPSes. The
+# alerts go out in the first minutes of an outage, while everything is still
+# up. They cannot report a cluster that is already down; that needs a
+# heartbeat checked from outside the house.
+#
+# Metrics: network_ups_tools_ups_status{flag="OB"} is 1 while on battery
+# (flags OL, OB, LB, RB are always present, 0 or 1). `up{job="nut"}` is 0 when
+# upsd has no fresh data for that UPS.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ups
+  namespace: kube-prometheus-stack
+  labels:
+    app: ups
+spec:
+  groups:
+    - name: power.ups
+      rules:
+        - alert: UPSOnBattery
+          # keep_firing_for: the alert must not clear just because the UPS
+          # stops answering while it is on battery.
+          expr: network_ups_tools_ups_status{job="nut", flag="OB"} == 1
+          for: 1m
+          keep_firing_for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "UPS {{ $labels.ups }} is on battery"
+            description: "UPS `{{ $labels.ups }}` (NUT server {{ $labels.nut_server }}) has been on battery for over a minute. Mains is out for whatever it feeds. Check runtime with `upsc {{ $labels.ups }}@{{ $labels.nut_server }} battery.runtime`."
+            runbook_url: "https://wiki.lab.mainertoo.com/infrastructure/hardware/ups-nut-power"
+
+        - alert: UPSSilentOnBattery
+          # The 2026-12-11 failure: on battery, then no data. upsmon treats
+          # that as a dead UPS after DEADTIME (120 s) and shuts its hosts down.
+          expr: |
+            up{job="nut"} == 0
+            and on (ups) max_over_time(network_ups_tools_ups_status{job="nut", flag="OB"}[15m]) == 1
+          labels:
+            severity: critical
+          annotations:
+            summary: "UPS {{ $labels.ups }} stopped answering while on battery"
+            description: "UPS `{{ $labels.ups }}` was on battery in the last 15 minutes and now gives no data. If this lasts more than 2 minutes, the hosts it powers treat it as dead and shut down, whatever charge is left."
+            runbook_url: "https://wiki.lab.mainertoo.com/infrastructure/hardware/ups-nut-hardening-plan"
+
+        - alert: UPSLowBattery
+          expr: network_ups_tools_ups_status{job="nut", flag="LB"} == 1
+          labels:
+            severity: critical
+          annotations:
+            summary: "UPS {{ $labels.ups }} reports low battery"
+            description: "UPS `{{ $labels.ups }}` has raised its low-battery flag. The hosts it powers start their shutdown now."
+            runbook_url: "https://wiki.lab.mainertoo.com/infrastructure/hardware/ups-nut-power"
+
+        - alert: UPSCommsLost
+          # The CyberPower USB drop-outs last 1-2 minutes and happen many
+          # times a day, so only a long silence is worth a message.
+          expr: up{job="nut"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No data from UPS {{ $labels.ups }} for 10 minutes"
+            description: "The NUT server {{ $labels.nut_server }} has had no fresh data for UPS `{{ $labels.ups }}` for 10 minutes (or the exporter cannot reach it). Short drop-outs are a known driver bug; this one is longer. An outage now would not be seen. Check `systemctl status nut-driver@{{ $labels.ups }}` on the host."
+            runbook_url: "https://wiki.lab.mainertoo.com/infrastructure/hardware/ups-nut-power"
+
+        - alert: UPSReplaceBattery
+          expr: network_ups_tools_ups_status{job="nut", flag="RB"} == 1
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "UPS {{ $labels.ups }} asks for a new battery"
+            description: "UPS `{{ $labels.ups }}` has had its replace-battery flag set for 30 minutes."
+            runbook_url: "https://wiki.lab.mainertoo.com/infrastructure/hardware/ups-nut-power"

@@ -17,3 +17,7 @@ resources:
 
   # Homelab-specific PrometheusRules (PVC fullness, VolSync, cert expiry)
   - homelab-prometheusrule.yaml
+
+  # UPS metrics (NUT exporter) + alerts: on battery, low battery, comms lost
+  - nut-exporter.yaml
+  - ups-prometheusrule.yaml

@@ -1,0 +1,122 @@
+---
+# NUT exporter: turns the three UPSes into Prometheus metrics so that an
+# outage or a UPS that stops answering raises an alert (ups-prometheusrule.yaml).
+#
+# One exporter serves all three UPSes. It holds no configuration of its own:
+# each scrape names the NUT server and the UPS in the query string, set by the
+# ScrapeConfig below. upsd on the PVE hosts answers reads without a login, so
+# there is no credential here.
+#
+#   pr1500    pve-mammoth  192.168.1.109   MS-01s
+#   cabinet   pve-zermatt  192.168.1.108   network, QNAS, pve-mac
+#   upstairs  pve-ugreen   192.168.1.251   pve-ugreen, pve-s13
+#
+# `qnapups` on pve-zermatt is a repeater of `cabinet` for the QNAS and is left
+# out. When upsd has no fresh data for a UPS (the CyberPower USB drop-outs,
+# networkupstools/nut#3808) the exporter answers HTTP 500, so `up` goes to 0.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nut-exporter
+  namespace: kube-prometheus-stack
+  labels:
+    app.kubernetes.io/name: nut-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nut-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nut-exporter
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nut-exporter
+          image: ghcr.io/druggeri/nut_exporter:3.3.0@sha256:276460d141c732772f8b1fcd785a7de272473e6d39fd85c32b163efc2999cb9a
+          imagePullPolicy: IfNotPresent
+          args:
+            - --nut.vars_enable=battery.charge,battery.runtime,input.voltage,ups.load,ups.status
+          ports:
+            - name: http
+              containerPort: 9199
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # /metrics is the exporter's own page; it does not touch a UPS.
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nut-exporter
+  namespace: kube-prometheus-stack
+  labels:
+    app.kubernetes.io/name: nut-exporter
+spec:
+  selector:
+    app.kubernetes.io/name: nut-exporter
+  ports:
+    - name: http
+      port: 9199
+      targetPort: http
+---
+# One target per UPS, all pointing at the same exporter. The `nut_server` and
+# `ups` labels become the query string, and `instance` becomes the UPS name.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: nut
+  namespace: kube-prometheus-stack
+  labels:
+    app.kubernetes.io/name: nut-exporter
+spec:
+  jobName: nut
+  metricsPath: /ups_metrics
+  scrapeInterval: 30s
+  scrapeTimeout: 15s
+  staticConfigs:
+    - targets: ["nut-exporter.kube-prometheus-stack.svc:9199"]
+      labels:
+        ups: pr1500
+        nut_server: 192.168.1.109
+    - targets: ["nut-exporter.kube-prometheus-stack.svc:9199"]
+      labels:
+        ups: cabinet
+        nut_server: 192.168.1.108
+    - targets: ["nut-exporter.kube-prometheus-stack.svc:9199"]
+      labels:
+        ups: upstairs
+        nut_server: 192.168.1.251
+  relabelings:
+    - sourceLabels: [nut_server]
+      targetLabel: __param_server
+    - sourceLabels: [ups]
+      targetLabel: __param_ups
+    - sourceLabels: [ups]
+      targetLabel: instance
