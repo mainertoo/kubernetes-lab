@@ -28,13 +28,30 @@
 #     stored per-light colours and the ring effect are cleared
 # Turning ONE light on from off sets its flag first and then sends the LAN command, so when
 # Matter then reports "on" the sync sees a flag already on and leaves the other light off.
-# Drift only happens if someone changes a light in the Govee app.
+# Drift only happens if someone changes a light in the Govee app, or after a power cut (below).
+#
+# POWER CUTS (found 2026-12-22): when power comes back the fan relights the lights it had
+# before they were last turned off, but keeps reporting OnOff = off over Matter, so HA shows
+# "off" and a Matter "off" is ignored (the fan thinks it is already off). The fan's own
+# Bluetooth advert tells the truth (binary_sensor.<fan>_ceiling_fan_light_ble). When it says
+# lit while Matter says off for 2 minutes, the last automation here sends Matter "on" so the
+# two agree again, and at night (21:00-07:00) "off" straight after, so a blip in the night
+# does not leave the bedroom lit.
 #
 # Brightness is shared by both lights in the fan itself, so these lights have none: use the
 # Matter light. A light's colour applies at that brightness.
 # ─────────────────────────────────────────────────────────────────────────────
 
+# The fans' Bluetooth addresses (from their adverts, Govee_H1310_C50A / _B6F2): each gets
+# binary_sensor.<key>_ceiling_fan_light_ble, "a light is lit" straight from the fan.
 govee_lan:
+  fans:
+    - key: master
+      name: Master Ceiling Fan
+      bluetooth: C9:D3:B6:B1:C5:0A
+    - key: mason
+      name: Mason Ceiling Fan
+      bluetooth: C9:41:8E:BF:B6:F2
 
 # Internal state (hidden in scripts/home-assistant/registry-overrides.yaml). No `initial:`
 # so HA restores the last value across restarts.
@@ -369,3 +386,41 @@ automation:
                   - "input_text.{{ repeat.item }}_ceiling_fan_bottom_light_hs"
                   - "input_text.{{ repeat.item }}_ceiling_fan_top_ring_effect"
               data: {value: ""}
+
+  - id: govee_fan_lights_power_cut_resync
+    alias: "Govee ceiling fans — repair the lights after a power cut"
+    description: >-
+      After a power cut the fan relights its lights but Matter still reports them off. When
+      the fan's Bluetooth advert says a light is lit and the Matter light says off for 2 min,
+      send Matter on (HA and the fan agree again; the sync above marks both lights on), and
+      at night (21:00-07:00) off straight after. Does nothing while the Bluetooth sensor is
+      unavailable.
+    mode: queued
+    max: 4
+    triggers:
+      - trigger: template
+        value_template: >-
+          {{ is_state('binary_sensor.master_ceiling_fan_light_ble', 'on')
+             and is_state('light.master_ceiling_light', 'off') }}
+        for: "00:02:00"
+        variables: {fan: master}
+      - trigger: template
+        value_template: >-
+          {{ is_state('binary_sensor.mason_ceiling_fan_light_ble', 'on')
+             and is_state('light.mason_ceiling_light', 'off') }}
+        for: "00:02:00"
+        variables: {fan: mason}
+    actions:
+      - variables:
+          light: "light.{{ fan }}_ceiling_light"
+          night: "{{ now().hour >= 21 or now().hour < 7 }}"
+          b: "{{ states('input_number.' ~ fan ~ '_ceiling_light_last_brightness') | int(128) }}"
+      - action: light.turn_on
+        target: {entity_id: "{{ light }}"}
+        data:
+          brightness: "{{ b if b > 3 else 255 }}"
+      - if: "{{ night }}"
+        then:
+          - delay: 5
+          - action: light.turn_off
+            target: {entity_id: "{{ light }}"}
