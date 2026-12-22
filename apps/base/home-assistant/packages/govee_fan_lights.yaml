@@ -84,15 +84,8 @@ template:
           {% set v = states('input_text.master_ceiling_fan_top_ring_hs') %}
           {% if v.count(',') == 1 %}{{ v.split(',') | map('float') | list }}
           {% else %}{{ state_attr('light.master_ceiling_light', 'hs_color') }}{% endif %}
-        effect_list: &ring_effects
-          - Rainbow
-          - Rainbow spin
-          - Christmas
-          - Halloween
-          - Ocean
-          - Sunset
-          - Red white and blue
-          - Candy cane
+        # Keep in step with the patterns in script.govee_fan_light.
+        effect_list: &ring_effects "{{ ['Rainbow', 'Rainbow spin', 'Christmas', 'Halloween', 'Ocean', 'Sunset', 'Red white and blue', 'Candy cane'] }}"
         effect: >-
           {% set e = states('input_text.master_ceiling_fan_top_ring_effect') %}
           {{ e if e not in ['', 'unknown', 'unavailable'] else none }}
@@ -195,8 +188,8 @@ script:
       fan: {description: "master or mason", required: true, selector: {select: {options: [master, mason]}}}
       light: {description: "top or bottom", required: true, selector: {select: {options: [top, bottom]}}}
       command: {description: "on, off, color or effect", required: true, selector: {select: {options: ["on", "off", color, effect]}}}
-      hs: {description: "[hue, saturation] for command color", selector: {object: {}}}
-      effect: {description: "ring effect name for command effect", selector: {text: {}}}
+      hs: {description: "[hue, saturation] for command color", selector: {object: }}
+      effect: {description: "ring effect name for command effect", selector: {text: }}
     variables:
       host: "{{ {'master': '192.168.20.40', 'mason': '192.168.20.41'}[fan] }}"
       key: "{{ fan }}_ceiling_fan_{{ 'top_ring' if light == 'top' else 'bottom_light' }}"

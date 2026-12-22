@@ -1,27 +1,27 @@
 light_power:
   fields:
-    host: {required: true, example: "192.168.20.40", selector: {text: {}}}
+    host: {required: true, example: "192.168.20.40", selector: {text: }}
     light: {required: true, selector: {select: {options: [top, bottom]}}}
-    "on": {required: true, selector: {boolean: {}}}
+    "on": {required: true, selector: {boolean: }}
 set_direction:
   fields:
-    host: {required: true, selector: {text: {}}}
-    reverse: {required: true, selector: {boolean: {}}}
+    host: {required: true, selector: {text: }}
+    reverse: {required: true, selector: {boolean: }}
 set_zone_color:
   fields:
-    host: {required: true, selector: {text: {}}}
+    host: {required: true, selector: {text: }}
     zone: {required: true, selector: {select: {options: [top, bottom]}}}
-    hs_color: {selector: {object: {}}}
-    rgb_color: {selector: {color_rgb: {}}}
+    hs_color: {selector: {object: }}
+    rgb_color: {selector: {color_rgb: }}
 set_ring_colors:
   fields:
-    host: {required: true, selector: {text: {}}}
-    colors: {required: true, selector: {object: {}}}
+    host: {required: true, selector: {text: }}
+    colors: {required: true, selector: {object: }}
 start_ring_spin:
   fields:
-    host: {required: true, selector: {text: {}}}
-    colors: {required: true, selector: {object: {}}}
+    host: {required: true, selector: {text: }}
+    colors: {required: true, selector: {object: }}
     interval: {default: 1.5, selector: {number: {min: 0.5, max: 60, step: 0.5, unit_of_measurement: s}}}
 stop_effect:
   fields:
-    host: {required: true, selector: {text: {}}}
+    host: {required: true, selector: {text: }}
