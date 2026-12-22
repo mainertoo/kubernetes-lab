@@ -934,7 +934,7 @@ All three hosts reach the Ceph public network through a USB NIC that is the only
 | pve-mac | `enx803f5dd27950` | 2026-12-11: enumerated 16 minutes after boot, fixed by hand; CT 104 and CT 110 stayed down |
 | pve-s13 | `enx0024271562a2` | a cold boot has come up with `vmbr9` portless |
 
-**Tests:** pve-ugreen 2026-12-04 (17 s). pve-s13 2026-12-22: NIC taken out of the bridge and set down, udev `add` event triggered; back in the bridge after 14 s, Ceph monitor reachable after 18 s, VM 701 (disk on Ceph) unaffected. The repair path on pve-mac has not been exercised.
+**Tests:** pve-ugreen 2026-12-04 (17 s). pve-s13 2026-12-22: NIC taken out of the bridge and set down, udev `add` event triggered; back in the bridge after 14 s, Ceph monitor reachable after 18 s, VM 701 (disk on Ceph) unaffected. pve-mac 2026-12-22: same test, back in the bridge after 14.5 s, Ceph monitor reachable after 18 s, CT 104 and CT 110 (root disks on Ceph) unaffected; the host's standby-replay MDS lost its place during the gap, restarted and rejoined as a standby (pve-s13 took over standby-replay).
 
 **`/etc/udev/rules.d/99-usb-ceph-nic-reattach.rules`** (the MAC is each host's own NIC; pve-ugreen shown)
 
