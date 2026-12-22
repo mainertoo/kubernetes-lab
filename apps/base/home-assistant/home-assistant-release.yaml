@@ -43,9 +43,13 @@ spec:
               # a neighbour bursts (DUMB, no CPU limit, took ~7 of worker-2's 8 cores
               # for 25 min right before the second OOM). Why the baseline grew is a
               # separate investigation (Dreame, below, is the known heavy integration).
+              # 2026-12-21: request 4Gi -> 2560Mi. Peak working set over the last
+              # 14 days is 1.3 GiB, so the 3.8Gi baseline above no longer holds.
+              # The limit stays at 6Gi for the Dreame spike. HA is pinned to
+              # worker-2, so a smaller reservation also helps it fit after a drain.
               requests:
                 cpu: 500m
-                memory: 4Gi
+                memory: 2560Mi
               # Dreame Vacuum integration's first cloud/map sync (mini-racer V8 +
               # numpy/pillow lidar-map decode) spikes past 2Gi → OOMKill loop. Limit
               # 6Gi = ~2Gi above today's baseline; worker-2 requests ~62% after this.

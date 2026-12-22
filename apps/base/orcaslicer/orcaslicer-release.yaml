@@ -236,7 +236,9 @@ spec:
             resources:
               requests:
                 cpu: 500m
-                memory: 2Gi
+                # 2026-12-21: 2Gi -> 4Gi. The 14d peak working set is 3.9 GiB
+                # (slicing); the limit stays at 8Gi.
+                memory: 4Gi
                 # The device plugin — not the hostPath — is what actually grants
                 # device-cgroup permission to open /dev/dri/renderD128.
                 gpu.intel.com/i915: "1"

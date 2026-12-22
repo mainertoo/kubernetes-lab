@@ -99,10 +99,12 @@ spec:
             # No CPU limit (would throttle Plex transcodes); memory limit is a
             # generous runaway backstop well above transcode headroom, not a cap
             # meant to bind in normal use.
+            # 2026-12-21: request 4Gi -> 6Gi. The baseline has grown to ~5.9 GiB
+            # (14d peak 10.5 GiB), so 4Gi under-reserved it.
             resources:
               requests:
                 cpu: 500m
-                memory: 4Gi
+                memory: 6Gi
               limits:
                 memory: 12Gi
 
