@@ -417,7 +417,7 @@
       failed_when: turbo_ratio_max.stdout | trim | int > expect_turbo_ratio_max
       when: expect_turbo_ratio_max is defined
 
-    - name: s13 — Ceph public net reachable
+    - name: USB Ceph NIC hosts — Ceph public net reachable
       ansible.builtin.shell: >-
         for ip in {{ ceph_mon_ips | join(' ') }}; do
         timeout 4 bash -c "echo > /dev/tcp/$ip/3300" && exit 0; done; exit 1
@@ -429,14 +429,14 @@
       when: ceph_bridge is defined
 
     # Known cold-boot race: the USB NIC enumerates after ifupdown, vmbr9 comes up portless.
-    - name: s13 — re-enslave the USB NIC and reload networking
+    - name: USB Ceph NIC hosts — re-enslave the USB NIC and reload networking
       ansible.builtin.shell: >-
         nic=$(awk '/^iface {{ ceph_bridge }}/{f=1} f && /bridge-ports/{print $2; exit}' /etc/network/interfaces);
         [ -n "$nic" ] && ip link set "$nic" up && ifreload -a
       when: ceph_bridge is defined and ceph_net.rc != 0
       changed_when: true
 
-    - name: s13 — Ceph public net reachable after remediation
+    - name: USB Ceph NIC hosts — Ceph public net reachable after remediation
       ansible.builtin.shell: >-
         for ip in {{ ceph_mon_ips | join(' ') }}; do
         timeout 4 bash -c "echo > /dev/tcp/$ip/3300" && exit 0; done; exit 1

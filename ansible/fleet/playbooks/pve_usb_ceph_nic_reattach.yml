@@ -1,0 +1,108 @@
+# Put the USB Ceph NIC back into its bridge whenever it (re)appears. No reboot,
+# no network change on a healthy host.
+#
+#   cd ansible/fleet
+#   ansible-playbook playbooks/pve_usb_ceph_nic_reattach.yml
+#
+# pve-ugreen, pve-s13 and pve-mac reach the Ceph public network through a USB
+# NIC that is the only port of vmbr9. ifupdown2 does not react to hotplug, so a
+# NIC that shows up after networking.service, or drops off the bus and comes
+# back, stays outside the bridge until someone runs `ifreload -a`:
+#   - pve-ugreen 2026-11-24: nine days without Ceph, backups stalled.
+#   - pve-mac 2026-12-11: the NIC enumerated 16 minutes after boot and joined
+#     vmbr9 only when it was fixed by hand; CT104 and CT110 stayed down.
+#   - pve-s13: a cold boot has come up with vmbr9 portless.
+#
+# A udev rule starts ceph-nic-reattach.service when the NIC appears; the script
+# (files/ceph-nic-reattach.sh) waits for it to settle and runs `ifreload -a`
+# only if it is not in the bridge. pve-ugreen has run a host-local copy since
+# 2026-12-04; this playbook is that version, with the NIC read from the bridge
+# config so one file fits every host.
+#
+# Hosts opt in with `ceph_bridge: vmbrN` in the inventory.
+
+- name: Re-attach the USB Ceph NIC to its bridge when it appears
+  hosts: pve
+  gather_facts: false
+  tasks:
+    - name: Skip hosts without ceph_bridge
+      ansible.builtin.meta: end_host
+      when: ceph_bridge is not defined
+
+    - name: Read the bridge's port from /etc/network/interfaces
+      ansible.builtin.shell: >-
+        awk -v b={{ ceph_bridge }} '$1=="iface" && $2==b {f=1; next} $1=="iface" {f=0}
+        f && $1=="bridge-ports" {print $2; exit}' /etc/network/interfaces
+      register: ceph_nic
+      changed_when: false
+      check_mode: false
+      failed_when: ceph_nic.stdout | trim | length == 0
+
+    - name: Read the NIC's MAC address
+      ansible.builtin.command: cat /sys/class/net/{{ ceph_nic.stdout | trim }}/address
+      register: ceph_nic_mac
+      changed_when: false
+      check_mode: false
+
+    - name: Install the script
+      ansible.builtin.copy:
+        src: ../files/ceph-nic-reattach.sh
+        dest: /usr/local/sbin/ceph-nic-reattach.sh
+        mode: "0755"
+
+    - name: Install the service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/ceph-nic-reattach.service
+        content: |
+          # Managed by ansible/fleet/playbooks/pve_usb_ceph_nic_reattach.yml
+          [Unit]
+          Description=Re-attach USB Ceph NIC to {{ ceph_bridge }} after a USB re-enumeration
+          After=networking.service
+
+          [Service]
+          Type=oneshot
+          Environment=CEPH_BRIDGE={{ ceph_bridge }}
+          ExecStart=/usr/local/sbin/ceph-nic-reattach.sh
+        mode: "0644"
+      register: service_unit
+
+    - name: Install the udev rule
+      ansible.builtin.copy:
+        dest: /etc/udev/rules.d/99-usb-ceph-nic-reattach.rules
+        content: |
+          # Managed by ansible/fleet/playbooks/pve_usb_ceph_nic_reattach.yml
+          # When the USB Ceph NIC (re)appears, start the service that puts it back in {{ ceph_bridge }}.
+          # Matched by MAC, not KERNEL name: at "add" time the kernel name is still eth0.
+          # {{ ceph_bridge }} inherits the same MAC, hence the KERNEL exclusion.
+          ACTION=="add|move", SUBSYSTEM=="net", KERNEL!="vmbr*", ATTR{address}=="{{ ceph_nic_mac.stdout | trim }}", RUN+="/usr/bin/systemctl --no-block start ceph-nic-reattach.service"
+        mode: "0644"
+      register: udev_rule
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: service_unit is changed
+
+    # Reloads the rule files only; it does not replay events for present devices.
+    - name: Reload udev rules
+      ansible.builtin.command: udevadm control --reload
+      changed_when: true
+      when: udev_rule is changed
+
+    - name: Run the service once (a healthy host reports "nothing to do")
+      ansible.builtin.systemd:
+        name: ceph-nic-reattach.service
+        state: started
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Read what it did
+      ansible.builtin.shell: journalctl -t ceph-nic-reattach --no-pager -n 1 -o cat
+      register: reattach_log
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Show the result
+      ansible.builtin.debug:
+        var: reattach_log.stdout
+      when: not ansible_check_mode
