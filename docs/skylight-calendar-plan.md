@@ -268,6 +268,9 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
     public Overpass API. It's kept in Home Assistant for 30 days. Pinch or drag to zoom and pan, tap
     a run or lift for its name. Lifts show running or closed where the resort feed gives lift status.
     OpenSkiMap's own map tiles are not used (its site does not allow it).
+    When the Overpass server is busy, Home Assistant keeps trying in the background for about
+    2½ minutes with growing waits; the wall says the map is still coming, and a failed monthly
+    refresh keeps the old map (#2943).
   - *Resort's map*: the trail map files the resort links from its own website (often a James Niehues
     painting). Only the links are kept; the file passes through Home Assistant when shown and is
     never stored or committed. The family picks the right file once and the wall remembers it.
