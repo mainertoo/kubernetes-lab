@@ -10,7 +10,8 @@ per mountain), for the household's own screens:
 - mtnpowder.com, the feed some resorts publish for their own site (FEEDS): first-hand depth,
   lift by lift, conditions by elevation, road status and the resort's own words.
 
-The family's mountains live in .storage/wall_snow, never in git. Values are metric inside;
+The family's mountains live in .storage/wall_snow and their last good reports in
+.storage/wall_snow.reports (so a restart while a site is down or changed still shows them), never in git. Values are metric inside;
 the page and the voice answer convert them to the units Home Assistant uses.
 
 WebSocket commands (any logged-in user): wall_snow/subscribe, /search, /add, /remove, /move
@@ -406,6 +407,7 @@ class Snow:
         """Start empty."""
         self.hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, 1, "wall_snow")
+        self._kept: Store[dict[str, Any]] = Store(hass, 1, "wall_snow.reports")
         self.mountains: list[dict[str, Any]] = []
         self.reports: dict[str, dict[str, Any]] = {}
         self.errors: dict[str, str] = {}  # only for mountains without any report
@@ -418,6 +420,9 @@ class Snow:
     async def async_load(self) -> None:
         """Read the family's list."""
         self.mountains = (await self._store.async_load() or {}).get("mountains", [])
+        ids = {m["id"] for m in self.mountains}
+        kept = (await self._kept.async_load() or {}).get("reports", {})
+        self.reports = {k: {**v, "stale": False} for k, v in kept.items() if k in ids}  # read again on first view
 
     @callback
     def tell(self) -> None:
@@ -435,7 +440,17 @@ class Snow:
     def save(self) -> None:
         """Keep the list and tell the screens."""
         self._store.async_delay_save(lambda: {"mountains": self.mountains}, 1)
+        self.keep()
         self.tell()
+
+    @callback
+    def keep(self) -> None:
+        """Keep the last good report of each of the family's mountains."""
+        def data() -> dict[str, Any]:
+            ids = {m["id"] for m in self.mountains}
+            return {"reports": {k: {**v, "stale": False} for k, v in self.reports.items() if k in ids}}
+
+        self._kept.async_delay_save(data, 30)
 
     async def _get(self, url: str) -> str:
         session = async_get_clientsession(self.hass)
@@ -514,6 +529,7 @@ class Snow:
             new["fetched"] = time.time()
             self.reports[mountain] = new
             self.errors.pop(mountain, None)
+            self.keep()
             return new
 
     async def async_refresh(self) -> None:
@@ -686,6 +702,7 @@ async def async_setup_snow(hass: HomeAssistant, domain: str) -> None:
         if not allowed(hass, connection, msg["id"]):
             return
         snow.mountains = [m for m in snow.mountains if m["id"] != msg["mountain"]]
+        snow.reports.pop(msg["mountain"], None)
         snow.save()
         connection.send_result(msg["id"])
 
