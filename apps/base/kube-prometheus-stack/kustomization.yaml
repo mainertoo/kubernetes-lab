@@ -22,6 +22,9 @@ resources:
   - nut-exporter.yaml
   - ups-prometheusrule.yaml
 
+  # PVE host metrics (node exporter on the hosts) + alert: pve-guests not armed
+  - pve-hosts.yaml
+
   # Outside heartbeat: Watchdog alert -> Healthchecks.io (dead-man's switch)
   - alertmanager-heartbeat-secret.sops.yaml
   - alertmanager-heartbeat.yaml

@@ -1,0 +1,74 @@
+---
+# Host metrics from the six PVE hosts, and the alert for an unarmed pve-guests.
+#
+# The exporter is Debian's prometheus-node-exporter, installed by
+# ansible/fleet/playbooks/pve_node_exporter.yml. The job is named `pve-node`,
+# not `node-exporter`, so the chart's node rules and dashboards (all keyed on
+# job="node-exporter") do not pick the hosts up.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: pve-node
+  namespace: kube-prometheus-stack
+  labels:
+    app.kubernetes.io/name: pve-node
+spec:
+  jobName: pve-node
+  scrapeInterval: 60s
+  scrapeTimeout: 20s
+  staticConfigs:
+    - targets: ["192.168.1.109:9100"]
+      labels:
+        instance: pve-mammoth
+    - targets: ["192.168.1.107:9100"]
+      labels:
+        instance: pve-whistler
+    - targets: ["192.168.1.108:9100"]
+      labels:
+        instance: pve-zermatt
+    - targets: ["192.168.1.251:9100"]
+      labels:
+        instance: pve-ugreen
+    - targets: ["192.168.1.250:9100"]
+      labels:
+        instance: pve-mac
+    - targets: ["192.168.1.20:9100"]
+      labels:
+        instance: pve-s13
+---
+# pve-guests is a oneshot unit whose stop runs `stopall`. systemd only runs the
+# stop of an active unit, so a host where it never became active kills its
+# guests at shutdown instead of stopping them. That happened on 2026-12-11:
+# the VMs had been started by hand after the 12-09 maintenance reboots.
+# The systemd collector reports one series per state, 1 for the current one.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pve-hosts
+  namespace: kube-prometheus-stack
+  labels:
+    app: pve-hosts
+spec:
+  groups:
+    - name: power.pve-hosts
+      rules:
+        - alert: PVEGuestsNotArmed
+          expr: node_systemd_unit_state{job="pve-node", name="pve-guests.service", state="active"} == 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "pve-guests is not active on {{ $labels.instance }}"
+            description: "`pve-guests.service` on {{ $labels.instance }} has not been active for 30 minutes. If the host shuts down now (UPS power-fail, reboot), its VMs and containers are killed instead of stopped cleanly. Either guests were started by hand before the unit ran, or it is still waiting at boot (no quorum, late storage). Check `systemctl status pve-guests`, then arm it with `systemctl start pve-guests`: it starts onboot guests that are stopped and leaves running ones alone."
+            runbook_url: "https://wiki.lab.mainertoo.com/infrastructure/hardware/ups-nut-power"
+
+        - alert: PVEHostMetricsDown
+          # Without these metrics PVEGuestsNotArmed cannot fire.
+          expr: up{job="pve-node"} == 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No host metrics from {{ $labels.instance }}"
+            description: "Prometheus has not scraped the node exporter on {{ $labels.instance }} (port 9100) for 30 minutes. The host is down, or `prometheus-node-exporter` is stopped. While this lasts, an unarmed pve-guests on that host goes unreported."
+            runbook_url: "https://wiki.lab.mainertoo.com/infrastructure/hardware/ups-nut-power"
