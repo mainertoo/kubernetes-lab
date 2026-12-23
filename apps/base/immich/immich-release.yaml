@@ -123,7 +123,13 @@ spec:
               requests:
                 cpu: 100m
                 memory: 512Mi
+              # 2026-12-23: CPU limit 4 (half a worker). An 8 GB upload had ML at
+              # 3.7 cores plus the server at 2.6, which pinned worker-1 at 97 %
+              # and starved Zigbee/MQTT there. ML is background work (faces,
+              # smart search), so a cap only makes a big batch take longer. The
+              # server is left uncapped: it serves the UI and uploads.
               limits:
+                cpu: "4"
                 memory: 3Gi
             image:
               repository: ghcr.io/immich-app/immich-machine-learning
