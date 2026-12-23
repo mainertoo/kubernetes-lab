@@ -32,8 +32,15 @@ spec:
               pullPolicy: IfNotPresent
 
             env:
+              # DOMAIN is the Tailscale Funnel host (2026-12-23) because most
+              # people reach Vaultwarden there. Vaultwarden 1.38 binds an SSO
+              # login to a host-only VW_SSO_BINDING cookie, and the callback
+              # always goes to DOMAIN, so SSO only works when it is started on
+              # this host. On vaultwarden.lab it fails with "SSO session binding
+              # mismatch"; password login works on both. The admin panel's
+              # /data/config.json overrides these values and holds the same.
               - name: DOMAIN
-                value: "https://vaultwarden.lab.mainertoo.com"
+                value: "https://vaultwarden.tuxedo-halosaur.ts.net"
               - name: SIGNUPS_ALLOWED
                 value: "false"
 
@@ -41,7 +48,8 @@ spec:
               - name: SSO_ENABLED
                 value: "true"
               - name: SSO_AUTHORITY
-                value: "https://authentik.lab.mainertoo.com/application/o/vaultwarden/"
+                # Public Authentik: Funnel users may be off the LAN and tailnet.
+                value: "https://authentik.mainertoo.com/application/o/vaultwarden/"
               - name: SSO_SCOPES
                 value: "openid email profile offline_access"
               - name: SSO_ALLOW_UNKNOWN_EMAIL_VERIFICATION
