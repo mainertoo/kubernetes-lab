@@ -271,12 +271,13 @@ spec:
             fix-config-perms:
               - path: /config
 
-      plex-cache:
-        type: emptyDir
-        advancedMounts:
-          plex:
-            app:
-              - path: /config/Library/Application Support/Plex Media Server/Cache
+      # No emptyDir over ".../Plex Media Server/Cache" (removed 2026-12-23):
+      # Plex keeps its plex.direct TLS certificate (cert-v2.p12) there, so an
+      # emptyDir threw it away on every restart and Plex asked plex.tv for a
+      # new one each time. After a run of restarts plex.tv answered 429, the
+      # server published only http:// connections, and app.plex.tv (HTTPS)
+      # could not reach it. Cache now lives on the config PVC; transcoding
+      # still goes to the /transcode emptyDir.
 
       logs:
         type: emptyDir
