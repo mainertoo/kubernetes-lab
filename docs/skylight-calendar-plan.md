@@ -217,8 +217,14 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
   `/config/house_map` on the HA volume and are served only to logged-in users.
 - **Trap:** the card's JavaScript uses `${...}`, which Flux `postBuild` tries to substitute. Its ConfigMap
   carries `kustomize.toolkit.fluxcd.io/substitute: disabled`.
-- **Next:** furnish the rooms from photos (a LiDAR scan is optional), confirm light positions and which
-  garage door is which, test on the Pi.
+- **Furniture from photos (2026-12-23, live):** the owner photographed each room from its corners and the
+  main living areas were furnished in the model from those photos (low detail, read from above), then
+  corrected in four review rounds. Some wall details changed too: an opening widened, a wall removed and
+  window heights corrected. Rendered and published with the same checked copy. The photos, the model and
+  the furniture layout stay on the Mac with the rest of the house data, never in this repo. Judge colours
+  on a lights-off preview; with every light on the furniture washes out.
+- **Next:** furnish the remaining rooms and the upstairs as photos come in; some furniture is hidden by the
+  fixed camera angle (lowering the near walls is an option). Confirm light positions, test on the Pi.
 
 ### Build step 8 — chores per person (2026-12-19)
 
