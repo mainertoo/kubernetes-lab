@@ -1,0 +1,50 @@
+# Alert when authentik cannot send email (password recovery, account
+# confirmation). The send runs in the worker, so the user can see a success
+# page while the mail is retried and then dropped.
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: authentik-worker
+  namespace: authentik
+  labels:
+    app.kubernetes.io/name: authentik
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authentik
+      app.kubernetes.io/component: worker
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 30s
+      metricRelabelings:
+        # Task counters only: the duration histogram has a set of buckets per
+        # task, and nothing uses it.
+        - sourceLabels: [__name__]
+          regex: authentik_tasks_(total|errors_total|retries_total|rejected_total|queued)
+          action: keep
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: authentik
+  namespace: authentik
+  labels:
+    app.kubernetes.io/name: authentik
+spec:
+  groups:
+    - name: authentik
+      rules:
+        - alert: AuthentikEmailSendFailing
+          # An email that never sends logs about six errors over several
+          # minutes. The counter does not exist until the first error, so
+          # increase() misses that one. More than two means retries are failing
+          # too, not a single dropped connection.
+          expr: |
+            sum(increase(authentik_tasks_errors_total{namespace="authentik", actor_name="authentik.stages.email.tasks.send_mail"}[30m])) > 2
+          labels:
+            severity: warning
+          annotations:
+            summary: "Authentik cannot send email"
+            description: "Authentik's worker had about {{ $value | printf \"%.0f\" }} failed email attempts in 30 minutes. Password recovery emails are probably not arriving, even though the page reports success. Most likely cause: Gmail rejected the app password, which the worker log shows only as `Connection unexpectedly closed`."
+            runbook_url: "https://wiki.lab.mainertoo.com/apps/infra-adjacent/authentik#email-smtp"
