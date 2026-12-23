@@ -452,12 +452,14 @@ class Leaders extends Page {
 
 /* ---------- taps on the Family page's other cards ----------
  * The calendar and score cards have no "open a page" option, so their taps are caught first.
- * Calendar: a day opens the Day page; events, weather badges and Schedule's time slots keep their own action. */
+ * Calendar: a day opens the Day page; on Home the title opens the full-screen Calendar page; events, weather badges
+ * and Schedule's time slots keep their own action. */
 window.addEventListener("click", (e) => {
   if (!location.pathname.startsWith(HOME)) return;
   const path = e.composedPath(), base = `/${location.pathname.split("/")[1]}`, is = (q) => path.find((n) => n.matches?.(q));
   const score = is("teamtracker-card"), cal = is("daylight-calendar-card"); let to;
   if (score) to = `${base}/sports?league=${encodeURIComponent(document.querySelector("home-assistant")?.hass?.states[score._config?.entity]?.attributes.league || "")}`;
+  else if (cal && cal.hasAttribute("data-wall-open") && is(".header-title-wrap")) to = `${base}/calendar`;   // Home's calendar title: the full-screen page
   else if (cal && !is(".event,.week-compact-event,.week-standard-event,.all-day-event,.agenda-event,.day-badge-action,.day-time-slot,button,input,select,a")) {
     const d = is(".day-cell,.week-day-column,.week-standard-day-column,.agenda-day-row,[data-date]"), t = d && new Date(d.getAttribute("data-date"));
     if (t && !isNaN(t)) to = `${base}/day?d=${iso(t)}`;

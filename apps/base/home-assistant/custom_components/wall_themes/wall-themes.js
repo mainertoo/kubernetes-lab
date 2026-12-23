@@ -71,7 +71,11 @@ const CALENDAR = `
 .calendar-container .week-compact-event-title{font-weight:700}
 .calendar-container :is(.day-cell,.day-header,.week-standard-container,.week-standard-day-column,.week-standard-day-header,.all-day-events,.time-slot-label,.month-week-number-header,.month-week-number-cell){background:var(--wt-column)!important;color:var(--wt-text)!important;border-color:var(--wt-track)!important}
 .calendar-container :is(.week-standard-day-name,.week-standard-day-date):not(.today *){background:transparent!important;color:var(--wt-text)!important}
-.calendar-container .day-cell.other-month{opacity:.55}`;
+.calendar-container .day-cell.other-month{opacity:.55}
+:host([data-wall-open]) .header-title-wrap{cursor:pointer}
+:host([data-wall-open]) .header-title::after{content:"";display:inline-block;width:.75em;height:.75em;margin-left:.45em;vertical-align:-.04em;background:currentColor;opacity:.45;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10,21V19H6.41L10.91,14.5L9.5,13.09L5,17.59V14H3V21H10M14.5,10.91L19,6.41V10H21V3H14V5H17.59L13.09,9.5L14.5,10.91Z'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10,21V19H6.41L10.91,14.5L9.5,13.09L5,17.59V14H3V21H10M14.5,10.91L19,6.41V10H21V3H14V5H17.59L13.09,9.5L14.5,10.91Z'/%3E%3C/svg%3E") center/contain no-repeat}`;
 const FLAT = `.calendar-container :is(.week-compact-event,.event){background-image:none!important;--combine-left-offset:0px!important}`;
 const CONTRAST = `.calendar-container .week-day-column:not(:last-child){border-right:1px solid var(--wt-track)}`;
 const sheet = (css) => { const x = new CSSStyleSheet(); x.replaceSync(css); return x; };
@@ -85,6 +89,7 @@ function skinCalendars(panel, theme, night) {
   for (const c of findAll(panel.shadowRoot, "daylight-calendar-card")) {
     const r = c.shadowRoot || c.getRootNode(), key = `${theme.id}/${night}`;
     if (!r.adoptedStyleSheets || !c._config) continue;
+    c.toggleAttribute("data-wall-open", location.pathname === PATH + "/home");   // Home's title opens the Calendar page (wall-family.js)
     if (!r.adoptedStyleSheets.includes(base)) r.adoptedStyleSheets = [...r.adoptedStyleSheets, base, perTheme];
     if (c._wallTheme === key && c._isDarkMode === night) continue;
     try {                                                                  // card internals: losing this only loses event tints
@@ -147,6 +152,22 @@ async function choose(p) {
   setInterval(async () => { if (!W.themes.length && ++n % 20 === 0) await loadThemes().catch(() => {}); apply(); }, 500);
   window.addEventListener("location-changed", () => apply()); apply();
 })();
+
+/* ---------- the way back ----------
+ * Wall pages visited since Home, so back returns where you came from (Calendar → Day → back = Calendar).
+ * Going to the page before the current one counts as a step back and shortens the trail. */
+const TRAIL = JSON.parse(sessionStorage.getItem("wall-trail") || "[]");
+const page = (u) => (u || "").split("?")[0];
+function step() {
+  const here = location.pathname + location.search;
+  if (!location.pathname.startsWith(PATH)) return;
+  if (location.pathname === PATH + "/home" || location.pathname === PATH) TRAIL.splice(0, TRAIL.length, here);
+  else if (page(TRAIL.at(-1)) === location.pathname) TRAIL[TRAIL.length - 1] = here;   // same page, other day/tab
+  else if (page(TRAIL.at(-2)) === location.pathname) { TRAIL.pop(); TRAIL[TRAIL.length - 1] = here; }
+  else if (TRAIL.at(-1) !== here) { TRAIL.push(here); if (TRAIL.length > 20) TRAIL.splice(1, 1); }
+  sessionStorage.setItem("wall-trail", JSON.stringify(TRAIL));
+}
+window.addEventListener("location-changed", step); step();
 
 /* ---------- wall screen: no HA header or sidebar ---------- */
 // WallPanel hides them only on the views it runs on; this covers every wall page. The style matches
@@ -217,7 +238,7 @@ function backButton(show) {
       if (held) { reveal(); return; }
       const here = location.pathname.slice(PATH.length + 1).split("/")[0];
       const view = getPanel()?.lovelace?.config?.views?.find((v) => v.path === here);
-      history.pushState(null, "", view?.back_path || PATH + "/home"); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      history.pushState(null, "", TRAIL.at(-2) || view?.back_path || PATH + "/home"); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     });
     document.body.append(b);
   }
