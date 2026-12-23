@@ -6,7 +6,8 @@
  * wall-people-card.
  * The choice lives in two helpers, so every screen follows it and automations can set it.
  * The wall screen itself (the non-admin "Family Wall" login) also gets: no HA header or sidebar on
- * any /family-wall page (triple-tap the top-left corner to show them for 30 s), and no frosted-glass
+ * any /family-wall page, a floating back button on every sub-page (hold it 1 s to show the HA bar
+ * for 30 s), and no frosted-glass
  * blur (on the Pi's GPU it doubled frame times). localStorage "wall-screen" = "1"/"0" overrides. */
 const PATH = "/family-wall", THEME = "input_text.wall_theme", MODE = "input_select.wall_theme_mode", CACHE = "wall-themes-last";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -150,7 +151,7 @@ async function choose(p) {
 /* ---------- wall screen: no HA header or sidebar ---------- */
 // WallPanel hides them only on the views it runs on; this covers every wall page. The style matches
 // WallPanel's own, and a reveal also lifts WallPanel's copy (it puts it back on its next activation).
-const CHROME = { until: 0, taps: [] };
+const CHROME = { until: 0 };
 const HIDE_CSS = ".header, app-toolbar, div.toolbar{display:none!important}hui-view-container, #view{min-height:100vh!important;margin-top:0!important;padding-top:0!important}";
 function chrome(here) {
   const hide = here && isWall() && Date.now() > CHROME.until, shown = here && isWall() && !hide;
@@ -178,21 +179,43 @@ function chrome(here) {
     }
   }
   if (moved) window.dispatchEvent(new Event("resize"));
+  backButton(hide && location.pathname !== PATH + "/home" && location.pathname !== PATH);
 }
-window.addEventListener("pointerdown", (e) => {
-  if (!isWall()) return;
-  const now = Date.now();
-  if (now < CHROME.until) { if (e.clientX < 260 || e.clientY < 64) CHROME.until = now + 30000; return; }   // using the bar keeps it up
-  if (e.clientX > 90 || e.clientY > 90) return;
-  CHROME.taps = CHROME.taps.filter((t) => now - t < 900); CHROME.taps.push(now);
-  if (CHROME.taps.length >= 3) {
-    CHROME.taps = []; CHROME.until = now + 30000; CHROME.eat = now + 700; apply();
+
+/* The bar (and HA's own back arrow) is hidden, so sub-pages get this instead. Tap: the view's back_path
+ * (Home). Hold 1 s: show the HA bar for 30 s. Bottom-left is the one corner free on every wall page. */
+const BACK_SVG = '<svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"/></svg>';
+function backButton(show) {
+  let b = document.getElementById("wall-back");
+  if (!show) { if (b) b.style.display = "none"; return; }
+  if (!b) {
+    b = Object.assign(document.createElement("button"), { id: "wall-back", innerHTML: BACK_SVG, title: "Back (hold: show the Home Assistant bar)" });
+    b.setAttribute("aria-label", "Back");
+    Object.assign(b.style, { position: "fixed", left: "20px", bottom: "20px", width: "68px", height: "68px", borderRadius: "50%", border: "0", zIndex: 900,
+      display: "grid", placeItems: "center", color: "#fff", background: "rgba(20, 24, 36, 0.62)", boxShadow: "0 4px 14px rgba(0, 0, 0, 0.28)",
+      cursor: "pointer", touchAction: "none", WebkitTapHighlightColor: "transparent", padding: "0" });
+    let timer = null, held = false;
+    b.addEventListener("pointerdown", (e) => {
+      e.stopPropagation(); held = false; b.style.transform = "scale(0.92)";
+      timer = setTimeout(() => { held = true; b.style.transform = ""; CHROME.until = Date.now() + 30000; apply(); }, 1000);
+    });
+    const cancel = () => { clearTimeout(timer); timer = null; b.style.transform = ""; };
+    b.addEventListener("pointerleave", cancel); b.addEventListener("pointercancel", cancel);
+    b.addEventListener("pointerup", (e) => {
+      e.stopPropagation(); const go = timer && !held; cancel(); if (!go) return;
+      const here = location.pathname.slice(PATH.length + 1).split("/")[0];
+      const view = getPanel()?.lovelace?.config?.views?.find((v) => v.path === here);
+      const to = view?.back_path || PATH + "/home";
+      history.pushState(null, "", to); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+    });
+    b.addEventListener("click", (e) => e.stopPropagation());
+    document.body.append(b);
   }
+  b.style.display = "grid";
+}
+window.addEventListener("pointerdown", (e) => {                 // using the bar keeps it up
+  if (isWall() && Date.now() < CHROME.until && (e.clientX < 260 || e.clientY < 64)) CHROME.until = Date.now() + 30000;
 }, { capture: true, passive: true });
-// The third tap's click would land on whatever the reveal just put under the finger (the sidebar's menu button).
-for (const t of ["click", "mouseup", "pointerup", "touchend"]) window.addEventListener(t, (e) => {
-  if (Date.now() < (CHROME.eat || 0)) { e.preventDefault(); e.stopPropagation(); if (t === "click") CHROME.eat = 0; }
-}, { capture: true });
 
 /* ---------- theme picker ---------- */
 function openPicker() {
