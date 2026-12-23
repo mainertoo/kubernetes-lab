@@ -9,7 +9,7 @@ the page (X-Frame-Options / CSP frame-ancestors, checked once a day per site) an
 QR code of its link, so it can be read on a phone. Only links from the current headlines can
 be opened, so the API cannot be used to fetch other addresses.
 
-WebSocket commands: wall_news/subscribe, wall_news/open (any logged-in user);
+WebSocket commands: wall_news/subscribe, wall_news/open {story} (any logged-in user);
 wall_news/feeds/get, wall_news/feeds/set (admins).
 """
 
@@ -102,11 +102,13 @@ def _parse(raw: bytes, feed: dict[str, str]) -> list[dict[str, Any]]:
             continue
         source = feed["name"]
         if urlparse(link).hostname == "news.google.com" and " - " in title:   # "Headline - Outlet"
-            title, source = title.rsplit(" - ", 1)
+            title, source = (part.strip() for part in title.rsplit(" - ", 1))
+            if not title.strip("- "):                                   # an outlet name with no headline
+                continue
         stamp = e.get("published_parsed") or e.get("updated_parsed")
         content = (e.get("content") or [{}])[0].get("value", "") if e.get("content") else ""
         summary = _text(e.get("summary") or content, 400)
-        if summary.startswith(title[:40]):   # Google News "summaries" repeat the headline
+        if summary.startswith(title[:40]) or summary in (source, feed["name"]):   # Google News "summaries" repeat the headline or outlet
             summary = ""
         items.append({
             "id": hashlib.sha1(link.encode()).hexdigest()[:16], "title": title, "link": link, "source": source,
@@ -223,10 +225,10 @@ async def async_setup_news(hass: HomeAssistant) -> None:
         conn.send_result(msg["id"])
         send(news.snapshot())
 
-    @websocket_api.websocket_command({vol.Required("type"): "wall_news/open", vol.Required("id"): str})
+    @websocket_api.websocket_command({vol.Required("type"): "wall_news/open", vol.Required("story"): str})   # "id" is the message's own number
     @websocket_api.async_response
     async def ws_open(hass: HomeAssistant, conn: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-        item = news.by_id.get(msg["id"])
+        item = news.by_id.get(msg["story"])
         if not item:
             conn.send_error(msg["id"], "not_found", "That story is no longer in the headlines")
             return

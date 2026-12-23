@@ -86,7 +86,7 @@ class WallNews extends HTMLElement {
     const items = d.groups.find((g) => g.id === this._tab)?.items || [];
     this._items = Object.fromEntries(d.groups.flatMap((g) => g.items).map((i) => [i.id, i]));
     r.querySelector(".list").innerHTML = items.length ? items.map((i) => `<button class="story" data-id="${esc(i.id)}">
-      <span class="img" style="${safeUrl(i.image) ? `background-image:url('${esc(i.image).replace(/'/g, "%27")}')` : ""}"></span>
+      ${safeUrl(i.image) ? `<span class="img" style="background-image:url('${esc(i.image).replace(/'/g, "%27")}')"></span>` : ""}
       <span class="txt"><b>${esc(i.title)}</b><small>${esc(i.source)}${i.ts ? ` · ${esc(ago(i.ts))}` : ""}</small>${i.summary ? `<p>${esc(i.summary)}</p>` : ""}</span></button>`).join("")
       : `<div class="empty">${d.updated ? "No headlines here yet." : "Loading headlines…"}</div>`;
   }
@@ -100,8 +100,8 @@ class WallNews extends HTMLElement {
     o.querySelector(".x").onclick = () => this._close();
     this.shadowRoot.querySelector(".wrap").append(o); this._o = o;
     let r;
-    try { r = await this._h.connection.sendMessagePromise({ type: "wall_news/open", id }); }
-    catch (err) { r = { frame: false, qr: "", text: [] }; }
+    try { r = await this._h.connection.sendMessagePromise({ type: "wall_news/open", story: id }); }
+    catch (err) { console.warn("wall-news: could not open the story", err); r = { frame: false, qr: "", text: [] }; }
     if (this._o !== o) return;
     o.querySelector(".loading")?.remove();
     if (r.frame && safeUrl(i.link)) {
