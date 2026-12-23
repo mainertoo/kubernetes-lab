@@ -194,21 +194,28 @@ function backButton(show) {
     Object.assign(b.style, { position: "fixed", left: "20px", bottom: "20px", width: "68px", height: "68px", borderRadius: "50%", border: "0", zIndex: 900,
       display: "grid", placeItems: "center", color: "#fff", background: "rgba(20, 24, 36, 0.62)", boxShadow: "0 4px 14px rgba(0, 0, 0, 0.28)",
       cursor: "pointer", touchAction: "none", WebkitTapHighlightColor: "transparent", padding: "0" });
+    // Act on the button's own click, never on pointerup: the browser sends the tap's click after pointerup, and if
+    // the page changed under the finger it lands there (Home's "Open TV guide" launched Jellyfin).
     let timer = null, held = false;
+    const cancel = () => { clearTimeout(timer); timer = null; b.style.transform = ""; };
     b.addEventListener("pointerdown", (e) => {
       e.stopPropagation(); held = false; b.style.transform = "scale(0.92)";
-      timer = setTimeout(() => { held = true; b.style.transform = ""; CHROME.until = Date.now() + 30000; apply(); }, 1000);
+      timer = setTimeout(() => { held = true; timer = null; b.style.transform = "scale(1.12)"; }, 1000);
     });
-    const cancel = () => { clearTimeout(timer); timer = null; b.style.transform = ""; };
-    b.addEventListener("pointerleave", cancel); b.addEventListener("pointercancel", cancel);
+    b.addEventListener("pointerleave", cancel); b.addEventListener("pointercancel", () => { cancel(); held = false; });
+    b.addEventListener("contextmenu", (e) => e.preventDefault());        // a long touch is a hold, not a menu
+    const reveal = () => { if (!held) return; held = false; CHROME.until = Date.now() + 30000; apply(); };
     b.addEventListener("pointerup", (e) => {
-      e.stopPropagation(); const go = timer && !held; cancel(); if (!go) return;
+      e.stopPropagation(); cancel();
+      if (held) setTimeout(reveal, 400);                                // a long press may send no click; wait out one that does
+    });
+    b.addEventListener("click", (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (held) { reveal(); return; }
       const here = location.pathname.slice(PATH.length + 1).split("/")[0];
       const view = getPanel()?.lovelace?.config?.views?.find((v) => v.path === here);
-      const to = view?.back_path || PATH + "/home";
-      history.pushState(null, "", to); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      history.pushState(null, "", view?.back_path || PATH + "/home"); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     });
-    b.addEventListener("click", (e) => e.stopPropagation());
     document.body.append(b);
   }
   b.style.display = "grid";
