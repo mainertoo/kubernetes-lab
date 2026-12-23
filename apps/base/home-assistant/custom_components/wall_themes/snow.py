@@ -29,6 +29,7 @@ import logging
 import re
 import time
 import unicodedata
+from collections.abc import Iterator
 from typing import Any
 
 import aiohttp
@@ -184,6 +185,19 @@ def resolve(value: Any, rows: dict[str, Any], depth: int = 0) -> Any:
     return value
 
 
+def nested(values: Any, depth: int = 0) -> Iterator[dict[str, Any]]:
+    """Every dict in the rows, also those inside the page layout (since 2026-12-22 the report sits
+    in a component's props, not in a row of its own)."""
+    if depth > 40:
+        return
+    for value in values:
+        if isinstance(value, dict):
+            yield value
+            yield from nested(value.values(), depth + 1)
+        elif isinstance(value, list):
+            yield from nested(value, depth + 1)
+
+
 def pair(value: Any) -> dict[str, Any]:
     """Return open and total, as numbers or None."""
     value = value if isinstance(value, dict) else {}
@@ -245,10 +259,7 @@ def parse_page(page: str, mountain: str, site: str = SITE) -> dict[str, Any]:
     """Read one mountain's report from its OnTheSnow page."""
     rows, slug = page_rows(page), mountain.split("/")[1]
     keys = ("slug", "snow", "lifts", "runs", "status", "updatedAt", "weather", "forecast")
-    found = next(
-        (r for r in rows.values() if isinstance(r, dict) and r.get("slug") == slug and all(k in r for k in keys)),
-        None,
-    )
+    found = next((r for r in nested(rows.values()) if r.get("slug") == slug and all(k in r for k in keys)), None)
     if found is None:
         raise SnowError("the report page has changed or is empty")
     raw = {k: resolve(found.get(k), rows) for k in (*keys, "title", "region", "terrain", "website")}
