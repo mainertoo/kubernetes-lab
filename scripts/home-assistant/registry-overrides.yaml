@@ -70,12 +70,28 @@ devices:
     mac: "02:24:05:18:f6:dd"
     area: living_room
     name_by_user: Star Lights
+  # Wi-Fi only (no SonosNet), so unlike the other Sonos it sits on Trusted
+  # (mainertoo_zone, 192.168.10.x), not the main network. Sonos room name =
+  # "Master Bedroom", which Music Assistant uses for its player
+  # (media_player.master_bedroom, entity_id renamed from unnamed_room 2026-12-22;
+  # not expressible here). The HA Sonos device keeps "Sonos Move" so the two
+  # entities don't share one name.
+  - comment: Sonos Move (master bedroom, moved from Studio 2026-12-22)
+    mac: "48:a6:b8:e6:96:90"
+    area: master_bedroom
+    name_by_user: Sonos Move
 
 # ── Sliding door locks ───────────────────────────────────────────────────────
 # ⚠️ Names are place-based, never numbered: Assist drops a trailing number and
 # will answer about the wrong door. See wiki 278.
 # ⚠️ The relays report intent, not bolt state — hidden and never exposed.
 entities:
+  # Music Assistant's player for the Sonos Move. Its device has no MAC (not
+  # matchable here) and the entity takes the device name, so HA refuses an
+  # entity-level area: after a re-add, set the "Master Bedroom" Music Assistant
+  # device's area to Master Bedroom by hand.
+  media_player.master_bedroom:
+    expose: true
   # ── Voice agent + Skylight apps (2026-12-18) ───────────────────────────────
   # One owner per job, so a spoken request has exactly one exposed target
   # (docs/skylight-calendar-plan.md, Revision 3 → app roles):
