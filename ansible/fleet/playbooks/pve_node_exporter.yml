@@ -1,0 +1,76 @@
+---
+# Host metrics from the PVE hosts, so Prometheus can see whether pve-guests is
+# armed. No reboot, no guest impact.
+#
+#   cd ansible/fleet
+#   ansible-playbook playbooks/pve_node_exporter.yml
+#
+# pve-guests is a oneshot unit: its start runs `startall` and its stop runs
+# `stopall`. systemd only runs the stop of a unit that is active. On 2026-12-09
+# the three MS-01s were rebooted for maintenance and their VMs started by hand
+# before pve-guests ran, so the unit never became active. Two days later the
+# power-fail shutdown skipped `stopall` and every K3s VM was killed with
+# SIGTERM. Nothing reported the unarmed unit in between.
+#
+# This installs Debian's prometheus-node-exporter (port 9100, no recommended
+# extras) with the systemd collector limited to pve-guests.service. The scrape
+# job and the alerts are in apps/base/kube-prometheus-stack/pve-hosts.yaml.
+#
+# To arm an inactive unit by hand: `systemctl start pve-guests`. It starts
+# onboot guests that are stopped and leaves running ones alone.
+
+- name: Node exporter on the PVE hosts
+  hosts: pve
+  gather_facts: false
+  vars:
+    exporter_args: >-
+      --collector.systemd
+      --collector.systemd.unit-include=^pve-guests\.service$
+  tasks:
+    - name: Install prometheus-node-exporter
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: present
+        install_recommends: false
+        update_cache: true
+        cache_valid_time: 86400
+
+    - name: Set the exporter arguments
+      ansible.builtin.copy:
+        dest: /etc/default/prometheus-node-exporter
+        content: |
+          # Managed by ansible/fleet/playbooks/pve_node_exporter.yml
+          ARGS="{{ exporter_args }}"
+        mode: "0644"
+      register: exporter_default
+
+    - name: Enable and start the exporter
+      ansible.builtin.systemd:
+        name: prometheus-node-exporter
+        enabled: true
+        state: "{{ 'restarted' if exporter_default is changed else 'started' }}"
+      ignore_errors: "{{ ansible_check_mode }}"
+
+    - name: Read the pve-guests state from the exporter
+      ansible.builtin.shell: |
+        set -o pipefail
+        curl -fsS --max-time 10 http://127.0.0.1:9100/metrics |
+          grep '^node_systemd_unit_state{name="pve-guests.service",state="active"'
+      args:
+        executable: /bin/bash
+      register: guests_metric
+      changed_when: false
+      retries: 5
+      delay: 3
+      until: guests_metric.rc == 0
+      when: not ansible_check_mode
+
+    - name: Show the pve-guests state
+      ansible.builtin.debug:
+        msg: "{{ guests_metric.stdout }}"
+      when: not ansible_check_mode
+
+    - name: Warn when pve-guests is not armed
+      ansible.builtin.debug:
+        msg: "pve-guests is NOT active on {{ inventory_hostname }}: run `systemctl start pve-guests`"
+      when: not ansible_check_mode and guests_metric.stdout is not search('} 1$')
