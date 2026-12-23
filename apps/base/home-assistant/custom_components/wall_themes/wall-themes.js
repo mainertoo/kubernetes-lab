@@ -164,18 +164,21 @@ function chrome(here) {
     const wp = shown && root.getElementById("wallpanel-toolbar-visibility");
     if (wp) { wp.remove(); moved = true; }
   }
+  // Sidebar: stylesheets, not inline styles. WallPanel resets the sidebar's inline styles on every page change, and
+  // re-hiding after it showed the sidebar sliding in for ~200 ms; an !important sheet never lets it show.
   const main = document.querySelector("home-assistant")?.shadowRoot?.querySelector("home-assistant-main");
   const drawer = main?.shadowRoot?.querySelector("ha-drawer")?.shadowRoot;
-  const aside = drawer?.querySelector(".sidebar-shell") || drawer?.querySelector("aside");
-  if (aside) {
-    const width = aside.classList.contains("sidebar-shell") ? "--ha-sidebar-width" : "--mdc-drawer-width";
-    const off = aside.style.maxWidth === "0px";       // WallPanel shows/hides the same element, so read its real state
-    if (hide && !off) {
-      Object.assign(aside.style, { opacity: 0, maxWidth: "0px" }); main.style.setProperty(width, "env(safe-area-inset-left)");
-      aside.dataset.wallHidden = "1"; moved = true;
-    } else if (!hide && off && (aside.dataset.wallHidden === "1" || shown)) {   // a reveal also lifts WallPanel's
-      Object.assign(aside.style, { opacity: 1, maxWidth: "" }); main.style.removeProperty(width);
-      delete aside.dataset.wallHidden; moved = true;
+  if (drawer) {
+    for (const [root, css] of [[drawer, ".sidebar-shell, aside{opacity:0!important;max-width:0!important;border:0!important;transition:none!important}"],
+                               [main.shadowRoot, ":host{--ha-sidebar-width:0px!important;--mdc-drawer-width:0px!important}"]]) {
+      const s = root.getElementById("wall-chrome-side");
+      if (hide && !s) { root.append(Object.assign(document.createElement("style"), { id: "wall-chrome-side", textContent: css })); moved = true; }
+      if (!hide && s) { s.remove(); moved = true; }
+    }
+    const aside = drawer.querySelector(".sidebar-shell") || drawer.querySelector("aside");
+    if (shown && aside?.style.maxWidth === "0px") {                // a reveal also lifts WallPanel's inline hiding (on Home)
+      Object.assign(aside.style, { opacity: 1, maxWidth: "" });
+      main.style.removeProperty("--ha-sidebar-width"); main.style.removeProperty("--mdc-drawer-width"); moved = true;
     }
   }
   if (moved) window.dispatchEvent(new Event("resize"));
@@ -194,21 +197,28 @@ function backButton(show) {
     Object.assign(b.style, { position: "fixed", left: "20px", bottom: "20px", width: "68px", height: "68px", borderRadius: "50%", border: "0", zIndex: 900,
       display: "grid", placeItems: "center", color: "#fff", background: "rgba(20, 24, 36, 0.62)", boxShadow: "0 4px 14px rgba(0, 0, 0, 0.28)",
       cursor: "pointer", touchAction: "none", WebkitTapHighlightColor: "transparent", padding: "0" });
+    // Act on the button's own click, never on pointerup: the browser sends the tap's click after pointerup, and if
+    // the page changed under the finger it lands there (Home's "Open TV guide" launched Jellyfin).
     let timer = null, held = false;
+    const cancel = () => { clearTimeout(timer); timer = null; b.style.transform = ""; };
     b.addEventListener("pointerdown", (e) => {
       e.stopPropagation(); held = false; b.style.transform = "scale(0.92)";
-      timer = setTimeout(() => { held = true; b.style.transform = ""; CHROME.until = Date.now() + 30000; apply(); }, 1000);
+      timer = setTimeout(() => { held = true; timer = null; b.style.transform = "scale(1.12)"; }, 1000);
     });
-    const cancel = () => { clearTimeout(timer); timer = null; b.style.transform = ""; };
-    b.addEventListener("pointerleave", cancel); b.addEventListener("pointercancel", cancel);
+    b.addEventListener("pointerleave", cancel); b.addEventListener("pointercancel", () => { cancel(); held = false; });
+    b.addEventListener("contextmenu", (e) => e.preventDefault());        // a long touch is a hold, not a menu
+    const reveal = () => { if (!held) return; held = false; CHROME.until = Date.now() + 30000; apply(); };
     b.addEventListener("pointerup", (e) => {
-      e.stopPropagation(); const go = timer && !held; cancel(); if (!go) return;
+      e.stopPropagation(); cancel();
+      if (held) setTimeout(reveal, 400);                                // a long press may send no click; wait out one that does
+    });
+    b.addEventListener("click", (e) => {
+      e.stopPropagation(); e.preventDefault();
+      if (held) { reveal(); return; }
       const here = location.pathname.slice(PATH.length + 1).split("/")[0];
       const view = getPanel()?.lovelace?.config?.views?.find((v) => v.path === here);
-      const to = view?.back_path || PATH + "/home";
-      history.pushState(null, "", to); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      history.pushState(null, "", view?.back_path || PATH + "/home"); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
     });
-    b.addEventListener("click", (e) => e.stopPropagation());
     document.body.append(b);
   }
   b.style.display = "grid";
