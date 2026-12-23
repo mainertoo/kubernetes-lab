@@ -76,6 +76,7 @@ configMapGenerator:
       - wall-snow.js=./custom_components/wall_themes/wall-snow.js
       - wall-fitness.js=./custom_components/wall_themes/wall-fitness.js
       - wall-whiteboard.js=./custom_components/wall_themes/wall-whiteboard.js
+      - wall-news.js=./custom_components/wall_themes/wall-news.js
       - clock.py=./custom_components/wall_themes/clock.py
       - music.py=./custom_components/wall_themes/music.py
       - snow.py=./custom_components/wall_themes/snow.py
@@ -83,6 +84,7 @@ configMapGenerator:
       - fitness.py=./custom_components/wall_themes/fitness.py
       - media_source.py=./custom_components/wall_themes/media_source.py
       - whiteboard.py=./custom_components/wall_themes/whiteboard.py
+      - news.py=./custom_components/wall_themes/news.py
       - theme-warm.json=./custom_components/wall_themes/theme-warm.json
       - theme-glass.json=./custom_components/wall_themes/theme-glass.json
       - theme-modern.json=./custom_components/wall_themes/theme-modern.json
