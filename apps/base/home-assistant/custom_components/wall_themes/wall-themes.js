@@ -72,8 +72,8 @@ const CALENDAR = `
 .calendar-container :is(.day-cell,.day-header,.week-standard-container,.week-standard-day-column,.week-standard-day-header,.all-day-events,.time-slot-label,.month-week-number-header,.month-week-number-cell){background:var(--wt-column)!important;color:var(--wt-text)!important;border-color:var(--wt-track)!important}
 .calendar-container :is(.week-standard-day-name,.week-standard-day-date):not(.today *){background:transparent!important;color:var(--wt-text)!important}
 .calendar-container .day-cell.other-month{opacity:.55}
-:host([data-wall-open]) .header-title-wrap{cursor:pointer}
-:host([data-wall-open]) .header-title::after{content:"";display:inline-block;width:.75em;height:.75em;margin-left:.45em;vertical-align:-.04em;background:currentColor;opacity:.45;
+daylight-calendar-card[data-wall-open] .header-title-wrap{cursor:pointer}
+daylight-calendar-card[data-wall-open] .header-title::after{content:"";display:inline-block;width:.75em;height:.75em;margin-left:.45em;vertical-align:-.04em;background:currentColor;opacity:.45;
  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10,21V19H6.41L10.91,14.5L9.5,13.09L5,17.59V14H3V21H10M14.5,10.91L19,6.41V10H21V3H14V5H17.59L13.09,9.5L14.5,10.91Z'/%3E%3C/svg%3E") center/contain no-repeat;
  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10,21V19H6.41L10.91,14.5L9.5,13.09L5,17.59V14H3V21H10M14.5,10.91L19,6.41V10H21V3H14V5H17.59L13.09,9.5L14.5,10.91Z'/%3E%3C/svg%3E") center/contain no-repeat}`;
 const FLAT = `.calendar-container :is(.week-compact-event,.event){background-image:none!important;--combine-left-offset:0px!important}`;
@@ -89,7 +89,9 @@ function skinCalendars(panel, theme, night) {
   for (const c of findAll(panel.shadowRoot, "daylight-calendar-card")) {
     const r = c.shadowRoot || c.getRootNode(), key = `${theme.id}/${night}`;
     if (!r.adoptedStyleSheets || !c._config) continue;
-    c.toggleAttribute("data-wall-open", location.pathname === PATH + "/home");   // Home's title opens the Calendar page (wall-family.js)
+    // Home's title opens the Calendar page (wall-family.js). The card has no shadow root of its own: these sheets sit in
+    // its section's root, so the icon rule selects the card element, not :host.
+    c.toggleAttribute("data-wall-open", location.pathname === PATH + "/home");
     if (!r.adoptedStyleSheets.includes(base)) r.adoptedStyleSheets = [...r.adoptedStyleSheets, base, perTheme];
     if (c._wallTheme === key && c._isDarkMode === night) continue;
     try {                                                                  // card internals: losing this only loses event tints
