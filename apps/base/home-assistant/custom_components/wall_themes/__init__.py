@@ -12,6 +12,7 @@
 - wall_clock/* WebSocket API    cities, alarms and timers behind it (clock.py)
 - wall_music/* WebSocket API    song lists and queue editing for the Music page (music.py)
 - wall_snow/* WebSocket API     mountains and snow reports, and the snow_report action (snow.py)
+- /wall_themes/wall-whiteboard.js + /api/wall_whiteboard/*  the Draw page and its saved boards (whiteboard.py)
 - /api/wall_themes              every available theme as one JSON list (login required)
 
 One theme = one JSON file with a day and a night palette. They come from two places:
@@ -40,6 +41,7 @@ from .fitness import async_setup_fitness
 from .media_source import async_setup_photos
 from .music import async_setup_music
 from .snow import async_setup_snow
+from .whiteboard import async_setup_whiteboard
 
 DOMAIN = "wall_themes"
 HERE = Path(__file__).parent
@@ -97,4 +99,5 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     await async_setup_snow(hass, DOMAIN)
     await async_setup_fitness(hass)
     await async_setup_photos(hass)
+    async_setup_whiteboard(hass)
     return True
