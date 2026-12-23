@@ -9,6 +9,7 @@ resources:
   - authentik-media-kopiur.yaml
   - authentik-ingressroute.yaml
   - authentik-release.yaml
+  - authentik-monitoring.yaml
   - authentik-postgresql-secret.sops.yaml
   - authentik-blueprint-discord-signup-secret.sops.yaml
   - authentik-blueprint-jellyfin-ldap-secret.sops.yaml
