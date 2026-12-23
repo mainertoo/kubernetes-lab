@@ -62,10 +62,12 @@ module "cluster" {
   # transcoding.
   worker_hostpci_ids = ["0000:00:02.4", "0000:00:02.5", "0000:00:02.6"]
 
-  # Keep worker-3 (VM 666) off pve-zermatt host CPUs 4,5: that host has the
-  # same defective Raptor Lake P-core 2 as pve-whistler, and worker-3 reset
-  # silently 6x in 12 days before this was set by hand on 2026-10-06.
-  worker_cpu_affinity = ["", "", "0-3,6-19"]
+  # No worker is pinned. worker-3 (VM 666) was kept off pve-zermatt host CPUs
+  # 4,5 ("0-3,6-19") from 2026-10-06 after six silent resets in 12 days. The
+  # pin was removed on 2026-12-23, after 14 clean days on the BIOS 5.1 GHz
+  # P-core turbo limit (wiki: ms-01-cpu-stability-plan, step 4). If worker-3
+  # resets again, put "0-3,6-19" back as the third entry.
+  worker_cpu_affinity = ["", "", ""]
 
   # Second NIC on each worker, untagged vmbr0, used for L2 access to the
   # 192.168.1.0/24 network (mDNS / Home Assistant local discovery).
