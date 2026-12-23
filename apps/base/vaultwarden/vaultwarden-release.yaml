@@ -53,6 +53,21 @@ spec:
               - name: SSO_SIGNUPS_MATCH_EMAIL
                 value: "true"
 
+              # SMTP, same Gmail account as Authentik (added 2026-12-23).
+              # SMTP_USERNAME / SMTP_PASSWORD / SMTP_FROM come from
+              # vaultwarden-admin-secret. The admin panel's /data/config.json
+              # already holds smtp_security=starttls, smtp_port=587 and
+              # smtp_from_name and overrides env for any key it holds, so these
+              # env values only take effect for keys absent from config.json.
+              - name: SMTP_HOST
+                value: "smtp.gmail.com"
+              - name: SMTP_PORT
+                value: "587"
+              - name: SMTP_SECURITY
+                value: "starttls"
+              - name: SMTP_FROM_NAME
+                value: "Vaultwarden"
+
             envFrom:
               - secretRef:
                   name: vaultwarden-sso-secret
