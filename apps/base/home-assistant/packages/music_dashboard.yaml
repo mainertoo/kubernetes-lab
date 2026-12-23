@@ -19,6 +19,9 @@
 # main_bathroom), NOT WiiM/LinkPlay ones: MA's LinkPlay provider polls the fans' HTTPS
 # API every 30 s, and a hung TLS poll stalls the fan's audio pipeline mid-song
 # (tested 2026-12-14). With that provider off the same Apple Music test plays cleanly.
+#
+# Master Bedroom = the Sonos Move (2026-12-22), on Trusted Wi-Fi, not the main network
+# like the other Sonos; it may not group with them across the subnet.
 # ─────────────────────────────────────────────────────────────────────────────
 
 input_select:
@@ -30,6 +33,7 @@ input_select:
       - Living Room
       - Entertainment Room
       - Sonos Arc
+      - Master Bedroom
       - Master Bathroom
       - Main Bathroom
 
@@ -56,6 +60,7 @@ script:
         Living Room: media_player.living_room_living_room
         Entertainment Room: media_player.family_room_entertainment_room
         Sonos Arc: media_player.family_room_sonos_arc
+        Master Bedroom: media_player.master_bedroom
         Master Bathroom: media_player.master_bathroom
         Main Bathroom: media_player.main_bathroom
       target_player: "{{ rooms.get(states('input_select.music_room')) }}"

@@ -709,6 +709,9 @@ views:
     - name: Sonos Arc
       entity: media_player.family_room_sonos_arc
       icon: mdi:soundbar
+    - name: Master Bedroom
+      entity: media_player.master_bedroom
+      icon: mdi:bed
     - name: Master Bathroom
       entity: media_player.master_bathroom
       icon: mdi:shower
