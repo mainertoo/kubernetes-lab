@@ -4,7 +4,10 @@
  * adding one never needs a change here.
  * Cards: wall-clock-card, wall-nav-card (opens the theme picker), wall-dinner-card,
  * wall-people-card.
- * The choice lives in two helpers, so every screen follows it and automations can set it. */
+ * The choice lives in two helpers, so every screen follows it and automations can set it.
+ * The wall screen itself (the non-admin "Family Wall" login) also gets: no HA header or sidebar on
+ * any /family-wall page (triple-tap the top-left corner to show them for 30 s), and no frosted-glass
+ * blur (on the Pi's GPU it doubled frame times). localStorage "wall-screen" = "1"/"0" overrides. */
 const PATH = "/family-wall", THEME = "input_text.wall_theme", MODE = "input_select.wall_theme_mode", CACHE = "wall-themes-last";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const getHass = () => document.querySelector("home-assistant")?.hass;
@@ -12,6 +15,8 @@ const getPanel = () => document.querySelector("home-assistant")?.shadowRoot?.que
 
 /* ---------- engine ---------- */
 const W = { themes: [], pick: null, on: null, fonts: new Set() };
+const WALL_USER = "Family Wall";
+const isWall = () => { const o = localStorage.getItem("wall-screen"); return o ? o === "1" : getHass()?.user?.name === WALL_USER; };
 
 /** A theme's tokens as CSS variables: --wt-* for the wall's own cards, the rest for HA's and others'. */
 function variables(theme, night) {
@@ -32,6 +37,11 @@ function variables(theme, night) {
     "--mush-card-primary-font-weight": "700", "--mush-icon-border-radius": s.icon_radius, "font-family": font, color: t.text,
     "color-scheme": night ? "dark" : "light",
   }, theme.extra || {}, t.extra || {});
+  const blur = v["--ha-card-backdrop-filter"];
+  if (isWall() && blur && blur !== "none") {          // see a solid-ish card instead of a blurred one
+    v["--ha-card-backdrop-filter"] = "none";
+    v["--ha-card-background"] = String(v["--ha-card-background"]).replace(/rgba\(([^)]+),\s*(0?\.\d+)\)/, (m, rgb, a) => `rgba(${rgb}, ${Math.max(+a, 0.82)})`);
+  }
   return v;
 }
 
@@ -97,8 +107,9 @@ function chosen() {
 function apply() {
   const panel = getPanel(); if (!panel) return;
   const here = location.pathname === PATH || location.pathname.startsWith(PATH + "/") || location.pathname.startsWith(PATH + "-");
+  chrome(here);
   if (!here || !W.themes.length) { if (W.on) unskin(W.on.panel); return; }
-  const { theme, mode, night } = chosen(), key = `${theme.id}/${night}/${W.rev}`;
+  const { theme, mode, night } = chosen(), key = `${theme.id}/${night}/${W.rev}/${isWall()}`;
   if (W.on?.key !== key || W.on.panel !== panel) {
     if (W.on) unskin(W.on.panel);
     const v = variables(theme, night);
@@ -135,6 +146,47 @@ async function choose(p) {
   setInterval(async () => { if (!W.themes.length && ++n % 20 === 0) await loadThemes().catch(() => {}); apply(); }, 500);
   window.addEventListener("location-changed", () => apply()); apply();
 })();
+
+/* ---------- wall screen: no HA header or sidebar ---------- */
+// WallPanel hides them only on the views it runs on; this covers every wall page. The style matches
+// WallPanel's own, and a reveal also lifts WallPanel's copy (it puts it back on its next activation).
+const CHROME = { until: 0, taps: [] };
+const HIDE_CSS = ".header, app-toolbar, div.toolbar{display:none!important}hui-view-container, #view{min-height:100vh!important;margin-top:0!important;padding-top:0!important}";
+function chrome(here) {
+  const hide = here && isWall() && Date.now() > CHROME.until, shown = here && isWall() && !hide;
+  let moved = false;
+  const root = getPanel()?.shadowRoot?.querySelector("hui-root")?.shadowRoot;
+  if (root) {
+    const s = root.getElementById("wall-chrome");
+    if (hide && !s) { root.append(Object.assign(document.createElement("style"), { id: "wall-chrome", textContent: HIDE_CSS })); moved = true; }
+    if (!hide && s) { s.remove(); moved = true; }
+    const wp = shown && root.getElementById("wallpanel-toolbar-visibility");
+    if (wp) { wp.remove(); moved = true; }
+  }
+  const main = document.querySelector("home-assistant")?.shadowRoot?.querySelector("home-assistant-main");
+  const drawer = main?.shadowRoot?.querySelector("ha-drawer")?.shadowRoot;
+  const aside = drawer?.querySelector(".sidebar-shell") || drawer?.querySelector("aside");
+  if (aside) {
+    const width = aside.classList.contains("sidebar-shell") ? "--ha-sidebar-width" : "--mdc-drawer-width";
+    const off = aside.style.maxWidth === "0px";       // WallPanel shows/hides the same element, so read its real state
+    if (hide && !off) {
+      Object.assign(aside.style, { opacity: 0, maxWidth: "0px" }); main.style.setProperty(width, "env(safe-area-inset-left)");
+      aside.dataset.wallHidden = "1"; moved = true;
+    } else if (!hide && off && (aside.dataset.wallHidden === "1" || shown)) {   // a reveal also lifts WallPanel's
+      Object.assign(aside.style, { opacity: 1, maxWidth: "" }); main.style.removeProperty(width);
+      delete aside.dataset.wallHidden; moved = true;
+    }
+  }
+  if (moved) window.dispatchEvent(new Event("resize"));
+}
+window.addEventListener("pointerdown", (e) => {
+  if (!isWall()) return;
+  const now = Date.now();
+  if (now < CHROME.until) { if (e.clientX < 260 || e.clientY < 64) CHROME.until = now + 30000; return; }   // using the bar keeps it up
+  if (e.clientX > 90 || e.clientY > 90) return;
+  CHROME.taps = CHROME.taps.filter((t) => now - t < 900); CHROME.taps.push(now);
+  if (CHROME.taps.length >= 3) { CHROME.taps = []; CHROME.until = now + 30000; apply(); }
+}, { capture: true, passive: true });
 
 /* ---------- theme picker ---------- */
 function openPicker() {
