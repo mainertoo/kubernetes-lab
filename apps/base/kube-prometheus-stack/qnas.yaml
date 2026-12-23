@@ -1,0 +1,63 @@
+---
+# RAID state of the QNAP (QNAS, 192.168.1.252), and the alert for a degraded
+# array. On 2026-11-04 a cache SSD stopped answering and dropped out of the
+# SSD cache mirror (md2). The mirror stayed degraded until 2026-12-22 and
+# nothing reported it.
+#
+# The exporter is a node-exporter container on the QNAS, reading /proc/mdstat:
+# mainertoo/home_server docker-qnas/node-exporter, deployed by Portainer.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: qnas-node
+  namespace: kube-prometheus-stack
+  labels:
+    app.kubernetes.io/name: qnas-node
+spec:
+  jobName: qnas-node
+  scrapeInterval: 60s
+  scrapeTimeout: 20s
+  staticConfigs:
+    - targets: ["192.168.1.252:9100"]
+      labels:
+        instance: qnas
+---
+# Arrays: md1 = the six HDDs (RAID 5, all data), md2 = SSD cache mirror,
+# md256/md321/md322 = swap. md9 and md13 are the QTS system mirrors; QTS
+# creates them with 128 slots and fills 8, so they always look "degraded" and
+# are left out.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: qnas
+  namespace: kube-prometheus-stack
+  labels:
+    app: qnas
+spec:
+  groups:
+    - name: storage.qnas
+      rules:
+        - alert: QNASArrayDegraded
+          expr: |
+            (
+              node_md_disks_required{job="qnas-node", device!~"md(9|13)"}
+              - ignoring (state) node_md_disks{job="qnas-node", device!~"md(9|13)", state="active"}
+            ) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "QNAS array {{ $labels.device }} is degraded"
+            description: "`{{ $labels.device }}` on the QNAS is missing {{ $value }} member(s) (md1 = HDD RAID 5 with all data, md2 = SSD cache mirror). It keeps firing while the array rebuilds. Check `cat /proc/mdstat` over `ssh qnas` and Storage & Snapshots in QTS. A cache SSD that QTS marks as Error is brought back with Disks → Action → Scan for Bad Blocks."
+            runbook_url: "https://wiki.lab.mainertoo.com/operations/common-incidents/2026-11-04-qnas-nvme-cache-hang-garage-lmdb"
+
+        - alert: QNASMetricsDown
+          # Without these metrics QNASArrayDegraded cannot fire.
+          expr: up{job="qnas-node"} == 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No metrics from the QNAS"
+            description: "Prometheus has not scraped the node-exporter container on the QNAS (192.168.1.252:9100) for 30 minutes. The QNAS or its Docker is down, or the Portainer stack `node-exporter` is stopped. While this lasts, a degraded array goes unreported."
+            runbook_url: "https://wiki.lab.mainertoo.com/operations/common-incidents/2026-11-04-qnas-nvme-cache-hang-garage-lmdb"
