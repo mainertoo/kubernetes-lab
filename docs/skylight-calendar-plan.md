@@ -198,7 +198,7 @@ Replaces the screen, compute and audio picks in Revision 2 and the parts lists b
   wall's own media source, which serves Apple HEIC photos as Immich's JPEG preview. Starts from the Photos button
   or after 5 idle minutes.
 - **Score buttons:** Oilers and Dodgers open their channel page; Canadiens and Packers open the guide.
-- **Next:** a live-TV-only Jellyfin user for the wall, Hermes as a second HA conversation agent (not its
+- **Next:** a Jellyfin user for the wall (general, not live-TV only: shows, movies and recordings are reached through Jellyfin's own menus in the TV frame), Hermes as a second HA conversation agent (not its
   admin UI), light by day and dark at night.
 
 ### Build step 7 — House Control touch map (2026-12-19)
