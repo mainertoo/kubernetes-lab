@@ -185,8 +185,14 @@ window.addEventListener("pointerdown", (e) => {
   if (now < CHROME.until) { if (e.clientX < 260 || e.clientY < 64) CHROME.until = now + 30000; return; }   // using the bar keeps it up
   if (e.clientX > 90 || e.clientY > 90) return;
   CHROME.taps = CHROME.taps.filter((t) => now - t < 900); CHROME.taps.push(now);
-  if (CHROME.taps.length >= 3) { CHROME.taps = []; CHROME.until = now + 30000; apply(); }
+  if (CHROME.taps.length >= 3) {
+    CHROME.taps = []; CHROME.until = now + 30000; CHROME.eat = now + 700; apply();
+  }
 }, { capture: true, passive: true });
+// The third tap's click would land on whatever the reveal just put under the finger (the sidebar's menu button).
+for (const t of ["click", "mouseup", "pointerup", "touchend"]) window.addEventListener(t, (e) => {
+  if (Date.now() < (CHROME.eat || 0)) { e.preventDefault(); e.stopPropagation(); if (t === "click") CHROME.eat = 0; }
+}, { capture: true });
 
 /* ---------- theme picker ---------- */
 function openPicker() {
