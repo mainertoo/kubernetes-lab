@@ -34,6 +34,15 @@ spec:
               repository: ghcr.io/koenkk/zigbee2mqtt
               tag: 2.14.4
 
+            # 2026-12-23: with no requests it was BestEffort and starved when
+            # Immich pinned worker-1's CPU, so Zigbee devices in HA lagged. A CPU
+            # request guarantees a share under contention. Usage: ~16m avg,
+            # 19m peak, 380 MiB peak (14 d). No limits.
+            resources:
+              requests:
+                cpu: 100m
+                memory: 384Mi
+
             ports:
               - name: http
                 containerPort: 8080

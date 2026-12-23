@@ -51,6 +51,15 @@ spec:
               tag: 2.0.23
             env:
               TZ: America/Los_Angeles
+            # 2026-12-23: with no requests the broker was BestEffort, so it got
+            # the minimum CPU weight. When Immich (8 GB upload) pinned worker-1 at
+            # 97 % it starved, and HA's Zigbee devices lagged. A CPU request
+            # guarantees it a share under contention. Usage: ~13m avg, 23m peak,
+            # 9 MiB. No limits.
+            resources:
+              requests:
+                cpu: 50m
+                memory: 32Mi
 
     service:
       app:
