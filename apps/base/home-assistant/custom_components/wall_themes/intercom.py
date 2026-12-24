@@ -6,7 +6,8 @@ Recording uses the wall's voice satellite (a TECHO5 Echo Dot) as the microphone:
 back as a WAV. A phone's browser can upload a recording instead (POST /api/wall_intercom/upload).
 
 Playback goes through Music Assistant's announcements (music_assistant.play_announcement): a
-chime, the message, and the music that was playing comes back. Typed messages are made with a
+chime, the message, and the music that was playing comes back. Each speaker is set to 90% for the
+message (announce_volume) and returns to its own volume afterwards, unless the page says "as is". Typed messages are made with a
 TTS engine first, so every room gets the same audio file.
 
 WebSocket commands (any logged-in user):
@@ -56,6 +57,7 @@ CLIP_ID = re.compile(r"[a-f0-9]{16}")
 TYPES = {"wav": "audio/wav", "webm": "audio/webm", "m4a": "audio/mp4", "ogg": "audio/ogg"}
 KEEP, MAX_AGE, MAX_UPLOAD = 20, 2 * 86400, 4 * 1024 * 1024
 URL_LIFE = timedelta(minutes=15)
+LOUD = 90           # announcement volume (percent) unless told otherwise; None = each speaker as it is
 QUIET_RMS = 200      # below this the Dot heard about nothing (a silent room measured ~110)
 
 DATA = "wall_intercom"
@@ -173,14 +175,15 @@ class Intercom:
 
     # ---------- playing ----------
     async def send(self, *, text: str = "", clip: str = "", targets: list[str] | None = None,
-                   voice: str = "spark", chime: bool = True, by: str = "") -> dict[str, Any]:
+                   voice: str = "spark", chime: bool = True, volume: int | None = LOUD,
+                   by: str = "") -> dict[str, Any]:
         rooms = {r["entity_id"]: r for r in self.rooms()}
         want = [t for t in (targets or [r for r, v in rooms.items() if v["available"]]) if t in rooms]
         if not want:
             raise HomeAssistantError("No speakers to play on")
         text = (text or "").strip()
         if clip:
-            p = self.path(clip)
+            p = await self.hass.async_add_executor_job(self.path, clip)
             if p is None:
                 raise HomeAssistantError("That recording has expired; record it again")
             url = self.url(clip, p.suffix[1:])
@@ -193,9 +196,10 @@ class Intercom:
             url = media.url if media.url.startswith("http") else f"{get_url(self.hass)}{media.url}"
         else:
             raise HomeAssistantError("Nothing to say")
-        await self.hass.services.async_call(
-            "music_assistant", "play_announcement",
-            {"entity_id": want, "url": url, "use_pre_announce": chime}, blocking=False)
+        data: dict[str, Any] = {"entity_id": want, "url": url, "use_pre_announce": chime}
+        if volume:   # Music Assistant sets each speaker to this for the message, then puts its volume back
+            data["announce_volume"] = volume
+        await self.hass.services.async_call("music_assistant", "play_announcement", data, blocking=False)
         item = {"at": time.time(), "text": text, "clip": bool(clip), "rooms": [rooms[t]["name"] for t in want], "by": by}
         self.recent = [item, *self.recent][:8]
         self.hass.bus.async_fire("wall_intercom_sent", item)
@@ -225,7 +229,7 @@ class ClipView(HomeAssistantView):
         self.ic = ic
 
     async def get(self, request: web.Request, name: str) -> web.StreamResponse:
-        p = self.ic.path(name.split(".", 1)[0])
+        p = await self.ic.hass.async_add_executor_job(self.ic.path, name.split(".", 1)[0])
         if p is None:
             return web.Response(status=404)
         return web.FileResponse(p, headers={"Content-Type": TYPES[p.suffix[1:]], "Cache-Control": "no-store"})
@@ -287,13 +291,15 @@ def async_setup_intercom(hass: HomeAssistant, domain: str) -> None:
         vol.Optional("targets"): [cv.entity_id],
         vol.Optional("voice", default="spark"): vol.In(list(VOICES)),
         vol.Optional("chime", default=True): bool,
+        vol.Optional("volume", default=LOUD): vol.Any(None, vol.All(int, vol.Range(min=1, max=100))),
     })
     @websocket_api.async_response
     async def ws_send(hass: HomeAssistant, conn: websocket_api.ActiveConnection, msg: dict) -> None:
         user = conn.user and conn.user.name or ""
         try:
             conn.send_result(msg["id"], await ic.send(text=msg["text"], clip=msg["clip"], targets=msg.get("targets"),
-                                                      voice=msg["voice"], chime=msg["chime"], by=user))
+                                                      voice=msg["voice"], chime=msg["chime"], volume=msg["volume"],
+                                                      by=user))
         except HomeAssistantError as err:
             conn.send_error(msg["id"], "send_failed", str(err))
 
@@ -307,7 +313,7 @@ def async_setup_intercom(hass: HomeAssistant, domain: str) -> None:
         elif not call.data.get("message"):
             raise HomeAssistantError("Give a message, or record: true")
         item = await ic.send(text=call.data.get("message", ""), clip=clip, targets=call.data.get("speakers"),
-                             voice=call.data["voice"], chime=True, by="voice")
+                             voice=call.data["voice"], chime=True, volume=call.data["volume"] or None, by="voice")
         return item if call.return_response else None
 
     hass.services.async_register(domain, "broadcast", broadcast, schema=vol.Schema({
@@ -317,4 +323,5 @@ def async_setup_intercom(hass: HomeAssistant, domain: str) -> None:
         vol.Optional("satellite", default=SATELLITE): cv.entity_id,
         vol.Optional("prompt", default="Go ahead."): cv.string,
         vol.Optional("voice", default="spark"): vol.In(list(VOICES)),
+        vol.Optional("volume", default=LOUD): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
     }), supports_response=SupportsResponse.OPTIONAL)

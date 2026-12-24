@@ -2,6 +2,7 @@
  * Engine: applies the chosen theme (CSS variables) to /family-wall* only; every other
  * dashboard keeps the normal Home Assistant look. Themes are data (see __init__.py):
  * adding one never needs a change here.
+ * On the wall a tap outside a text box takes its focus, so the on-screen keyboard hides.
  * Cards: wall-clock-card, wall-nav-card (opens the theme picker), wall-dinner-card,
  * wall-people-card.
  * The choice lives in two helpers, so every screen follows it and automations can set it.
@@ -305,6 +306,23 @@ function voiceBubble() {
   b.style.opacity = "1"; b.style.transform = "translate(-50%, 0)"; b.style.pointerEvents = "auto";
 }
 setInterval(voiceBubble, 250);
+
+/* ---------- on-screen keyboard ---------- */
+// Onboard (the Pi's keyboard) shows while a text box has focus and hides when it loses it, but a tap
+// on the page around it doesn't take focus away. So on the wall, a tap anywhere that isn't a text
+// box (or the button that sends it) lets go of the focused one, and the keyboard goes away.
+const TYPING = (el) => el && (el.isContentEditable || el.tagName === "TEXTAREA" ||
+  (el.tagName === "INPUT" && !/^(button|checkbox|radio|range|submit|reset|color|file|image)$/.test(el.type)));
+function deepFocus() { let a = document.activeElement; while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; }
+document.addEventListener("pointerdown", (e) => {
+  if (!isWall() || !location.pathname.startsWith(PATH)) return;
+  const f = deepFocus(); if (!TYPING(f)) return;
+  const path = e.composedPath();
+  if (path.includes(f) || path.some((n) => TYPING(n))) return;
+  // a button in the same form or card as the box (Add, Announce) still gets its click first
+  const card = path.find((n) => n instanceof HTMLElement && n.shadowRoot && n.shadowRoot.contains(f));
+  setTimeout(() => { if (deepFocus() === f) f.blur(); }, card ? 150 : 0);
+}, true);
 
 /* ---------- theme picker ---------- */
 function openPicker() {
