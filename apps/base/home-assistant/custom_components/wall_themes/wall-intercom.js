@@ -2,13 +2,14 @@
  * Say a message on the house speakers in the assistant's voice, or record one and play it in your
  * own. On the wall the Echo Dot is the microphone (intercom.py records an Assist turn on it); a
  * phone's browser records with its own microphone and uploads. Speakers are every Music Assistant
- * player; the picked ones are remembered on this screen. Music ducks and comes back (MA announcements).
+ * player; the picked ones are remembered on this screen. Music ducks and comes back (MA announcements),
+ * and each speaker plays the message at 90% then returns to its own volume (or "as they are").
  * Config (all optional): rooms: [{entity, name, icon}], the speakers it offers, named and in order (default:
  * every Music Assistant player); Everywhere = those that are on; quick: ["Dinner's ready", …]. */
 (() => {
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const QUICK = ["Dinner's ready!", "Time to leave", "Come downstairs, please", "Bedtime in 10 minutes", "Someone's at the door", "Time to get up!"];
-const KEY = "wall-intercom-rooms";
+const KEY = "wall-intercom-rooms", VKEY = "wall-intercom-volume";
 function ago(ts) {
   const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
   if (m < 1) return "just now"; if (m < 60) return `${m} min ago`;
@@ -64,7 +65,7 @@ class WallIntercom extends HTMLElement {
   getGridOptions() { return { columns: "full", rows: "auto" }; }
   connectedCallback() {
     if (!this.shadowRoot) {
-      this._mode = "say"; this._voice = "spark";
+      this._mode = "say"; this._voice = "spark"; this._loud = localStorage.getItem(VKEY) !== "asis";
       try { this._pick = JSON.parse(localStorage.getItem(KEY) || "null"); } catch { this._pick = null; }
       this.attachShadow({ mode: "open" }).innerHTML = `<style>${CSS}</style><div class="wrap"><h1>Intercom</h1><div class="cols"><div class="box main"></div><div><div class="box spk"></div><div class="box rec" style="margin-top:20px"><h2><ha-icon icon="mdi:history"></ha-icon>Sent</h2><div class="recent"></div></div></div></div></div>`;
       this.shadowRoot.addEventListener("click", (e) => this._click(e));
@@ -108,7 +109,10 @@ class WallIntercom extends HTMLElement {
     el.innerHTML = `<h2><ha-icon icon="mdi:speaker-multiple"></ha-icon>Play on</h2>
       <div class="chips"><button class="chip ${ch ? "" : "on"}" data-all><ha-icon icon="mdi:home-sound-out"></ha-icon>Everywhere</button>
       ${this._rooms.map((r) => `<button class="chip ${ch?.includes(r.entity_id) ? "on" : ""} ${r.available ? "" : "off"}" data-spk="${esc(r.entity_id)}"><ha-icon icon="${esc(r.icon)}"></ha-icon>${esc(r.name)}</button>`).join("")}</div>
-      <div class="none">${ch ? `${ch.length} speaker${ch.length > 1 ? "s" : ""}` : "Every speaker that's on"}. Music turns down for the message, then comes back.</div>`;
+      <div class="row" style="margin-top:4px"><span class="lbl">Volume</span>
+        <button class="chip ${this._loud ? "on" : ""}" data-loud="1"><ha-icon icon="mdi:volume-high"></ha-icon>Loud (90%)</button>
+        <button class="chip ${this._loud ? "" : "on"}" data-loud="0"><ha-icon icon="mdi:volume-medium"></ha-icon>As they are</button></div>
+      <div class="none" style="margin-top:12px">${ch ? `${ch.length} speaker${ch.length > 1 ? "s" : ""}` : "Every speaker that's on"}. ${this._loud ? "Each plays the message at 90%, then goes back to its own volume." : "Each plays the message at its own volume."} Music turns down for the message, then comes back.</div>`;
   }
   _toggle(e) {
     let ch = this._chosen() || [];
@@ -161,6 +165,7 @@ class WallIntercom extends HTMLElement {
     if (d.mode) { this._mode = d.mode; this._msg = ""; this._drawMain(); }
     else if (d.all !== undefined) { this._pick = null; localStorage.removeItem(KEY); this._drawSpk(); }
     else if (d.spk) this._toggle(d.spk);
+    else if (d.loud) { this._loud = d.loud === "1"; localStorage.setItem(VKEY, this._loud ? "loud" : "asis"); this._drawSpk(); }
     else if (d.quick) { this._text = d.quick; const t = this.shadowRoot.querySelector("textarea"); if (t) { t.value = d.quick; t.blur(); } this._sendable(); }
     else if (d.voice) { this._voice = d.voice; this._drawMain(); }
     else if (d.again !== undefined) { this._clip = null; this._msg = ""; this._drawMain(); }
@@ -205,7 +210,7 @@ class WallIntercom extends HTMLElement {
   async _send(kind) {
     if (this._busy) return;
     const all = this._rooms?.filter((r) => r.available).map((r) => r.entity_id);
-    const body = { targets: this._chosen() || all, voice: this._voice };
+    const body = { targets: this._chosen() || all, voice: this._voice, volume: this._loud ? 90 : null };
     if (kind === "text") body.text = (this._text || "").trim(); else body.clip = this._clip?.clip;
     if (!body.text && !body.clip) return;
     this._busy = true; this._sendable(); this._note(`<div class="none">Sending…</div>`);

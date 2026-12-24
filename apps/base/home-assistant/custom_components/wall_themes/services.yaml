@@ -45,6 +45,15 @@ broadcast:
       example: Go ahead.
       selector:
         text:
+    volume:
+      name: Volume
+      description: Volume (percent) every speaker plays the message at; each goes back to its own volume afterwards. 0 = leave each speaker as it is.
+      default: 90
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
     voice:
       name: Voice
       description: spark (the assistant's voice) or piper.
