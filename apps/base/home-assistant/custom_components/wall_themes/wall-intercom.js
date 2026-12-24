@@ -161,7 +161,7 @@ class WallIntercom extends HTMLElement {
     if (d.mode) { this._mode = d.mode; this._msg = ""; this._drawMain(); }
     else if (d.all !== undefined) { this._pick = null; localStorage.removeItem(KEY); this._drawSpk(); }
     else if (d.spk) this._toggle(d.spk);
-    else if (d.quick) { this._text = d.quick; const t = this.shadowRoot.querySelector("textarea"); if (t) t.value = d.quick; this._sendable(); }
+    else if (d.quick) { this._text = d.quick; const t = this.shadowRoot.querySelector("textarea"); if (t) { t.value = d.quick; t.blur(); } this._sendable(); }
     else if (d.voice) { this._voice = d.voice; this._drawMain(); }
     else if (d.again !== undefined) { this._clip = null; this._msg = ""; this._drawMain(); }
     else if (d.record === "dot") this._recordDot();
@@ -213,7 +213,7 @@ class WallIntercom extends HTMLElement {
       const item = await this._ws("send", body);
       this._recent = [item, ...(this._recent || [])].slice(0, 8);
       this._note(`<div class="ok">Announced on ${esc(item.rooms.length > 3 ? `${item.rooms.length} speakers` : item.rooms.join(", "))}.</div>`);
-      if (kind === "text") { this._text = ""; const t = this.shadowRoot.querySelector("textarea"); if (t) t.value = ""; }
+      if (kind === "text") { this._text = ""; const t = this.shadowRoot.querySelector("textarea"); if (t) { t.value = ""; t.blur(); } }   // blur: the keyboard goes away
       else { this._clip = null; this._drawMain(); }
       this._drawRecent();
     } catch (err) { this._note(`<div class="err">${esc(err.message || "Couldn't send")}</div>`); }

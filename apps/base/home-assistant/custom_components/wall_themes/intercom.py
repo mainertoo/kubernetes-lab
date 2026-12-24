@@ -180,7 +180,7 @@ class Intercom:
             raise HomeAssistantError("No speakers to play on")
         text = (text or "").strip()
         if clip:
-            p = self.path(clip)
+            p = await self.hass.async_add_executor_job(self.path, clip)
             if p is None:
                 raise HomeAssistantError("That recording has expired; record it again")
             url = self.url(clip, p.suffix[1:])
@@ -225,7 +225,7 @@ class ClipView(HomeAssistantView):
         self.ic = ic
 
     async def get(self, request: web.Request, name: str) -> web.StreamResponse:
-        p = self.ic.path(name.split(".", 1)[0])
+        p = await self.ic.hass.async_add_executor_job(self.ic.path, name.split(".", 1)[0])
         if p is None:
             return web.Response(status=404)
         return web.FileResponse(p, headers={"Content-Type": TYPES[p.suffix[1:]], "Cache-Control": "no-store"})
