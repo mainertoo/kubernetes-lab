@@ -252,13 +252,25 @@ function showBar() { CHROME.until = Date.now() + 30000; apply(); }
 // No right-click menu on the wall (outside text boxes); a long press on an empty spot (no card, button or
 // drawing under it) shows the HA bar, so it can be reached on Home too, which has no back button.
 const INTERACTIVE = new Set(["ha-card", "button", "a", "input", "textarea", "select", "canvas", "ha-textfield", "ha-icon-button", "mwc-button", "ha-button"]);
+const onWall = () => isWall() && location.pathname.startsWith(PATH);
+const isEmpty = (path) => !path.some((el) => el.localName && (INTERACTIVE.has(el.localName) || el.getAttribute?.("role") === "button"));
 window.addEventListener("contextmenu", (e) => {
-  if (!isWall() || !location.pathname.startsWith(PATH)) return;
+  if (!onWall()) return;
   const path = e.composedPath();
   if (path.some((el) => el.isContentEditable || ["INPUT", "TEXTAREA"].includes(el.tagName))) return;
   e.preventDefault();
-  if (!path.some((el) => el.localName && (INTERACTIVE.has(el.localName) || el.getAttribute?.("role") === "button"))) showBar();
+  if (isEmpty(path)) showBar();
 }, true);
+// The same hold without relying on the browser's long-press event: 1 s still on an empty spot.
+let HOLD = null;
+const endHold = () => { if (HOLD) clearTimeout(HOLD.timer); HOLD = null; };
+window.addEventListener("pointerdown", (e) => {
+  endHold();
+  if (!onWall() || !e.isPrimary || !isEmpty(e.composedPath())) return;
+  HOLD = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { HOLD = null; showBar(); }, 1000) };
+}, true);
+window.addEventListener("pointermove", (e) => { if (HOLD && Math.hypot(e.clientX - HOLD.x, e.clientY - HOLD.y) > 12) endHold(); }, true);
+for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, endHold, true);
 window.addEventListener("pointerdown", (e) => {                 // using the bar keeps it up
   if (isWall() && Date.now() < CHROME.until && (e.clientX < 260 || e.clientY < 64)) CHROME.until = Date.now() + 30000;
 }, { capture: true, passive: true });
