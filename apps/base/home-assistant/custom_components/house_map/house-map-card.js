@@ -9,7 +9,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const SWATCH = [["Warm", [255, 170, 90]], ["White", [255, 244, 229]], ["Red", [255, 50, 40]], ["Pink", [255, 70, 170]], ["Purple", [150, 70, 255]], ["Blue", [50, 110, 255]], ["Green", [60, 220, 100]]];
 
 class HouseMapCard extends HTMLElement {
-  setConfig(c) { this._c = { base: "/api/house_map/", idle_reset: 90, ...c }; this._img = {}; this._floor = 0; this._hold = {}; }
+  setConfig(c) { this._c = { base: "/api/house_map/", idle_reset: 90, ...c }; this._img = {}; this._floor = 0; this._hold = {}; this._dimHold = {}; }
   getCardSize() { return 12; }
   set hass(h) { const first = !this._h; this._h = h; if (first) this._load(); else this._sync(); }
   connectedCallback() { this._tick = setInterval(() => this._clock(), 5000); }
@@ -169,7 +169,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
 
   _light(e) {
     const s = this._s(e); if (!s) return ""; const a = s.attributes, on = s.state === "on", live = this._live(e) || s.state === "unknown", m = a.supported_color_modes || [];
-    const dim = m.some((x) => x !== "onoff"), col = m.some((x) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(x)), pct = on ? Math.round((a.brightness ?? 255) / 2.55) : 0;
+    const dim = m.some((x) => x !== "onoff"), col = m.some((x) => ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(x)), pct = on ? this._dimHeld(e, Math.round((a.brightness ?? 255) / 2.55)) : 0;
     return `<div class="row wrap ${live ? "" : "na"}"><span class="ic ${on ? "on" : ""}"><ha-icon icon="mdi:lightbulb"></ha-icon></span><span class="t">${esc(this._name(e))}<small>${!live ? "Offline" : on ? (dim ? pct + "%" : "On") : "Off"}</small></span><button class="btn ${on ? "on" : ""}" data-tog="${esc(e)}" aria-pressed="${on}" ${live ? "" : "disabled"}>${on ? "On" : "Off"}</button>` +
       (dim && live ? `<input type="range" min="1" max="100" value="${pct || 1}" data-dim="${esc(e)}" aria-label="Brightness, ${esc(this._name(e))}">` : "") +
       (col && live ? `<div class="sw">${SWATCH.map(([n, c], i) => `<button style="background:rgb(${c})" data-col="${esc(e)}" data-i="${i}" aria-label="${n}"></button>`).join("")}</div>` : "") + `</div>`;
@@ -237,10 +237,17 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     } else if (d.play) this._call("media_player.media_play_pause", { entity_id: d.play });
   }
   _scrolled(g) { return g.dy > 12 && g.dy > g.dx; }
+  // A dimmer that ramps (the Inovelli fan lights) reports its new level only once it gets there, ~5 s later. Show the
+  // level just set until the light reports one close to it, or for 10 s, so the panel doesn't snap back meanwhile.
+  _dimHeld(e, pct) {
+    const h = this._dimHold[e]; if (!h) return pct;
+    if (Date.now() > h.until || Math.abs(pct - h.pct) <= 3) { delete this._dimHold[e]; return pct; }
+    return h.pct;
+  }
   _slide(ev, done) {
     const i = ev.target, d = i.dataset; if (!d.dim && !d.vol) return; this._drag = !done; this._dragEl = i; this._bump(); if (!done) return;
     if (this._sl && this._sl.el === i && this._scrolled(this._sl)) { i.value = this._sl.v; return; }   // scrolled, not slid: send nothing
-    if (d.dim) this._call("light.turn_on", { entity_id: d.dim, brightness_pct: +i.value }); else this._call("media_player.volume_set", { entity_id: d.vol, volume_level: +i.value / 100 });
+    if (d.dim) { this._dimHold[d.dim] = { pct: +i.value, until: Date.now() + 10000 }; this._call("light.turn_on", { entity_id: d.dim, brightness_pct: +i.value }); } else this._call("media_player.volume_set", { entity_id: d.vol, volume_level: +i.value / 100 });
   }
 }
 if (!customElements.get("house-map-card")) customElements.define("house-map-card", HouseMapCard);
