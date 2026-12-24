@@ -32,6 +32,7 @@ configMapGenerator:
       - skylight_calendar.yaml=./packages/skylight_calendar.yaml
       - house_map.yaml=./packages/house_map.yaml
       - wall_themes.yaml=./packages/wall_themes.yaml
+      - wall_intercom.yaml=./packages/wall_intercom.yaml
       - chores_voice.yaml=./packages/chores_voice.yaml
       - doors_voice.yaml=./packages/doors_voice.yaml
       - snow_voice.yaml=./packages/snow_voice.yaml
@@ -77,6 +78,7 @@ configMapGenerator:
       - wall-fitness.js=./custom_components/wall_themes/wall-fitness.js
       - wall-whiteboard.js=./custom_components/wall_themes/wall-whiteboard.js
       - wall-news.js=./custom_components/wall_themes/wall-news.js
+      - wall-intercom.js=./custom_components/wall_themes/wall-intercom.js
       - clock.py=./custom_components/wall_themes/clock.py
       - music.py=./custom_components/wall_themes/music.py
       - snow.py=./custom_components/wall_themes/snow.py
@@ -85,6 +87,7 @@ configMapGenerator:
       - media_source.py=./custom_components/wall_themes/media_source.py
       - whiteboard.py=./custom_components/wall_themes/whiteboard.py
       - news.py=./custom_components/wall_themes/news.py
+      - intercom.py=./custom_components/wall_themes/intercom.py
       - theme-warm.json=./custom_components/wall_themes/theme-warm.json
       - theme-glass.json=./custom_components/wall_themes/theme-glass.json
       - theme-modern.json=./custom_components/wall_themes/theme-modern.json
