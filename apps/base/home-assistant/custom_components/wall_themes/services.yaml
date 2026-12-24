@@ -27,7 +27,7 @@ broadcast:
         boolean:
     speakers:
       name: Speakers
-      description: Music Assistant players to play on. All of them when left out.
+      description: Music Assistant players to play on. Left out = every one that is on, TVs and laptops included, so name them.
       selector:
         entity:
           integration: music_assistant

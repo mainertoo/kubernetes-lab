@@ -3,7 +3,8 @@
  * own. On the wall the Echo Dot is the microphone (intercom.py records an Assist turn on it); a
  * phone's browser records with its own microphone and uploads. Speakers are every Music Assistant
  * player; the picked ones are remembered on this screen. Music ducks and comes back (MA announcements).
- * Config (all optional): rooms: [{entity, name, icon}] to name and order speakers; quick: ["Dinner's ready", …]. */
+ * Config (all optional): rooms: [{entity, name, icon}], the speakers it offers, named and in order (default:
+ * every Music Assistant player); Everywhere = those that are on; quick: ["Dinner's ready", …]. */
 (() => {
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const QUICK = ["Dinner's ready!", "Time to leave", "Come downstairs, please", "Bedtime in 10 minutes", "Someone's at the door", "Time to get up!"];
@@ -82,12 +83,17 @@ class WallIntercom extends HTMLElement {
       const named = Object.fromEntries((this._c.rooms || []).map((x, i) => [x.entity, { ...x, i }]));
       this._rooms = r.rooms.map((x) => ({ ...x, name: named[x.entity_id]?.name || x.name, icon: named[x.entity_id]?.icon || "mdi:speaker", i: named[x.entity_id]?.i ?? 99 }))
         .sort((a, b) => a.i - b.i || a.name.localeCompare(b.name));
+      if (this._c.rooms?.length) this._rooms = this._rooms.filter((x) => x.i < 99);   // only the speakers the page names
       this._sat = r.satellite;
-      this._local = !!navigator.mediaDevices?.getUserMedia && window.isSecureContext &&
-        (await navigator.mediaDevices.enumerateDevices().catch(() => [])).some((d) => d.kind === "audioinput");
       this._recent = (await this._ws("recent")).recent;
     } catch (err) { this._fail = err.message || String(err); }
     this._draw();
+    // a phone's own microphone; the kiosk's Chromium never answers enumerateDevices, so don't wait on it
+    if (navigator.mediaDevices?.getUserMedia && window.isSecureContext) {
+      const devs = await Promise.race([navigator.mediaDevices.enumerateDevices().catch(() => []), new Promise((ok) => setTimeout(() => ok([]), 1500))]);
+      const local = devs.some((d) => d.kind === "audioinput");
+      if (local !== !!this._local) { this._local = local; if (this._mode === "rec") this._drawMain(); }
+    }
   }
 
   /* ---------- speakers ---------- */
@@ -198,7 +204,8 @@ class WallIntercom extends HTMLElement {
 
   async _send(kind) {
     if (this._busy) return;
-    const body = { targets: this._chosen() || undefined, voice: this._voice };
+    const all = this._rooms?.filter((r) => r.available).map((r) => r.entity_id);
+    const body = { targets: this._chosen() || all, voice: this._voice };
     if (kind === "text") body.text = (this._text || "").trim(); else body.clip = this._clip?.clip;
     if (!body.text && !body.clip) return;
     this._busy = true; this._sendable(); this._note(`<div class="none">Sending…</div>`);
