@@ -6,7 +6,7 @@
  * wall-people-card.
  * The choice lives in two helpers, so every screen follows it and automations can set it.
  * The wall screen itself (the non-admin "Family Wall" login) also gets: no HA header or sidebar on
- * any /family-wall page, a floating back button on every sub-page (hold it 1 s to show the HA bar
+ * any /family-wall page, a floating back button on every sub-page (hold it, or any empty spot, to show the HA bar
  * for 30 s), and no frosted-glass
  * blur (on the Pi's GPU it doubled frame times). localStorage "wall-screen" = "1"/"0" overrides. */
 const PATH = "/family-wall", THEME = "input_text.wall_theme", MODE = "input_select.wall_theme_mode", CACHE = "wall-themes-last";
@@ -229,8 +229,10 @@ function backButton(show) {
       timer = setTimeout(() => { held = true; timer = null; b.style.transform = "scale(1.12)"; }, 1000);
     });
     b.addEventListener("pointerleave", cancel); b.addEventListener("pointercancel", () => { cancel(); held = false; });
-    b.addEventListener("contextmenu", (e) => e.preventDefault());        // a long touch is a hold, not a menu
-    const reveal = () => { if (!held) return; held = false; CHROME.until = Date.now() + 30000; apply(); };
+    // On a touch screen Chromium turns a long press into a context menu (and may cancel the pointer before the
+    // 1 s timer): that event is the hold.
+    b.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); cancel(); held = true; reveal(); });
+    const reveal = () => { if (!held) return; held = false; showBar(); };
     b.addEventListener("pointerup", (e) => {
       e.stopPropagation(); cancel();
       if (held) setTimeout(reveal, 400);                                // a long press may send no click; wait out one that does
@@ -246,6 +248,17 @@ function backButton(show) {
   }
   b.style.display = "grid";
 }
+function showBar() { CHROME.until = Date.now() + 30000; apply(); }
+// No right-click menu on the wall (outside text boxes); a long press on an empty spot (no card, button or
+// drawing under it) shows the HA bar, so it can be reached on Home too, which has no back button.
+const INTERACTIVE = new Set(["ha-card", "button", "a", "input", "textarea", "select", "canvas", "ha-textfield", "ha-icon-button", "mwc-button", "ha-button"]);
+window.addEventListener("contextmenu", (e) => {
+  if (!isWall() || !location.pathname.startsWith(PATH)) return;
+  const path = e.composedPath();
+  if (path.some((el) => el.isContentEditable || ["INPUT", "TEXTAREA"].includes(el.tagName))) return;
+  e.preventDefault();
+  if (!path.some((el) => el.localName && (INTERACTIVE.has(el.localName) || el.getAttribute?.("role") === "button"))) showBar();
+}, true);
 window.addEventListener("pointerdown", (e) => {                 // using the bar keeps it up
   if (isWall() && Date.now() < CHROME.until && (e.clientX < 260 || e.clientY < 64)) CHROME.until = Date.now() + 30000;
 }, { capture: true, passive: true });

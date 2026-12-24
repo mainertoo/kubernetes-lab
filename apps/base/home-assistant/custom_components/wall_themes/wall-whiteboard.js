@@ -1,6 +1,8 @@
 /* wall-whiteboard — the family wall's Draw page (custom:wall-whiteboard-card).
  * Built for the Pi 5 screen: a canvas the size of the screen (not a fixed 3200 px square), a
- * low-latency 2D context, and every touch sample the screen reports (getCoalescedEvents).
+ * the live stroke drawn on a light overlay canvas and put on the board when the finger lifts (the
+ * desynchronized "low-latency" canvas made the pen crawl on the Pi; low_latency: true brings it back),
+ * and every touch sample the screen reports (getCoalescedEvents).
  * The board is a list of operations (strokes, text, clear), so undo, redo and zoom stay sharp;
  * it is saved on Home Assistant a moment after each change (whiteboard.py), and "Save" keeps
  * a copy in the history, which can be reopened, downloaded or deleted.
@@ -75,8 +77,8 @@ class WallWhiteboard extends HTMLElement {
       <div class="bar"></div><div class="status"></div></div>`;
     this.$wrap = r.querySelector(".wrap"); this.$bar = r.querySelector(".bar"); this.$status = r.querySelector(".status");
     this.$main = r.querySelector("canvas.main"); this.$over = r.querySelector("canvas.over");
-    // low-latency canvas (drawn without waiting for the page's compositor); low_latency: false turns it off
-    this.ctx = this.$main.getContext("2d", { alpha: false, desynchronized: this._c?.low_latency !== false });
+    // desynchronized ("low-latency") canvas only on request: on the Pi it made every pen segment slow to appear
+    this.ctx = this.$main.getContext("2d", { alpha: false, desynchronized: this._c?.low_latency === true });
     this.octx = this.$over.getContext("2d");
     this.scratch = document.createElement("canvas"); this.sctx = this.scratch.getContext("2d");
     this._bar();
@@ -255,14 +257,15 @@ class WallWhiteboard extends HTMLElement {
       if (Math.hypot(x - t.at[0], y - t.at[1]) < 24) { this._commitText(); this._openText(t.pt); }
     }
   }
-  /** Draw only the new part of the stroke: the pen and eraser straight onto the board, the highlighter on the overlay. */
+  /** Draw the stroke on the overlay: the highlighter in full each time (so it stays even), the pen and eraser only
+   *  their new segment. _push puts the finished stroke on the board. */
   _live(first) {
     const op = this.stroke, p = op.p, bg = this.dark ? BG.dark : BG.light;
     if (op.t === "marker") {
       const c = this.octx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.$over.width, this.$over.height);
       this._view(c); this._style(c, op, bg); this._path(c, p); this.$over.style.opacity = MARKER_ALPHA; return;
     }
-    const c = this.ctx; this._view(c); this._style(c, op, bg);
+    const c = this.octx; this.$over.style.opacity = 1; c.setTransform(1, 0, 0, 1, 0, 0); this._view(c); this._style(c, op, bg);
     if (first || p.length < 6) { this._path(c, p); this._lastMid = null; return; }
     const n = p.length, from = this._lastMid || [p[n - 6], p[n - 5]];
     const mid = [(p[n - 4] + p[n - 2]) / 2, (p[n - 3] + p[n - 1]) / 2];
