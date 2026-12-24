@@ -22,6 +22,11 @@
 #
 # Master Bedroom = the Sonos Move (2026-12-22), on Trusted Wi-Fi, not the main network
 # like the other Sonos; it may not group with them across the subnet.
+#
+# Family Wall = the wall screen's own speakers (Sendspin CLI on the Pi, 2026-12-23; quiet even at
+# maximum). Family Wall Voice = the Echo Dot running TECHO5 beside it (2026-12-24), the wall's
+# microphone; its built-in Sendspin player is the Music Assistant player, and its own ESPHome
+# media player (media_player.family_wall_voice_speaker) is kept out of Assist so voice finds one.
 # ─────────────────────────────────────────────────────────────────────────────
 
 input_select:
@@ -36,6 +41,8 @@ input_select:
       - Master Bedroom
       - Master Bathroom
       - Main Bathroom
+      - Family Wall
+      - Family Wall Voice
 
 script:
   music_quick_play:
@@ -63,6 +70,8 @@ script:
         Master Bedroom: media_player.master_bedroom
         Master Bathroom: media_player.master_bathroom
         Main Bathroom: media_player.main_bathroom
+        Family Wall: media_player.family_wall
+        Family Wall Voice: media_player.family_wall_voice
       target_player: "{{ rooms.get(states('input_select.music_room')) }}"
     sequence:
       - if: "{{ target_player is none }}"

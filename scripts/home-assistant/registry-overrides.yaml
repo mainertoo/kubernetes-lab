@@ -80,6 +80,9 @@ devices:
     mac: "48:a6:b8:e6:96:90"
     area: master_bedroom
     name_by_user: Sonos Move
+  - comment: Family Wall Voice — Echo Dot 2nd gen running TECHO5 beside the wall screen, its microphone (2026-12-24)
+    mac: "34:d2:70:4a:48:dd"
+    area: kitchen
 
 # ── Sliding door locks ───────────────────────────────────────────────────────
 # ⚠️ Names are place-based, never numbered: Assist drops a trailing number and
@@ -92,6 +95,13 @@ entities:
   # device's area to Master Bedroom by hand.
   media_player.master_bedroom:
     expose: true
+  # Family Wall Voice (Echo Dot, TECHO5): Music Assistant's Sendspin player answers to voice;
+  # the Dot's own ESPHome media player is kept out so "play … on Family Wall Voice" finds one.
+  # Like the Sonos Move's, the MA device has no MAC: after a re-add set its area to Kitchen by hand.
+  media_player.family_wall_voice:
+    expose: true
+  media_player.family_wall_voice_speaker:
+    expose: false
   # ── Voice agent + Skylight apps (2026-12-18) ───────────────────────────────
   # One owner per job, so a spoken request has exactly one exposed target
   # (docs/skylight-calendar-plan.md, Revision 3 → app roles):
