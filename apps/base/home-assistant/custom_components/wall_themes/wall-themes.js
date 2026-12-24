@@ -7,8 +7,8 @@
  * The choice lives in two helpers, so every screen follows it and automations can set it.
  * The wall screen itself (the non-admin "Family Wall" login) also gets: no HA header or sidebar on
  * any /family-wall page, a floating back button on every sub-page (hold it, or any empty spot, to show the HA bar
- * for 30 s), and no frosted-glass
- * blur (on the Pi's GPU it doubled frame times). localStorage "wall-screen" = "1"/"0" overrides. */
+ * for 30 s), no frosted-glass blur (on the Pi's GPU it doubled frame times), and a bubble showing what the
+ * wall's voice satellite heard and answered. localStorage "wall-screen" = "1"/"0" overrides. */
 const PATH = "/family-wall", THEME = "input_text.wall_theme", MODE = "input_select.wall_theme_mode", CACHE = "wall-themes-last";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const getHass = () => document.querySelector("home-assistant")?.hass;
@@ -262,6 +262,48 @@ window.addEventListener("contextmenu", (e) => {
 window.addEventListener("pointerdown", (e) => {                 // using the bar keeps it up
   if (isWall() && Date.now() < CHROME.until && (e.clientX < 260 || e.clientY < 64)) CHROME.until = Date.now() + 30000;
 }, { capture: true, passive: true });
+
+/* ---------- the wall's voice: what it heard and what it said ----------
+ * The wall's microphone is a TECHO5 satellite (an Echo Dot). While it is busy, a bubble at the bottom of every
+ * wall page shows "Listening…", then the words it heard, then the reply, and fades a few seconds after it goes
+ * idle (longer for a longer reply). Tap it to close it. The text comes from the satellite's own "last heard" and
+ * "last reply" sensors, counted only once they change after the turn began, so an old answer is never shown. */
+const VOICE = { sat: "assist_satellite.family_wall_voice_assist_satellite", heard: "sensor.family_wall_voice_last_heard", reply: "sensor.family_wall_voice_last_reply" };
+const BUBBLE = { turn: 0, idleAt: 0, closed: 0, last: "" };
+const fresh = (s) => (s && s.state && !["unknown", "unavailable"].includes(s.state) && Date.parse(s.last_updated) >= BUBBLE.turn ? s.state.trim() : "");
+function voiceBubble() {
+  const st = getHass()?.states, sat = st?.[VOICE.sat]?.state;
+  let b = document.getElementById("wall-voice");
+  const hide = () => { if (b && b.style.opacity !== "0") { b.style.opacity = "0"; b.style.transform = "translate(-50%, 12px)"; b.style.pointerEvents = "none"; } };
+  if (!st || !sat || !isWall() || !location.pathname.startsWith(PATH)) return hide();
+  const busy = ["listening", "processing", "responding"].includes(sat);
+  if (busy && BUBBLE.last !== "listening" && sat === "listening") BUBBLE.turn = Date.now() - 1500;   // a new turn (follow-ups too)
+  if (busy) BUBBLE.idleAt = 0; else if (BUBBLE.last && BUBBLE.last !== sat && !BUBBLE.idleAt) BUBBLE.idleAt = Date.now();
+  BUBBLE.last = sat;
+  if (!BUBBLE.turn || BUBBLE.closed > BUBBLE.turn) return hide();
+  const heard = fresh(st[VOICE.heard]), reply = fresh(st[VOICE.reply]);
+  const linger = 5000 + Math.min(15000, reply.split(/\s+/).length * 250);
+  if (!busy && (!BUBBLE.idleAt || Date.now() - BUBBLE.idleAt > linger || (!heard && !reply))) return hide();
+  if (!b) {
+    b = Object.assign(document.createElement("div"), { id: "wall-voice" });
+    b.setAttribute("role", "status"); b.setAttribute("aria-live", "polite");
+    Object.assign(b.style, { position: "fixed", left: "50%", bottom: "28px", transform: "translate(-50%, 12px)", zIndex: 950, maxWidth: "min(1100px, 70vw)",
+      minWidth: "320px", padding: "18px 26px", borderRadius: "26px", color: "#fff", background: "rgba(20, 24, 36, 0.86)", boxShadow: "0 8px 28px rgba(0, 0, 0, 0.35)",
+      font: "500 22px/1.35 var(--wt-font, Roboto, sans-serif)", opacity: "0", transition: "opacity .25s, transform .25s", pointerEvents: "none" });
+    b.addEventListener("click", () => { BUBBLE.closed = Date.now(); hide(); });
+    document.head.append(Object.assign(document.createElement("style"), { textContent:
+      "#wall-voice .who{font-size:15px;letter-spacing:.06em;text-transform:uppercase;opacity:.6;margin-bottom:4px}#wall-voice .you{opacity:.8;font-style:italic}" +
+      "#wall-voice .ans{font-size:26px;margin-top:10px}#wall-voice .dots::after{content:'';animation:wall-voice-dots 1.2s steps(4) infinite}" +
+      "@keyframes wall-voice-dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}" }));
+    document.body.append(b);
+  }
+  const html = sat === "listening" ? `<div class="dots">Listening</div>`
+    : `<div class="who">You said</div><div class="you">${heard ? "\u201c" + esc(heard) + "\u201d" : "\u2026"}</div>` +
+      (reply ? `<div class="ans">${esc(reply)}</div>` : busy ? `<div class="ans dots">Thinking</div>` : "");
+  if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }
+  b.style.opacity = "1"; b.style.transform = "translate(-50%, 0)"; b.style.pointerEvents = "auto";
+}
+setInterval(voiceBubble, 250);
 
 /* ---------- theme picker ---------- */
 function openPicker() {
