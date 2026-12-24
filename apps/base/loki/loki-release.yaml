@@ -14,7 +14,7 @@ spec:
         kind: HelmRepository
         name: grafana-charts
         namespace: loki
-      version: 7.7.0
+      version: 7.8.0
 
   install:
     remediation:
