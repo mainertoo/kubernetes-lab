@@ -82,6 +82,24 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     this.$.root.addEventListener("click", (e) => this._click(e));
     this.$.panel.addEventListener("input", (e) => this._slide(e, false));
     this.$.panel.addEventListener("change", (e) => this._slide(e, true));
+    // A finger that lands on a slider jumps it to that spot; if the gesture then scrolls the panel it is not a slide.
+    // Note where it started, and always let the panel update again once the finger is up or the browser took over.
+    this.$.panel.addEventListener("pointerdown", (e) => {
+      const i = e.composedPath()[0];
+      this._sl = i?.type === "range" ? { el: i, x: e.clientX, y: e.clientY, v: i.defaultValue, dx: 0, dy: 0 } : null;
+    }, true);
+    this.$.panel.addEventListener("pointermove", (e) => {
+      const g = this._sl; if (!g) return; g.dx = Math.max(g.dx, Math.abs(e.clientX - g.x)); g.dy = Math.max(g.dy, Math.abs(e.clientY - g.y));
+    }, true);
+    const lift = () => setTimeout(() => {
+      const g = this._sl; this._sl = null;
+      if (g && this._scrolled(g)) g.el.value = g.v;                     // a scroll that started on a slider: put it back
+      if (this._drag) {                                                  // the slide never finished: nothing was sent, so show the real level
+        this._drag = false; if (this._dragEl) this._dragEl.value = this._dragEl.defaultValue;
+        if (this._room || this._view) this._panel();
+      }
+    }, 0);
+    for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, lift, true);
     new ResizeObserver(() => this._fit()).observe(this.$.root);
     this._clock();
   }
@@ -218,8 +236,10 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
       clearTimeout(this._ct); this._ct = setTimeout(() => { this._call("climate.set_temperature", { entity_id: e, temperature: v }); setTimeout(() => { delete this._hold[e]; if (this._room || this._view) this._panel(); }, 4000); }, 900);
     } else if (d.play) this._call("media_player.media_play_pause", { entity_id: d.play });
   }
+  _scrolled(g) { return g.dy > 12 && g.dy > g.dx; }
   _slide(ev, done) {
-    const i = ev.target, d = i.dataset; if (!d.dim && !d.vol) return; this._drag = !done; this._bump(); if (!done) return;
+    const i = ev.target, d = i.dataset; if (!d.dim && !d.vol) return; this._drag = !done; this._dragEl = i; this._bump(); if (!done) return;
+    if (this._sl && this._sl.el === i && this._scrolled(this._sl)) { i.value = this._sl.v; return; }   // scrolled, not slid: send nothing
     if (d.dim) this._call("light.turn_on", { entity_id: d.dim, brightness_pct: +i.value }); else this._call("media_player.volume_set", { entity_id: d.vol, volume_level: +i.value / 100 });
   }
 }
