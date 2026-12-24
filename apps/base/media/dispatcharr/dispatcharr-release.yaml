@@ -30,7 +30,7 @@ spec:
           main:
             image:
               repository: ghcr.io/dispatcharr/dispatcharr
-              tag: 0.35.0
+              tag: 0.35.1
               pullPolicy: IfNotPresent
             # Request only, no limit: sized to the 7-day average so the scheduler
             # counts what this pod really uses (avg 1.7G, peak 1.9G).
