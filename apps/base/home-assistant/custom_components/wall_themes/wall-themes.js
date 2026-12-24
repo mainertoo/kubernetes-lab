@@ -276,6 +276,7 @@ function voiceBubble() {
   let b = document.getElementById("wall-voice");
   const hide = () => { if (b && b.style.opacity !== "0") { b.style.opacity = "0"; b.style.transform = "translate(-50%, 12px)"; b.style.pointerEvents = "none"; } };
   if (!st || !sat || !isWall() || !location.pathname.startsWith(PATH)) return hide();
+  if (window.wallVoiceQuiet > Date.now()) { BUBBLE.last = sat; BUBBLE.closed = BUBBLE.turn = Date.now(); return hide(); }   // the Intercom page is recording on the satellite
   const busy = ["listening", "processing", "responding"].includes(sat);
   if (busy && BUBBLE.last !== "listening" && sat === "listening") BUBBLE.turn = Date.now() - 1500;   // a new turn (follow-ups too)
   if (busy) BUBBLE.idleAt = 0; else if (BUBBLE.last && BUBBLE.last !== sat && !BUBBLE.idleAt) BUBBLE.idleAt = Date.now();

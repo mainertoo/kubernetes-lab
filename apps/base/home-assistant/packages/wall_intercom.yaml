@@ -1,0 +1,100 @@
+# wall_intercom.yaml — HA package: the intercom by voice ("broadcast dinner is ready").
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# All playing goes through wall_themes.broadcast (custom_components/wall_themes/intercom.py),
+# the same as the wall's Intercom page: Music Assistant announcements, chime first, music ducks
+# and comes back.
+#   "broadcast <message>" / "announce <message>" / "tell everyone <message>"
+#       speaks the words in the assistant's voice.
+#   "broadcast" / "make an announcement" / "start the intercom"
+#       the Dot says "Go ahead", records, and plays the recording in the speaker's own voice.
+# By voice it plays on every speaker except the wall's own two (the person is standing there).
+# The recording has to wait for the voice turn that asked for it to end, so the sentence
+# trigger only starts a script (script.turn_on does not wait for it).
+# intercom_announce is the same as the first, as a tool for the assistant, so freer phrasing
+# ("let the kids know dinner's ready") works too; exposure in registry-overrides.yaml.
+# ─────────────────────────────────────────────────────────────────────────────
+script:
+  intercom_announce:
+    alias: Announce on the house speakers
+    description: >-
+      Says a message out loud on every speaker in the house, like an intercom. Use it when the
+      user asks to announce, broadcast or tell everyone (or the kids, or the house) something.
+      Pass the message as it should be heard, in the first person of the person asking, short.
+    icon: mdi:bullhorn
+    mode: queued
+    max: 3
+    fields:
+      message:
+        description: What to say, for example "Dinner is ready".
+        required: true
+        example: Dinner is ready
+        selector:
+          text:
+    sequence:
+      - action: wall_themes.broadcast
+        data:
+          message: "{{ message }}"
+          speakers: "{{ intercom_speakers }}"
+    variables:
+      intercom_speakers: &speakers >-
+        {{ integration_entities('music_assistant') | select('match', 'media_player\.')
+           | reject('in', ['media_player.family_wall', 'media_player.family_wall_voice'])
+           | reject('is_state', ['unavailable', 'unknown']) | list }}
+
+  intercom_record_broadcast:
+    alias: Intercom — record on the Dot and play it everywhere
+    icon: mdi:microphone-message
+    mode: single
+    sequence:
+      - wait_template: "{{ is_state('assist_satellite.family_wall_voice_assist_satellite', 'idle') }}"
+        timeout: 30
+        continue_on_timeout: false
+      - delay: 1
+      - action: wall_themes.broadcast
+        data:
+          record: true
+          prompt: Go ahead.
+          speakers: "{{ intercom_speakers }}"
+    variables:
+      intercom_speakers: *speakers
+
+automation:
+  - id: wall_intercom_voice_message
+    alias: Intercom — broadcast a message by voice
+    description: >-
+      "Broadcast dinner is ready" speaks the words on every speaker except the wall's own.
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: conversation
+        command:
+          - "(broadcast|announce) {message}"
+          - "tell (everyone|everybody|the house) [that] {message}"
+    actions:
+      - action: script.intercom_announce
+        data:
+          message: "{{ trigger.slots.message }}"
+      - set_conversation_response: Announced.
+
+  - id: wall_intercom_voice_record
+    alias: Intercom — record a message by voice
+    description: >-
+      "Broadcast" on its own: after this turn the Dot says "Go ahead", records, and plays the
+      recording on every speaker except the wall's own.
+    mode: single
+    triggers:
+      - trigger: conversation
+        command:
+          - "broadcast"
+          - "make [an] announcement"
+          - "(start|open) [the] intercom"
+    actions:
+      - action: script.turn_on
+        target:
+          entity_id: script.intercom_record_broadcast
+      - set_conversation_response: Okay.

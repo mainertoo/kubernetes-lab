@@ -9,3 +9,46 @@ snow_report:
       example: Mammoth
       selector:
         text:
+broadcast:
+  name: Broadcast
+  description: Say a message on the house speakers (every Music Assistant player unless speakers are given), or record one on the wall's voice satellite and play that.
+  fields:
+    message:
+      name: Message
+      description: What to say. Leave out with record.
+      example: Dinner is ready
+      selector:
+        text:
+    record:
+      name: Record
+      description: Open the satellite's microphone and play what is said, in the speaker's own voice.
+      default: false
+      selector:
+        boolean:
+    speakers:
+      name: Speakers
+      description: Music Assistant players to play on. All of them when left out.
+      selector:
+        entity:
+          integration: music_assistant
+          domain: media_player
+          multiple: true
+    satellite:
+      name: Satellite
+      description: The TECHO5 voice satellite to record on.
+      selector:
+        entity:
+          domain: assist_satellite
+    prompt:
+      name: Prompt
+      description: What the satellite says before it records.
+      example: Go ahead.
+      selector:
+        text:
+    voice:
+      name: Voice
+      description: spark (the assistant's voice) or piper.
+      default: spark
+      selector:
+        select:
+          options: [spark, piper]
