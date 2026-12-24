@@ -12,7 +12,8 @@
 #       speaks the words in the assistant's voice.
 #   "broadcast" / "make an announcement" / "start the intercom"
 #       the Dot says "Go ahead", records, and plays the recording in the speaker's own voice.
-# By voice it plays on every speaker except the wall's own two (the person is standing there).
+# By voice it plays on the house speakers listed below, not the wall's own two (the person is
+# standing there) and never TVs or laptops, which Music Assistant also lists.
 # The recording has to wait for the voice turn that asked for it to end, so the sentence
 # trigger only starts a script (script.turn_on does not wait for it).
 # intercom_announce is the same as the first, as a tool for the assistant, so freer phrasing
@@ -41,9 +42,11 @@ script:
           message: "{{ message }}"
           speakers: "{{ intercom_speakers }}"
     variables:
+      # the house speakers (the Music page's list without the wall's own two); never TVs or laptops
       intercom_speakers: &speakers >-
-        {{ integration_entities('music_assistant') | select('match', 'media_player\.')
-           | reject('in', ['media_player.family_wall', 'media_player.family_wall_voice'])
+        {{ ['media_player.kitchen_kitchen', 'media_player.living_room_living_room',
+            'media_player.family_room_entertainment_room', 'media_player.family_room_sonos_arc',
+            'media_player.master_bedroom', 'media_player.master_bathroom', 'media_player.main_bathroom']
            | reject('is_state', ['unavailable', 'unknown']) | list }}
 
   intercom_record_broadcast:
