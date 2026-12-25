@@ -1,5 +1,6 @@
 /* wall-games — the family wall's Games page (custom:wall-games-card).
- * A menu of simple touch games: Wordle (daily, practice or 2 players), Sudoku, Tic-tac-toe, Crossword, Word finder and Rare Finds.
+ * A menu of simple touch games: Wordle (daily, practice or 2 players), Sudoku, Tic-tac-toe, Crossword, Word finder,
+ * Rare Finds, Mastermind and Battleship (both against the wall or 2 players).
  * Rare Finds is our own take on rarity trivia like Krillion, with its own questions.
  * Everything runs in the page: puzzles are generated here (Sudoku with one solution, crosswords
  * laid out from the clue list below), games in progress are kept in this browser's localStorage.
@@ -100,6 +101,8 @@ const GAMES = [
   { id: "cross", name: "Crossword", icon: "mdi:checkerboard", color: "#8b5cf6", blurb: "A new mini crossword every time" },
   { id: "search", name: "Word finder", icon: "mdi:text-search", color: "#E2A03F", blurb: "Find the hidden words in the letters" },
   { id: "rare", name: "Rare Finds", icon: "mdi:diamond-stone", color: "#0ea5e9", blurb: "Name things on a timer; rarer right answers score more" },
+  { id: "mm", name: "Mastermind", icon: "mdi:circle-multiple", color: "#ec4899", blurb: "Crack the secret color code in ten tries" },
+  { id: "bs", name: "Battleship", icon: "mdi:ferry", color: "#0f766e", blurb: "Sink the fleet, against the wall or a friend" },
 ];
 
 const CSS = `
@@ -194,6 +197,18 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .k.mic{min-width:90px;background:color-mix(in srgb, var(--wt-accent, #3b82f6) 30%, var(--wt-column, #e5e7eb))}.k.mic ha-icon{--mdc-icon-size:30px}
 .k.mic.on{background:#ef4444;color:#fff;animation:pulse 1s infinite}@keyframes pulse{50%{filter:brightness(1.3)}}
 .hint{align-self:center;font-size:17px;opacity:.6;margin-left:10px}
+.mboard{display:flex;flex-direction:column;gap:6px}
+.mrow{display:flex;align-items:center;gap:10px;padding:5px 12px;border-radius:14px}.mrow.cur{background:var(--wt-column, #eef0f3)}
+.mrow b{width:26px;opacity:.5;font-size:16px}
+.mp{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--wt-card, #fff);box-shadow:inset 0 2px 6px rgba(0,0,0,.35);color:var(--wt-text);font-size:22px}
+.mp.e{background:var(--wt-track, #d1d5db);opacity:.55}.mp.big{width:86px;height:86px;box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.mpad{display:grid;grid-template-columns:repeat(3,86px);gap:16px}
+.mfb{display:grid;grid-template-columns:repeat(2,18px);gap:4px;margin-left:10px}.mfb i{width:18px;height:18px;border-radius:50%;background:var(--wt-track, #d1d5db);opacity:.4}
+.mfb i.b{background:#fff;opacity:1;box-shadow:0 0 0 2px #111 inset}.mfb i.w{background:transparent;opacity:1;box-shadow:0 0 0 3px #e5e7eb inset}
+.bg{display:grid;gap:3px;padding:8px;border-radius:14px;background:#0c4a6e}
+.bc{border-radius:5px;background:#0369a1;display:grid;place-items:center;font-weight:800;color:#fff}
+.bc.aim:active{background:#facc15}.bc.ship{background:#94a3b8}.bc.miss{background:#075985;color:#bae6fd}.bc.hit{background:#f97316}.bc.sunk{background:#b91c1c}
+.bh{font-size:22px;font-weight:800}.bcover{padding-top:120px}
 .side{display:flex;flex-direction:column;gap:18px;width:440px}
 `;
 
@@ -489,9 +504,12 @@ class Crossword {
     else return;
     this.save(); this.draw();
   }
-  voice(text) {   // the whole answer for the highlighted clue
-    const p = this.words[this.cur], cs = this.cells(p), w = text.toUpperCase().replace(/[^A-Z]/g, "");
-    if (w.length !== cs.length) { this.card.msg(`Heard "${text}": ${p.n} ${p.d} needs ${cs.length} letters`); return; }
+  voice(text) {   // the answer to any clue fills that clue; otherwise it goes in the highlighted one if it fits
+    const heard = text.toUpperCase().replace(/[^A-Z ]/g, " ").trim(), w = heard.replace(/ /g, "");
+    const hit = this.words.findIndex((q) => q.w === w || heard.split(/\s+/).includes(q.w));
+    if (hit >= 0) { this.cur = hit; this.pos = 0; for (const ch of this.words[hit].w) this.key(ch); return; }
+    const p = this.words[this.cur], cs = this.cells(p);
+    if (w.length !== cs.length) { this.card.msg(`Heard "${heard.toLowerCase()}": not an answer here, and ${p.n} ${p.d} needs ${cs.length} letters`); return; }
     this.pos = 0; for (const ch of w) this.key(ch);
   }
   key(k) {
@@ -751,7 +769,182 @@ class RareFinds {
   }
 }
 
-const MAKERS = { wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds };
+/* ───────── Mastermind ───────── */
+const MM_COLORS = ["#ef4444", "#3b82f6", "#22c55e", "#facc15", "#a855f7", "#f97316"], MM_N = 4, MM_TRIES = 10;
+class Mastermind {
+  constructor(card) { this.card = card; const s = store.get("mm", null); if (s?.code) Object.assign(this, s); else this.fresh(false); }
+  fresh(two) { Object.assign(this, { two, setting: two, code: two ? [] : Array.from({ length: MM_N }, () => rnd(6)), rows: [], cur: [], done: false }); this.save(); }
+  save() { const { two, setting, code, rows, cur, done } = this; store.set("mm", { two, setting, code, rows, cur, done }); }
+  acts() { return [{ id: "one", label: "vs Wall", on: !this.two }, { id: "two", label: "2 players", on: this.two }]; }
+  act(id) { this.fresh(id === "two"); this.card.acts(); this.draw(); }
+  score(g) {
+    let black = 0; const a = [0, 0, 0, 0, 0, 0], b = [0, 0, 0, 0, 0, 0];
+    g.forEach((v, i) => { if (v === this.code[i]) black++; else { a[v]++; b[this.code[i]]++; } });
+    return { black, white: a.reduce((t, n, i) => t + Math.min(n, b[i]), 0) };
+  }
+  peg(v, hide) { return `<span class="mp ${v === undefined ? "e" : ""}" style="${v !== undefined && !hide ? `background:${MM_COLORS[v]}` : ""}">${v !== undefined && hide ? "●" : ""}</span>`; }
+  pad() {
+    return `<div class="mpad">${MM_COLORS.map((c, i) => `<button class="mp big" data-c="${i}" style="background:${c}"></button>`).join("")}</div>
+      <div class="kr"><button class="k w" data-k="BACK">⌫</button><button class="k w" data-k="ENTER">Enter</button></div>`;
+  }
+  draw() {
+    if (this.setting) {
+      this.card.stage(`<div class="col"><div class="big">Player 1: pick a secret code</div><div class="info">Player 2, look away! Colors can repeat.</div>
+        <div class="mrow cur">${[0, 1, 2, 3].map((i) => this.peg(this.cur[i], true)).join("")}</div>${this.pad()}</div>`);
+      this.card.msg("2 players"); return;
+    }
+    let rows = "";
+    for (let r = 0; r < MM_TRIES; r++) {
+      const g = this.rows[r], live = r === this.rows.length && !this.done, s = g ? this.score(g) : null;
+      const fb = s ? [...Array(s.black).fill("b"), ...Array(s.white).fill("w"), ...Array(MM_N - s.black - s.white).fill("")] : ["", "", "", ""];
+      rows += `<div class="mrow ${live ? "cur" : ""}"><b>${r + 1}</b>${[0, 1, 2, 3].map((i) => this.peg(g ? g[i] : live ? this.cur[i] : undefined)).join("")}<span class="mfb">${fb.map((f) => `<i class="${f}"></i>`).join("")}</span></div>`;
+    }
+    this.card.stage(`<div class="mboard">${rows}</div><div class="col">
+      ${this.done ? `<div class="big">${this.rows.at(-1)?.every((v, i) => v === this.code[i]) ? `🎉 Cracked in ${this.rows.length}!` : "Out of tries"}</div><div class="mrow">${this.code.map((v) => this.peg(v)).join("")}</div><button class="pill on" data-again="1">Play again</button>`
+        : `${this.pad()}<div class="info">Pick 4 colors, then Enter. <b style="color:#111;background:#fff;padding:0 6px;border-radius:6px">●</b> right color, right spot. <b>○</b> right color, wrong spot.</div>`}</div>`);
+    this.card.msg(this.done ? (this.two ? "2 players" : "vs Wall") : `${this.two ? "Player 2" : "Crack the code"} · try ${this.rows.length + 1} of ${MM_TRIES}`);
+  }
+  key(k) {
+    if (this.done) return;
+    if (k === "BACK") this.cur.pop();
+    else if (k === "ENTER") {
+      if (this.cur.length < MM_N) { this.card.msg("Pick 4 colors first"); return; }
+      if (this.setting) { Object.assign(this, { code: this.cur, cur: [], setting: false }); }
+      else {
+        this.rows.push(this.cur); this.cur = [];
+        if (this.score(this.rows.at(-1)).black === MM_N || this.rows.length === MM_TRIES) this.done = true;
+      }
+    } else return;
+    this.save(); this.draw();
+  }
+  click(e) {
+    if (e.target.closest("[data-again]")) return this.act(this.two ? "two" : "one");
+    const c = e.target.closest("[data-c]");
+    if (c && !this.done && this.cur.length < MM_N) { this.cur.push(+c.dataset.c); this.save(); this.draw(); return; }
+    const k = e.target.closest("[data-k]"); if (k) this.key(k.dataset.k);
+  }
+}
+
+/* ───────── Battleship ───────── */
+const FLEET = [5, 4, 3, 3, 2], FLEET_NAMES = ["Carrier", "Battleship", "Cruiser", "Submarine", "Destroyer"];
+function randomFleet() {
+  for (;;) {
+    const g = Array(100).fill(-1), ships = []; let ok = true;
+    for (const [si, len] of FLEET.entries()) {
+      let placed = false;
+      for (let t = 0; t < 300 && !placed; t++) {
+        const h = rnd(2), r = rnd(h ? 10 : 11 - len), c = rnd(h ? 11 - len : 10);
+        const cells = Array.from({ length: len }, (_, k) => (h ? r * 10 + c + k : (r + k) * 10 + c));
+        if (cells.every((i) => g[i] < 0)) { cells.forEach((i) => { g[i] = si; }); ships.push(cells); placed = true; }
+      }
+      if (!placed) { ok = false; break; }
+    }
+    if (ok) return { g, ships, shots: Array(100).fill(0) };   // shots: 0 not fired, 1 miss, 2 hit
+  }
+}
+class Battleship {
+  constructor(card) {
+    this.card = card; const s = store.get("bs", null); if (s?.boards) Object.assign(this, s); else this.fresh(false);
+    if (this.phase === "shot") Object.assign(this, { who: 1 - this.who, phase: "cover" });   // left during a hand-over
+    if (!this.two && this.phase === "play" && this.turn === 1 && this.winner < 0) this.wallTurn("");   // left while the wall was aiming
+  }
+  wallTurn(res) {
+    this.timer = setTimeout(() => {
+      const r2 = this.fire(0, this.aim());
+      if (this.allSunk(0)) this.winner = 1;
+      this.turn = 0; this.note = `${res ? `You: ${res} · ` : ""}The wall: ${r2}`; this.save(); this.draw();
+    }, 900);
+  }
+  fresh(two) { Object.assign(this, { two, boards: [randomFleet(), randomFleet()], phase: "setup", who: 0, turn: 0, note: "", winner: -1 }); this.save(); }
+  save() { const { two, boards, phase, who, turn, note, winner } = this; store.set("bs", { two, boards, phase, who, turn, note, winner }); }
+  destroy() { clearTimeout(this.timer); }
+  acts() { return [{ id: "one", label: "vs Wall", on: !this.two }, { id: "two", label: "2 players", on: this.two }]; }
+  act(id) { this.destroy(); this.fresh(id === "two"); this.card.acts(); this.draw(); }
+  name(p) { return this.two ? `Player ${p + 1}` : p ? "The wall" : "You"; }
+  sunk(p, si) { const b = this.boards[p]; return b.ships[si].every((i) => b.shots[i] === 2); }
+  allSunk(p) { return this.boards[p].ships.every((_, si) => this.sunk(p, si)); }
+  grid(p, mine, active, size) {   // mine: show the ships (own fleet); active: tap to fire
+    const b = this.boards[p];
+    let h = "";
+    for (let i = 0; i < 100; i++) {
+      const s = b.shots[i], ship = b.g[i], sunk = ship >= 0 && s === 2 && this.sunk(p, ship);
+      const cls = ["bc", mine && ship >= 0 ? "ship" : "", s === 1 ? "miss" : "", s === 2 ? "hit" : "", sunk ? "sunk" : "", active && !s ? "aim" : ""].join(" ");
+      h += active && !s ? `<button class="${cls}" data-i="${i}"></button>` : `<div class="${cls}">${s === 2 ? "✕" : s === 1 ? "•" : ""}</div>`;
+    }
+    return `<div class="bg" style="grid-template-columns:repeat(10,${size}px);grid-template-rows:repeat(10,${size}px)">${h}</div>`;
+  }
+  left(p) { return FLEET_NAMES.filter((_, si) => !this.sunk(p, si)); }
+  draw() {
+    const me = this.who, foe = 1 - me;
+    if (this.phase === "cover") {
+      this.card.stage(`<div class="col bcover"><div class="big">${esc(this.note)}</div><div class="info">Pass the screen to ${this.name(me)}. No peeking at the other fleet!</div>
+        <button class="pill on" data-ready="1">I'm ${this.name(me)}, show my turn</button></div>`);
+      this.card.msg("2 players"); return;
+    }
+    if (this.phase === "setup") {
+      this.card.stage(`<div class="col"><div class="big">${this.two ? `${this.name(me)}: your fleet` : "Your fleet"}</div>${this.grid(me, true, false, 56)}
+        <div class="kr"><button class="pill" data-shuffle="1">Shuffle ships</button><button class="pill on" data-start="1">${this.two && me === 0 ? "Done, pass to Player 2" : "Start battle"}</button></div>
+        <div class="info">Ships: ${FLEET.map((n, i) => `${FLEET_NAMES[i]} (${n})`).join(", ")}</div></div>`);
+      this.card.msg(this.two ? "2 players · placing ships" : "vs Wall · placing ships"); return;
+    }
+    const over = this.winner >= 0, mine = !this.two || over ? 0 : me, theirs = 1 - mine;
+    const myTurn = !over && (this.two || this.turn === 0);
+    this.card.stage(`<div class="col"><div class="bh">${this.two ? "Their waters" : "The wall's waters"}</div>${this.grid(theirs, over, myTurn && this.phase === "play", 64)}
+        <div class="info">${this.left(theirs).length} ships left: ${this.left(theirs).join(", ")}</div></div>
+      <div class="col"><div class="bh">${this.two && !over ? `${this.name(mine)}'s fleet` : "Your fleet"}</div>${this.grid(mine, true, false, 38)}
+        <div class="info">${this.left(mine).length} ships left</div>
+        ${over ? `<button class="pill on" data-again="1">Play again</button>` : ""}</div>`);
+    this.card.msg(over ? (this.two ? `🎉 ${this.name(this.winner)} wins!` : this.winner === 0 ? "🎉 You sank the wall's fleet!" : "The wall sank your fleet") : this.note || (myTurn ? `${this.two ? this.name(me) : "Your"}${this.two ? "'s" : ""} turn: tap a square to fire` : "The wall is aiming…"));
+  }
+  fire(p, i) {   // p = the board being fired at
+    const b = this.boards[p]; if (b.shots[i]) return null;
+    b.shots[i] = b.g[i] >= 0 ? 2 : 1;
+    const si = b.g[i];
+    return si < 0 ? "Miss" : this.sunk(p, si) ? `Sank the ${FLEET_NAMES[si]}!` : "Hit!";
+  }
+  aim() {   // the wall: hunt on a checkerboard, then work along hits until the ship sinks
+    const b = this.boards[0], S = b.shots, open = (r, c) => r >= 0 && r < 10 && c >= 0 && c < 10 && !S[r * 10 + c];
+    const live = [...Array(100).keys()].filter((i) => S[i] === 2 && !this.sunk(0, b.g[i]));
+    let cand = [];
+    for (const i of live) for (const [dr, dc] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+      const r = Math.floor(i / 10), c = i % 10;
+      if (!open(r + dr, c + dc)) continue;
+      const back = (r - dr) * 10 + (c - dc), line = r - dr >= 0 && r - dr < 10 && c - dc >= 0 && c - dc < 10 && live.includes(back);
+      cand.push({ j: (r + dr) * 10 + c + dc, w: line ? 3 : 1 });
+    }
+    if (cand.length) { const m = Math.max(...cand.map((x) => x.w)); cand = cand.filter((x) => x.w === m).map((x) => x.j); }
+    if (!cand.length) cand = [...Array(100).keys()].filter((i) => !S[i] && (Math.floor(i / 10) + (i % 10)) % 2 === 0);
+    if (!cand.length) cand = [...Array(100).keys()].filter((i) => !S[i]);
+    return cand[rnd(cand.length)];
+  }
+  click(e) {
+    if (e.target.closest("[data-again]")) return this.act(this.two ? "two" : "one");
+    if (e.target.closest("[data-shuffle]")) { this.boards[this.who] = randomFleet(); this.save(); return this.draw(); }
+    if (e.target.closest("[data-start]")) {
+      if (this.two && this.who === 0) Object.assign(this, { who: 1, phase: "cover", note: "Player 1's ships are set" });
+      else if (this.two) Object.assign(this, { who: 0, phase: "cover", note: "Both fleets are ready. Player 1 fires first" });
+      else Object.assign(this, { phase: "play", turn: 0, note: "" });
+      this.save(); return this.draw();
+    }
+    if (e.target.closest("[data-ready]")) {
+      const setupP2 = this.two && this.boards[1].shots.every((s) => !s) && this.boards[0].shots.every((s) => !s) && this.note === "Player 1's ships are set";
+      Object.assign(this, { phase: setupP2 ? "setup" : "play", note: "" }); this.save(); return this.draw();
+    }
+    const c = e.target.closest("[data-i]"); if (!c || this.phase !== "play" || this.winner >= 0) return;
+    if (!this.two && this.turn !== 0) return;
+    const foe = this.two ? 1 - this.who : 1, res = this.fire(foe, +c.dataset.i); if (!res) return;
+    if (this.allSunk(foe)) { this.winner = this.two ? this.who : 0; this.note = ""; this.save(); return this.draw(); }
+    if (this.two) {   // show the result, then cover the screen for the hand-over
+      this.note = `${res}`; this.phase = "shot"; this.save(); this.draw();
+      this.timer = setTimeout(() => { Object.assign(this, { who: foe, phase: "cover", note: `${this.name(1 - foe)}: ${res}` }); this.save(); this.draw(); }, 1600);
+      return;
+    }
+    this.turn = 1; this.note = `You: ${res}`; this.save(); this.draw();
+    this.wallTurn(res);
+  }
+}
+
+const MAKERS = { wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship };
 
 class WallGames extends HTMLElement {
   setConfig(c) { this._c = c || {}; }
@@ -788,13 +981,16 @@ class WallGames extends HTMLElement {
     try {
       const r = await this._h.connection.sendMessagePromise({ type: "call_service", domain: "assist_satellite", service: "ask_question",
         service_data: { entity_id: sat, question: "Go ahead.", preannounce: false }, return_response: true });   // a domain service: entity_id goes in the data
-      const res = r?.response?.[sat] || r?.response || {}, text = String(res.sentence || "").trim();
+      const res = r?.response?.[sat] || r?.response || {}, text = String(res.sentence || "").replace(/\s+/g, " ").replace(/[.!?]+$/g, "").trim();   // "  Octopus.\n" -> "Octopus"
       if (!text) this.msg("Didn't catch that. Tap the microphone and try again."); else done(text);
     } catch (err) {   // no speech at all comes back as an error ("no_answer")
       console.warn("wall-games: voice answer failed", err);
       this.msg(/answer/i.test(`${err.message} ${err.translation_key || ""}`) ? "Didn't catch that. Tap the microphone and try again." : `The Echo Dot couldn't listen: ${err.message || err.code || err}`);
     }
-    finally { this._listening = false; window.wallVoiceQuiet = 0; this.root.querySelectorAll(".mic").forEach((b) => b.classList.remove("on")); }
+    finally {
+      this._listening = false; window.wallVoiceQuiet = Date.now() + 6000;   // the bubble would pop up with the same words
+      this.root.querySelectorAll(".mic").forEach((b) => b.classList.remove("on"));
+    }
   }
   msg(t) { this.root.querySelector(".msg").textContent = t || ""; }
   acts() { this.root.querySelector(".acts").innerHTML = (this._g?.acts() || []).map((a) => `<button class="pill ${a.on ? "on" : ""}" data-act="${a.id}">${esc(a.label)}</button>`).join(""); }
