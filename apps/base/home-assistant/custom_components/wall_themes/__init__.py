@@ -14,6 +14,7 @@
 - wall_snow/* WebSocket API     mountains and snow reports, and the snow_report action (snow.py)
 - /wall_themes/wall-whiteboard.js + /api/wall_whiteboard/*  the Draw page and its saved boards (whiteboard.py)
 - /wall_themes/wall-news.js + wall_news/* WebSocket API    the News page: feeds in tabs, read every 15 min (news.py)
+- /wall_themes/wall-games.js     Games page: Wordle, Sudoku, Tic-tac-toe, Crossword, Word finder (all in the page)
 - /wall_themes/wall-intercom.js + wall_intercom/* WebSocket API + wall_themes.broadcast  the Intercom page:
   typed or recorded messages on the house speakers; the voice satellite is the microphone (intercom.py)
 - /api/wall_themes              every available theme as one JSON list (login required)
