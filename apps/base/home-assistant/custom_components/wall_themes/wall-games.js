@@ -210,6 +210,8 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .bg{display:grid;gap:3px;padding:8px;border-radius:14px;background:#0c4a6e}
 .bc{border-radius:5px;background:#0369a1;display:grid;place-items:center;font-weight:800;color:#fff}
 .bc.aim:active{background:#facc15}.bc.ship{background:#94a3b8}.bc.miss{background:#075985;color:#bae6fd}.bc.hit{background:#f97316}.bc.sunk{background:#b91c1c}
+.bc.sel{background:#facc15;box-shadow:0 0 0 3px #fff inset}.bc.bad{background:#dc2626!important;box-shadow:0 0 0 3px #fecaca inset}
+.bplace{max-width:420px;align-items:stretch}.bchips{display:flex;flex-direction:column;gap:10px}.bchips .pill{text-align:left}
 .bh{font-size:22px;font-weight:800}.bcover{padding-top:120px}
 .side{display:flex;flex-direction:column;gap:18px;width:440px}
 `;
@@ -857,7 +859,7 @@ function randomFleet() {
 }
 class Battleship {
   constructor(card) {
-    this.card = card; const s = store.get("bs", null); if (s?.boards) Object.assign(this, s); else this.fresh(false);
+    this.sel = -1; this.card = card; const s = store.get("bs", null); if (s?.boards) Object.assign(this, s); else this.fresh(false);
     if (this.phase === "shot") Object.assign(this, { who: 1 - this.who, phase: "cover" });   // left during a hand-over
     if (!this.two && this.phase === "play" && this.turn === 1 && this.winner < 0) this.wallTurn("");   // left while the wall was aiming
   }
@@ -868,7 +870,7 @@ class Battleship {
       this.turn = 0; this.note = `${res ? `You: ${res} · ` : ""}The wall: ${r2}`; this.save(); this.draw();
     }, 900);
   }
-  fresh(two) { Object.assign(this, { two, boards: [randomFleet(), randomFleet()], phase: "setup", who: 0, turn: 0, note: "", winner: -1 }); this.save(); }
+  fresh(two) { Object.assign(this, { two, boards: [randomFleet(), randomFleet()], phase: "setup", who: 0, turn: 0, note: "", winner: -1, sel: -1, bad: null }); this.save(); }
   save() { const { two, boards, phase, who, turn, note, winner } = this; store.set("bs", { two, boards, phase, who, turn, note, winner }); }
   destroy() { clearTimeout(this.timer); }
   acts() { return [{ id: "one", label: "vs Wall", on: !this.two }, { id: "two", label: "2 players", on: this.two }]; }
@@ -887,6 +889,33 @@ class Battleship {
     return `<div class="bg" style="grid-template-columns:repeat(10,${size}px);grid-template-rows:repeat(10,${size}px)">${h}</div>`;
   }
   left(p) { return FLEET_NAMES.filter((_, si) => !this.sunk(p, si)); }
+  placeGrid(p) {   // setup board: every square is tappable; the picked ship is outlined, a blocked spot shows red
+    const b = this.boards[p], sel = this.sel >= 0 ? b.ships[this.sel] : [], bad = new Set(this.bad || []);
+    let h = "";
+    for (let i = 0; i < 100; i++) h += `<button class="bc ${b.g[i] >= 0 ? "ship" : ""} ${sel.includes(i) ? "sel" : ""} ${bad.has(i) ? "bad" : ""}" data-p="${i}"></button>`;
+    return `<div class="bg" style="grid-template-columns:repeat(10,62px);grid-template-rows:repeat(10,62px)">${h}</div>`;
+  }
+  layout(len, at, horiz, k = 0) {   // cells for a ship of len with its k-th square on `at`, slid back onto the board if it runs off
+    const r = Math.floor(at / 10), c = at % 10;
+    let r0 = horiz ? r : r - k, c0 = horiz ? c - k : c;
+    r0 = Math.max(0, Math.min(r0, horiz ? 9 : 10 - len)); c0 = Math.max(0, Math.min(c0, horiz ? 10 - len : 9));
+    return Array.from({ length: len }, (_, j) => (horiz ? r0 * 10 + c0 + j : (r0 + j) * 10 + c0));
+  }
+  place(i) {
+    const b = this.boards[this.who], hit = b.g[i];
+    if (this.sel < 0 || (hit >= 0 && hit !== this.sel)) { this.sel = hit >= 0 ? hit : -1; this.bad = null; this.note = ""; return this.draw(); }   // pick a ship
+    const cells = b.ships[this.sel], horiz = cells[1] - cells[0] === 1;
+    const next = hit === this.sel ? this.layout(cells.length, i, !horiz, cells.indexOf(i))   // tap the picked ship: turn it 90° about that square
+      : this.layout(cells.length, i, horiz);                                                   // tap elsewhere: move it there
+    const clash = next.filter((j) => b.g[j] >= 0 && b.g[j] !== this.sel);
+    if (clash.length) {   // red lock-out: show where it would go, don't move
+      clearTimeout(this.timer); this.bad = next; this.note = "Can't go there: it overlaps another ship"; this.draw();
+      this.timer = setTimeout(() => { this.bad = null; this.note = ""; this.draw(); }, 1400);
+      return;
+    }
+    cells.forEach((j) => { b.g[j] = -1; }); next.forEach((j) => { b.g[j] = this.sel; }); b.ships[this.sel] = next;
+    this.bad = null; this.note = ""; this.save(); this.draw();
+  }
   draw() {
     const me = this.who, foe = 1 - me;
     if (this.phase === "cover") {
@@ -895,10 +924,13 @@ class Battleship {
       this.card.msg("2 players"); return;
     }
     if (this.phase === "setup") {
-      this.card.stage(`<div class="col"><div class="big">${this.two ? `${this.name(me)}: your fleet` : "Your fleet"}</div>${this.grid(me, true, false, 56)}
+      const ships = this.boards[me].ships, chips = FLEET_NAMES.map((n, si) => `<button class="pill ${this.sel === si ? "on" : ""}" data-ship="${si}">${n} (${FLEET[si]})</button>`).join("");
+      this.card.stage(`<div class="col"><div class="big">${this.two ? `${this.name(me)}: your fleet` : "Your fleet"}</div>${this.placeGrid(me)}</div>
+        <div class="col bplace"><div class="info">${this.sel >= 0 ? `<b>${FLEET_NAMES[this.sel]}</b> picked: tap a square to move it there, tap the ship again to turn it.` : "Tap a ship to pick it up, then tap where it should go. Tap it again to turn it."}</div>
+        <div class="bchips">${chips}</div>
         <div class="kr"><button class="pill" data-shuffle="1">Shuffle ships</button><button class="pill on" data-start="1">${this.two && me === 0 ? "Done, pass to Player 2" : "Start battle"}</button></div>
-        <div class="info">Ships: ${FLEET.map((n, i) => `${FLEET_NAMES[i]} (${n})`).join(", ")}</div></div>`);
-      this.card.msg(this.two ? "2 players · placing ships" : "vs Wall · placing ships"); return;
+        </div>`);
+      this.card.msg(this.note || (this.two ? "2 players · placing ships" : "vs Wall · placing ships")); return;
     }
     const over = this.winner >= 0, mine = !this.two || over ? 0 : me, theirs = 1 - mine;
     const myTurn = !over && (this.two || this.turn === 0);
@@ -932,8 +964,11 @@ class Battleship {
   }
   click(e) {
     if (e.target.closest("[data-again]")) return this.act(this.two ? "two" : "one");
-    if (e.target.closest("[data-shuffle]")) { this.boards[this.who] = randomFleet(); this.save(); return this.draw(); }
+    if (e.target.closest("[data-shuffle]")) { this.boards[this.who] = randomFleet(); this.sel = -1; this.save(); return this.draw(); }
+    const ship = e.target.closest("[data-ship]"); if (ship) { this.sel = this.sel === +ship.dataset.ship ? -1 : +ship.dataset.ship; this.bad = null; return this.draw(); }
+    const sq = e.target.closest("[data-p]"); if (sq && this.phase === "setup") return this.place(+sq.dataset.p);
     if (e.target.closest("[data-start]")) {
+      clearTimeout(this.timer); Object.assign(this, { sel: -1, bad: null });
       if (this.two && this.who === 0) Object.assign(this, { who: 1, phase: "cover", note: "Player 1's ships are set" });
       else if (this.two) Object.assign(this, { who: 0, phase: "cover", note: "Both fleets are ready. Player 1 fires first" });
       else Object.assign(this, { phase: "play", turn: 0, note: "" });
