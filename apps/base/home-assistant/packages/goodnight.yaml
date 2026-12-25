@@ -6,6 +6,7 @@
 # loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
 # ensure-ha-config initContainer). A change here rolls the HA pod.
 #
+# script.indoor_lights_off holds the indoor-light list (also used by rolo_home_alone.yaml).
 # script.goodnight does the work; the automation lets Assist run it on "goodnight" and
 # speaks the result. Run it from a dashboard/HomeKit too — the result is also the
 # script's response.
@@ -25,13 +26,20 @@
 # Garage doors are covers, not locks, and are not touched.
 # ─────────────────────────────────────────────────────────────────────────────
 script:
-  goodnight:
-    alias: Goodnight
+  # Shared by goodnight and rolo_home_alone.yaml: the ONE list of indoor lights.
+  indoor_lights_off:
+    alias: Indoor lights off
     description: >-
-      Turns off every indoor light and locks every door that is closed and unlocked.
-      Returns a sentence saying what it did and which doors it could not lock.
-    icon: mdi:weather-night
-    mode: single
+      Turns off every indoor light on the list except those in `keep`, and only the ones
+      that are on. Returns {count: lights turned off}.
+    icon: mdi:lightbulb-group-off
+    mode: queued
+    fields:
+      keep:
+        description: Entity ids to leave alone.
+        selector:
+          entity:
+            multiple: true
     sequence:
       - variables:
           indoor_lights:
@@ -83,6 +91,30 @@ script:
             - switch.christmas_tree
             - switch.angel
             - light.star_lights
+          lights_on: >-
+            {{ indoor_lights | reject('in', keep | default([], true)) | select('is_state', 'on') | list }}
+      # One device failing must not stop the rest, so one call per entity.
+      - repeat:
+          for_each: "{{ lights_on }}"
+          sequence:
+            - action: homeassistant.turn_off
+              continue_on_error: true
+              target:
+                entity_id: "{{ repeat.item }}"
+      - variables:
+          result: "{{ {'count': lights_on | count} }}"
+      - stop: done
+        response_variable: result
+
+  goodnight:
+    alias: Goodnight
+    description: >-
+      Turns off every indoor light and locks every door that is closed and unlocked.
+      Returns a sentence saying what it did and which doors it could not lock.
+    icon: mdi:weather-night
+    mode: single
+    sequence:
+      - variables:
           doors:
             lock.front_door_2: {name: front door, contact: binary_sensor.front_door_door_2}
             lock.studio_smart_door_lock: {name: studio door, contact: binary_sensor.studio_door_contact_contact}
@@ -91,7 +123,6 @@ script:
             lock.sliding_door_3: {name: family room slider, contact: binary_sensor.family_room_sliding_door_lock_3_input_100}
             lock.sliding_door_4: {name: loft slider, contact: binary_sensor.loft_sliding_door_lock_4_input_100}
             lock.sliding_door_5: {name: master bedroom slider, contact: binary_sensor.master_bedroom_sliding_door_lock_5_input_100}
-          lights_on: "{{ indoor_lights | select('is_state', 'on') | list }}"
           to_lock: >-
             {{ doors.items() | selectattr('0', 'is_state', 'unlocked')
                | selectattr('1.contact', 'is_state', 'off') | map(attribute='0') | list }}
@@ -103,14 +134,8 @@ script:
             {{ doors.items() | rejectattr('0', 'is_state', 'locked')
                | rejectattr('0', 'in', to_lock)
                | rejectattr('1.contact', 'is_state', 'on') | map(attribute='1.name') | list }}
-      # One device failing must not stop the rest, so one call per entity.
-      - repeat:
-          for_each: "{{ lights_on }}"
-          sequence:
-            - action: homeassistant.turn_off
-              continue_on_error: true
-              target:
-                entity_id: "{{ repeat.item }}"
+      - action: script.indoor_lights_off
+        response_variable: lights
       - repeat:
           for_each: "{{ to_lock }}"
           sequence:
@@ -128,7 +153,7 @@ script:
           not_confirmed: "{{ doors.items() | selectattr('0', 'in', to_lock) | rejectattr('0', 'is_state', 'locked') | map(attribute='1.name') | list }}"
           answer: >-
             {%- macro say(l) -%}{{ l[:-1] | join(', ') ~ ' and ' ~ l[-1] if l | count > 1 else l[0] }}{%- endmacro -%}
-            {%- set n = lights_on | count -%}
+            {%- set n = lights.count | int(0) -%}
             Goodnight. {{ 'Turned off ' ~ n ~ (' light.' if n == 1 else ' lights.') if n else 'The lights were already off.' }}
             {%- if locked_now %} Locked the {{ say(locked_now) }}.{% endif %}
             {%- if not_confirmed %} The {{ say(not_confirmed) }} did not confirm locked.{% endif %}

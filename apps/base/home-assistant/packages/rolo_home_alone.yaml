@@ -1,0 +1,98 @@
+# rolo_home_alone.yaml — HA package: "Rolo Home Alone" — set the house up for Rolo while
+# everyone is out: downstairs hall + family room lights on, every other indoor light off,
+# music on the Sonos Arc at 35 %.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# Lights off goes through script.indoor_lights_off (goodnight.yaml), the one list of indoor
+# lights, so outdoor lights, the house-status motion lights and the like stay as they are.
+# Music: one of three Apple Music playlists (classical / EDM / indie rock), picked at random
+# each run, shuffled, through Music Assistant's Arc player. The URIs carry the Apple Music
+# provider instance id (apple_music--3T7PrXQN): if that provider is ever re-added in MA,
+# they change — search again with music_assistant.search.
+# Not touched, on purpose: thermostats, locks, garage doors.
+# ─────────────────────────────────────────────────────────────────────────────
+script:
+  rolo_home_alone:
+    alias: Rolo Home Alone
+    description: >-
+      Downstairs hall and family room lights on, every other indoor light off, and
+      classical, EDM or indie rock on the Sonos Arc at 35 %. Thermostats and locks are not
+      touched.
+    icon: mdi:dog-side
+    mode: single
+    sequence:
+      - variables:
+          on_lights:
+            - light.downstairs_hall_outlet
+            - light.family_room_overhead_dimmer
+            - light.tv_sconce_dimmer
+            - light.tsw02_switch_1          # Bookshelf Overhead
+            - light.tsw02_switch_2          # Bookshelf Sconce
+          player: media_player.family_room_sonos_arc   # Music Assistant's Arc player
+          playlists:
+            classical: apple_music--3T7PrXQN://playlist/pl.482e9a59e4c845878b2bbbc23491479e   # The Best Classical Music Of All Time
+            EDM: apple_music--3T7PrXQN://playlist/pl.733395f7caac4866b61dc281ac50bb2d         # EDM Essentials
+            indie rock: apple_music--3T7PrXQN://playlist/pl.15715388d59545aca206a966842392df  # Indie Rock Essentials
+          genre: "{{ playlists.keys() | list | random }}"
+      - action: light.turn_on
+        continue_on_error: true
+        target:
+          entity_id: "{{ on_lights }}"
+      - action: script.indoor_lights_off
+        data:
+          keep: "{{ on_lights }}"
+        response_variable: lights
+      - action: media_player.volume_set
+        continue_on_error: true
+        target:
+          entity_id: "{{ player }}"
+        data:
+          volume_level: 0.35
+      - action: media_player.shuffle_set
+        continue_on_error: true
+        target:
+          entity_id: "{{ player }}"
+        data:
+          shuffle: true
+      - action: music_assistant.play_media
+        continue_on_error: true
+        target:
+          entity_id: "{{ player }}"
+        data:
+          media_id: "{{ playlists[genre] }}"
+          media_type: playlist
+          enqueue: replace
+      - wait_template: "{{ is_state(player, 'playing') }}"
+        timeout: "00:00:20"
+        continue_on_timeout: true
+      - variables:
+          playing: "{{ is_state(player, 'playing') }}"
+          result: >-
+            {{ {'result': 'Rolo home alone is on. Hall and family room lights on'
+                ~ (', ' ~ lights.count ~ ' other light' ~ ('' if lights.count | int(0) == 1 else 's') ~ ' off' if lights.count | int(0) else '')
+                ~ '. ' ~ ('Playing ' ~ genre ~ ' on the Arc at 35 percent.' if playing
+                          else 'The music did not start on the Arc.')} }}
+      - stop: done
+        response_variable: result
+
+automation:
+  - id: rolo_home_alone_voice
+    alias: "House — Rolo Home Alone by voice"
+    description: >-
+      "Rolo home alone" to Assist runs script.rolo_home_alone and speaks what it did.
+    mode: single
+    triggers:
+      - trigger: conversation
+        command:
+          - "rolo [is] home alone"
+          - "rolo [mode|time]"
+          - "(start|run|turn on) rolo [home alone] [mode]"
+          - "(we're|we are) leaving rolo [home|alone|home alone]"
+    actions:
+      - action: script.rolo_home_alone
+        response_variable: r
+      - set_conversation_response: "{{ r.result }}"
