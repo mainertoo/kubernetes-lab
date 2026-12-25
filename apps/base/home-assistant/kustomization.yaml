@@ -29,6 +29,7 @@ configMapGenerator:
       - music_dashboard.yaml=./packages/music_dashboard.yaml
       - music_assistant_panel.yaml=./packages/music_assistant_panel.yaml
       - web_search.yaml=./packages/web_search.yaml
+      - wall_games.yaml=./packages/wall_games.yaml
       - skylight_calendar.yaml=./packages/skylight_calendar.yaml
       - house_map.yaml=./packages/house_map.yaml
       - wall_themes.yaml=./packages/wall_themes.yaml
