@@ -1,5 +1,6 @@
 /* wall-games — the family wall's Games page (custom:wall-games-card).
- * A menu of simple touch games: Wordle, Sudoku, Tic-tac-toe, Crossword and Word finder.
+ * A menu of simple touch games: Wordle (daily, practice or 2 players), Sudoku, Tic-tac-toe, Crossword, Word finder and Rare Finds.
+ * Rare Finds is our own take on rarity trivia like Krillion, with its own questions.
  * Everything runs in the page: puzzles are generated here (Sudoku with one solution, crosswords
  * laid out from the clue list below), games in progress are kept in this browser's localStorage.
  * Letter games bring their own on-screen keys, so the wall's system keyboard never opens.
@@ -80,6 +81,7 @@ const GAMES = [
   { id: "ttt", name: "Tic-tac-toe", icon: "mdi:pound", color: "#ef4444", blurb: "Three in a row, against a friend or the wall" },
   { id: "cross", name: "Crossword", icon: "mdi:checkerboard", color: "#8b5cf6", blurb: "A new mini crossword every time" },
   { id: "search", name: "Word finder", icon: "mdi:text-search", color: "#E2A03F", blurb: "Find the hidden words in the letters" },
+  { id: "rare", name: "Rare Finds", icon: "mdi:diamond-stone", color: "#0ea5e9", blurb: "Name things on a timer; rarer right answers score more" },
 ];
 
 const CSS = `
@@ -159,6 +161,18 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .fl span.done{text-decoration:line-through;opacity:.4}
 .themes{display:flex;flex-wrap:wrap;gap:8px;max-width:440px}
 .themes .pill{padding:10px 16px;font-size:17px}
+.rf{width:min(1100px,100%)}
+.rq{font-size:44px;font-weight:800;text-align:center;line-height:1.15}
+.rbar{width:720px;height:12px;border-radius:6px;background:var(--wt-track, #e5e7eb);overflow:hidden}.rbar span{display:block;height:100%;width:100%;background:var(--wt-accent, #3b82f6);transition:width .25s linear}
+.rin{min-width:620px;text-align:center;font:800 40px var(--wt-font, system-ui);padding:14px 24px;border-radius:16px;background:var(--wt-card, #fff);min-height:76px;letter-spacing:1px}
+.rin em{font-weight:500;opacity:.4;font-style:normal;letter-spacing:0}
+.rmsg{min-height:26px;font-size:20px;color:#f97316}
+.k.sp{min-width:420px;font-size:19px}
+.rall{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;width:100%;max-height:520px;overflow-y:auto}
+.rall h3{margin:0 0 8px;font-size:17px;text-transform:uppercase;letter-spacing:1px;opacity:.6}
+.rall span{display:inline-block;margin:0 6px 6px 0;padding:6px 10px;border-radius:10px;background:var(--wt-column, #eef0f3);font-size:16px}
+.rall span.me{background:#22c55e;color:#fff;font-weight:700}
+.rsum{display:flex;flex-direction:column;gap:8px;width:820px}.rsum div{display:flex;justify-content:space-between;gap:20px;font-size:20px;padding:10px 16px;border-radius:12px;background:var(--wt-card, #fff)}
 .side{display:flex;flex-direction:column;gap:18px;width:440px}
 `;
 
@@ -170,9 +184,13 @@ class Wordle {
     if (s && s.day === today()) Object.assign(this, s);
     else Object.assign(this, { day: today(), answer: WORDS[dayNo() % WORDS.length], rows: [], cur: "", done: false, practice: false });
   }
-  save() { const { day, answer, rows, cur, done, practice } = this; store.set("wordle", { day, answer, rows, cur, done, practice }); }
-  acts() { return [{ id: "new", label: "New word" }]; }
-  act() { let a; do a = WORDS[rnd(WORDS.length)]; while (a === this.answer); Object.assign(this, { answer: a, rows: [], cur: "", done: false, practice: true }); this.save(); this.draw(); }
+  save() { const { day, answer, rows, cur, done, practice, two, setting } = this; store.set("wordle", { day, answer, rows, cur, done, practice, two, setting }); }
+  acts() { return [{ id: "new", label: "New word", on: !this.two && this.practice }, { id: "two", label: "2 players", on: !!this.two }]; }
+  act(id) {
+    if (id === "two") Object.assign(this, { two: true, setting: true, answer: "", rows: [], cur: "", done: false, practice: true });   // player 1 picks the word
+    else { let a; do a = WORDS[rnd(WORDS.length)]; while (a === this.answer); Object.assign(this, { two: false, setting: false, answer: a, rows: [], cur: "", done: false, practice: true }); }
+    this.save(); this.card.acts(); this.draw();
+  }
   score(g) {
     const a = this.answer.split(""), r = Array(5).fill("b");
     [...g].forEach((ch, i) => { if (ch === a[i]) { r[i] = "g"; a[i] = null; } });
@@ -180,6 +198,14 @@ class Wordle {
     return r;
   }
   draw() {
+    if (this.setting) {
+      const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k" data-k="${k}">${k}</button>`).join("")}</div>`;
+      this.card.stage(`<div class="col"><div class="big">Player 1: type a secret word</div><div class="info">Player 2, look away! The letters stay hidden.</div>
+        <div class="wr">${[0, 1, 2, 3, 4].map((i) => `<div class="wt ${this.cur[i] ? "f" : ""}">${this.cur[i] ? "●" : ""}</div>`).join("")}</div>
+        <div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}</div></div>`);
+      this.card.msg("2 players");
+      return;
+    }
     const keys = {};
     const rank = { b: 1, y: 2, g: 3 };
     for (const g of this.rows) this.score(g).forEach((s, i) => { if (rank[s] > (rank[keys[g[i]]] || 0)) keys[g[i]] = s; });
@@ -191,9 +217,16 @@ class Wordle {
     const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k ${keys[k] || ""}" data-k="${k}">${k}</button>`).join("")}</div>`;
     this.card.stage(`<div class="col"><div class="wb">${board}</div><div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}</div></div>`);
     const st = store.get("wordle-stats", { played: 0, won: 0, streak: 0 });
-    this.card.msg(this.done ? (this.rows.at(-1) === this.answer ? `🎉 Got it in ${this.rows.length}!` : `The word was ${this.answer}`) + (this.practice ? "" : ` · won ${st.won} of ${st.played}, streak ${st.streak}`) : this.practice ? "Practice word" : "Today's word");
+    if (this.two) this.card.msg(this.done ? (this.rows.at(-1) === this.answer ? `🎉 Player 2 got it in ${this.rows.length}!` : `Player 1 wins! The word was ${this.answer}`) : "2 players · Player 2, guess the word");
+    else this.card.msg(this.done ? (this.rows.at(-1) === this.answer ? `🎉 Got it in ${this.rows.length}!` : `The word was ${this.answer}`) + (this.practice ? "" : ` · won ${st.won} of ${st.played}, streak ${st.streak}`) : this.practice ? "Practice word" : "Today's word");
   }
   key(k) {
+    if (this.setting) {
+      if (k === "BACK") this.cur = this.cur.slice(0, -1);
+      else if (k === "ENTER") { if (this.cur.length < 5) { this.card.msg("Five letters, please"); return; } Object.assign(this, { answer: this.cur, cur: "", setting: false }); }
+      else if (/^[A-Z]$/.test(k) && this.cur.length < 5) this.cur += k;
+      this.save(); this.draw(); return;
+    }
     if (this.done) return;
     if (k === "BACK") this.cur = this.cur.slice(0, -1);
     else if (k === "ENTER") {
@@ -493,7 +526,134 @@ class WordFinder {
   click(e) { const t = e.target.closest("[data-theme]"); if (t) { this.fresh(t.dataset.theme); this.draw(); } }
 }
 
-const MAKERS = { wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder };
+/* ───────── Rare Finds (our own take on rarity trivia like Krillion) ─────────
+ * Seven "name a ..." questions, 40 seconds each. Any right answer scores, rarer ones score more.
+ * One question: "Question|common|good|rare|deep", answers comma-separated, spellings joined with "/". */
+const RARE_PTS = [10, 30, 60, 100], RARE_TIER = ["Common", "Good", "Rare", "Deep cut"];
+const RARE = `Name a planet in our solar system|Earth,Mars,Jupiter,Saturn|Venus,Mercury|Neptune,Uranus|
+Name a Canadian province or territory|Alberta,Ontario,British Columbia/BC,Quebec|Manitoba,Saskatchewan,Nova Scotia|New Brunswick,Newfoundland and Labrador/Newfoundland,Prince Edward Island/PEI|Yukon,Nunavut,Northwest Territories/NWT
+Name a US state that touches Canada|Washington,Montana,Michigan,New York,Alaska|Maine,Minnesota,North Dakota,Idaho,Vermont|New Hampshire,Ohio,Pennsylvania|
+Name an NHL team|Oilers,Maple Leafs/Leafs,Canadiens/Habs,Bruins,Rangers,Flames|Penguins,Blackhawks,Red Wings,Canucks,Lightning,Kings,Golden Knights,Avalanche|Senators,Jets,Stars,Wild,Flyers,Capitals,Panthers,Islanders,Devils,Sabres,Blues|Predators,Hurricanes,Kraken,Ducks,Sharks,Blue Jackets,Mammoth
+Name an MLB team|Dodgers,Yankees,Blue Jays,Red Sox,Cubs|Giants,Mets,Braves,Astros,Cardinals,Phillies|Mariners,Padres,Tigers,Orioles,Twins,Brewers,Rangers,Angels,Guardians,White Sox,Reds|Pirates,Royals,Rockies,Marlins,Rays,Diamondbacks,Nationals,Athletics/As
+Name a color of the rainbow|Red,Blue,Green,Yellow|Orange,Purple|Indigo,Violet|
+Name an ocean|Pacific,Atlantic|Indian,Arctic|Southern/Antarctic|
+Name a continent|Africa,Asia,Europe,North America|South America,Australia/Oceania|Antarctica|
+Name a red fruit|Apple,Strawberry,Cherry|Raspberry,Watermelon,Tomato|Cranberry,Pomegranate|Lychee,Currant/Red currant,Goji,Dragon fruit,Rambutan
+Name a dog breed|Labrador/Lab,Golden Retriever,German Shepherd,Poodle,Bulldog|Beagle,Husky,Chihuahua,Dachshund,Boxer,Pug|Corgi,Rottweiler,Shih Tzu,Great Dane,Border Collie,Doberman,Yorkie/Yorkshire Terrier|Basenji,Vizsla,Weimaraner,Samoyed,Shiba Inu,Newfoundland,Saint Bernard/St Bernard,Akita,Whippet,Bernese Mountain Dog/Bernese
+Name a Disney animated movie|Frozen,The Lion King/Lion King,Moana,Aladdin|Cinderella,Encanto,Tangled,Beauty and the Beast,The Little Mermaid/Little Mermaid,Zootopia|Mulan,Pocahontas,Bambi,Dumbo,Snow White,Peter Pan,Wish,Raya and the Last Dragon/Raya|Hercules,Tarzan,Bolt,Lilo and Stitch,Big Hero 6,Wreck-It Ralph,The Jungle Book/Jungle Book,Pinocchio,Fantasia,The Emperors New Groove/Emperors New Groove,Treasure Planet,Atlantis,Brother Bear,Meet the Robinsons,Robin Hood,Strange World
+Name a Pixar movie|Toy Story,Cars,Finding Nemo,Up,Inside Out|Monsters Inc,Coco,The Incredibles/Incredibles,Ratatouille,WALL-E|Brave,Luca,Soul,Onward,Turning Red,Elemental,Finding Dory|A Bugs Life/Bugs Life,The Good Dinosaur/Good Dinosaur,Elio,Lightyear,Monsters University
+Name a green vegetable|Broccoli,Lettuce,Peas,Cucumber,Spinach|Green beans/Beans,Celery,Kale,Zucchini,Asparagus|Brussels sprouts,Cabbage,Green pepper,Avocado,Okra,Edamame|Bok choy,Artichoke,Leek,Kohlrabi,Arugula,Chard,Collards,Fennel
+Name an animal that lives in the ocean|Shark,Whale,Dolphin,Octopus,Fish|Jellyfish,Seal,Starfish/Sea star,Crab,Turtle/Sea turtle|Squid,Lobster,Seahorse,Stingray/Ray,Walrus,Orca,Clownfish,Eel|Narwhal,Manatee,Sea otter,Nudibranch,Barracuda,Anglerfish,Sea urchin,Krill,Beluga,Swordfish,Marlin,Pufferfish/Puffer
+Name a musical instrument|Piano,Guitar,Drums/Drum,Violin|Trumpet,Flute,Saxophone,Cello,Clarinet|Harp,Trombone,Ukulele,Tuba,Harmonica,Banjo,Xylophone,Accordion,Keyboard,Bass|Oboe,Bassoon,Viola,Piccolo,French horn,Mandolin,Sitar,Bagpipes,Didgeridoo,Triangle,Tambourine,Glockenspiel,Harpsichord
+Name a country in Europe|France,Germany,Italy,Spain,England/United Kingdom/UK|Portugal,Greece,Ireland,Netherlands/Holland,Switzerland,Sweden,Norway|Poland,Belgium,Austria,Denmark,Finland,Iceland,Scotland,Ukraine,Croatia,Czechia/Czech Republic|Albania,Andorra,Belarus,Bosnia,Bulgaria,Estonia,Hungary,Latvia,Liechtenstein,Lithuania,Luxembourg,Malta,Moldova,Monaco,Montenegro,North Macedonia/Macedonia,Romania,San Marino,Serbia,Slovakia,Slovenia,Vatican City/Vatican,Kosovo,Wales,Cyprus
+Name a kind of tree|Oak,Pine,Maple,Palm|Birch,Apple,Spruce,Willow,Cedar,Redwood|Elm,Ash,Fir,Poplar,Aspen,Cherry,Cypress,Sequoia,Magnolia|Baobab,Sycamore,Hickory,Juniper,Larch,Tamarack,Yew,Eucalyptus,Banyan,Beech,Alder,Hemlock,Dogwood,Ginkgo
+Name a breakfast food|Pancakes,Eggs,Cereal,Bacon,Toast|Waffles,Oatmeal,French toast,Sausage,Bagel|Muffin,Yogurt,Hash browns,Granola,Croissant,Omelette/Omelet|Crepes,Grits,Porridge,Eggs Benedict,Frittata,Biscuits,Scone,Smoothie,Breakfast burrito,Danish,Quiche
+Name a pizza topping|Pepperoni,Cheese,Mushrooms,Sausage|Green peppers/Peppers,Onions,Olives,Pineapple,Ham,Bacon|Spinach,Tomatoes,Chicken,Jalapenos,Beef,Basil|Anchovies,Artichokes,Feta,Garlic,Arugula,Prosciutto,Salami,Capers,Shrimp,Broccoli,Corn
+Name a superhero|Spider-Man/Spiderman,Batman,Superman,Iron Man|Wonder Woman,Captain America,Hulk,Thor,Black Panther,Flash|Aquaman,Wolverine,Black Widow,Ant-Man/Antman,Captain Marvel,Doctor Strange,Green Lantern,Hawkeye|Cyclops,Storm,Daredevil,Deadpool,Shazam,Falcon,Vision,Scarlet Witch,Green Arrow,Robin,Supergirl,Nightwing,Groot,Rocket,Gamora,Silver Surfer,Moon Knight,Ms Marvel
+Name a farm animal|Cow,Pig,Chicken,Horse,Sheep|Goat,Duck,Donkey,Turkey|Rooster,Llama,Alpaca,Goose,Rabbit,Ox|Mule,Bison,Yak,Emu,Ostrich,Water buffalo,Guinea fowl,Peacock,Quail
+Name a sport played with a ball|Soccer,Basketball,Football,Baseball,Tennis|Volleyball,Golf,Rugby|Cricket,Bowling,Softball,Dodgeball,Ping pong/Table tennis,Lacrosse|Handball,Water polo,Polo,Squash,Racquetball,Pickleball,Croquet,Billiards/Pool,Kickball,Netball,Bocce,Jai alai
+Name something in a kitchen|Fridge/Refrigerator,Stove,Oven,Sink,Microwave|Toaster,Dishwasher,Spoon,Fork,Knife,Plate,Pan|Kettle,Blender,Spatula,Cutting board,Pot,Cup,Bowl|Whisk,Colander,Ladle,Grater,Peeler,Tongs,Rolling pin,Can opener,Apron,Oven mitt,Strainer
+Name a body part|Head,Arm,Leg,Hand,Foot,Eye|Nose,Ear,Mouth,Knee,Elbow,Finger|Shoulder,Toe,Neck,Chin,Wrist,Ankle,Heart,Brain,Thumb|Spleen,Femur,Pancreas,Kidney,Liver,Clavicle,Tibia,Uvula,Earlobe,Eyebrow,Knuckle,Lung,Spine
+Name a shape|Circle,Square,Triangle,Rectangle|Star,Heart,Oval,Diamond|Pentagon,Hexagon,Octagon,Cube,Sphere|Rhombus,Trapezoid,Parallelogram,Heptagon,Decagon,Pyramid,Cylinder,Cone,Crescent,Ellipse,Kite
+Name a Winter Olympic sport|Hockey,Figure skating,Skiing,Snowboarding|Speed skating,Bobsled,Curling,Luge|Ski jumping,Biathlon,Skeleton,Short track|Nordic combined,Cross-country skiing,Freestyle skiing,Moguls,Slalom,Ski mountaineering
+Name a dinosaur|T-Rex/Tyrannosaurus/Tyrannosaurus Rex,Triceratops,Stegosaurus,Velociraptor/Raptor|Brachiosaurus,Pterodactyl,Spinosaurus,Diplodocus|Ankylosaurus,Brontosaurus,Allosaurus,Parasaurolophus,Iguanodon|Pachycephalosaurus,Edmontosaurus,Albertosaurus,Carnotaurus,Dilophosaurus,Gallimimus,Compsognathus,Therizinosaurus,Argentinosaurus,Giganotosaurus,Oviraptor,Microraptor
+Name a city or town in Alberta|Edmonton,Calgary|Red Deer,Lethbridge,Banff,Fort McMurray|Medicine Hat,Grande Prairie,St Albert,Sherwood Park,Jasper,Airdrie,Spruce Grove,Canmore|Camrose,Lloydminster,Leduc,Okotoks,Cochrane,Brooks,Wetaskiwin,Cold Lake,Lacombe,Fort Saskatchewan,Beaumont,Stony Plain,Drumheller,Hinton
+Name a country in South America|Brazil,Argentina,Peru,Chile,Colombia|Venezuela,Ecuador,Bolivia|Uruguay,Paraguay|Guyana,Suriname,French Guiana
+Name a candy bar|Snickers,Kit Kat,Twix,Mars,Hershey|Reeses,Milky Way,Coffee Crisp,Aero,Crunch|Oh Henry,Caramilk,3 Musketeers/Three Musketeers,Butterfinger,Wunderbar,Mr Big,Smarties|Eat-More/Eat More,Big Turk,Baby Ruth,Payday,Almond Joy,Mounds,Crispy Crunch,Mirage,Skor,Heath,100 Grand,Toblerone
+Name a board game|Monopoly,Chess,Scrabble,Checkers,Clue|Sorry,Candy Land,Battleship,Connect Four,Trouble,Game of Life/Life|Risk,Operation,Guess Who,Snakes and Ladders,Jenga,Pictionary,Catan/Settlers of Catan|Ticket to Ride,Backgammon,Mancala,Othello,Stratego,Carcassonne,Pandemic,Scattergories,Boggle,Trivial Pursuit,Cranium,Mouse Trap,Hungry Hungry Hippos,Azul,Wingspan,Go
+Name a bird|Robin,Eagle,Owl,Parrot,Penguin,Crow|Blue jay,Cardinal,Duck,Pigeon,Hawk,Flamingo,Hummingbird|Goose,Swan,Peacock,Seagull,Woodpecker,Ostrich,Sparrow,Chickadee,Magpie,Loon,Pelican,Turkey|Albatross,Puffin,Toucan,Kingfisher,Heron,Crane,Kiwi,Emu,Raven,Falcon,Osprey,Condor,Vulture,Wren,Finch,Starling,Oriole,Nuthatch,Ptarmigan,Cassowary,Kookaburra
+Name a pasta shape|Spaghetti,Macaroni,Penne,Lasagna|Fettuccine,Ravioli,Rotini,Linguine,Bow tie/Farfalle|Rigatoni,Tortellini,Ziti,Shells,Angel hair,Gnocchi|Orzo,Orecchiette,Fusilli,Pappardelle,Ditalini,Cavatappi,Bucatini,Conchiglie,Gemelli,Manicotti,Cannelloni,Radiatori,Tagliatelle,Campanelle,Vermicelli
+Name something yellow|Banana,Sun,Lemon,School bus/Bus|Corn,Cheese,Duckling,Taxi,Pencil,Sunflower|Butter,Mustard,Egg yolk/Yolk,Pineapple,Canary,Bee,Daffodil|Dandelion,Lightning,Saffron,Tennis ball,Minion,Pikachu,Big Bird,SpongeBob,Highlighter,Rubber duck,Gold
+Name a Harry Potter character|Harry,Hermione,Ron,Dumbledore,Voldemort|Hagrid,Snape,Draco/Malfoy,Neville,Ginny|Dobby,Sirius,Luna,McGonagall,Fred,George,Lupin|Hedwig,Bellatrix,Cedric,Cho,Dudley,Petunia,Vernon,Filch,Flitwick,Sprout,Trelawney,Moody,Lockhart,Kreacher,Fawkes,Tonks,Percy,Quirrell,Umbridge,Lucius,Peeves,Moaning Myrtle/Myrtle,Scabbers,Crookshanks,Buckbeak,Slughorn,Grindelwald
+Name something at the beach|Sand,Water,Waves,Towel,Umbrella|Sunscreen,Seashells/Shells,Bucket,Shovel,Surfboard,Sandcastle|Lifeguard,Seagull,Crab,Swimsuit,Sunglasses,Cooler,Beach ball,Kite|Pier,Driftwood,Seaweed,Boardwalk,Flip flops,Snorkel,Tide pool,Lighthouse,Starfish,Jellyfish,Volleyball,Sandals`
+  .split("\n").map((line) => { const [q, ...tiers] = line.split("|"); return { q, tiers: tiers.map((t) => t ? t.split(",").map((a) => a.split("/")) : []) }; });
+const norm = (s) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9 ]/g, "").replace(/^the /, "").replace(/ /g, "").replace(/(es|s)$/, "");
+function near(a, b) {   // at most one typo for longer answers
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, d = 0;
+  while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+  return d + (a.length - i) + (b.length - j) <= 1;
+}
+function seeded(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+class RareFinds {
+  constructor(card) {
+    this.card = card;
+    const s = store.get("rare", null);
+    if (s?.qs && (s.practice || s.day === today())) Object.assign(this, s); else this.round(false);
+  }
+  round(practice) {
+    const r = practice ? Math.random : seeded(dayNo() * 7919), idx = [...RARE.keys()];
+    for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    Object.assign(this, { day: today(), practice, qs: idx.slice(0, 7), n: 0, got: [], typed: "", showing: false });
+    this.save();
+  }
+  save() { const { day, practice, qs, n, got, typed, showing } = this; store.set("rare", { day, practice, qs, n, got, typed, showing }); }
+  destroy() { clearInterval(this.tick); }
+  acts() { return [{ id: "new", label: "Another round" }]; }
+  act() { this.destroy(); this.round(true); this.draw(); }
+  total() { return this.got.reduce((t, g) => t + (g ? g.pts : 0), 0); }
+  draw() {
+    this.destroy();
+    if (this.n >= 7) return this.finish();
+    const Q = RARE[this.qs[this.n]];
+    if (this.showing) return this.reveal(Q);
+    this.left = 40;
+    const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k" data-k="${k}">${k}</button>`).join("")}</div>`;
+    this.card.stage(`<div class="col rf"><div class="rq">${esc(Q.q)}</div><div class="rbar"><span></span></div>
+      <div class="rin">${esc(this.typed) || "<em>type an answer</em>"}</div><div class="rmsg"></div>
+      <div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}<div class="kr"><button class="k sp" data-k=" ">space</button><button class="k w" data-k="PASS">Pass</button></div></div></div>`);
+    this.status();
+    const bar = this.card.root.querySelector(".rbar span");
+    this.tick = setInterval(() => {
+      this.left -= 0.25; if (bar) bar.style.width = `${Math.max(0, this.left / 40 * 100)}%`;
+      if (this.left <= 0) this.answer(null);
+    }, 250);
+  }
+  status() { this.card.msg(`${this.practice ? "Practice" : "Today's dive"} · question ${Math.min(this.n + 1, 7)} of 7 · ${this.total()} points`); }
+  key(k) {
+    if (this.showing || this.n >= 7) { if (k === "ENTER") this.next(); return; }
+    if (k === "BACK") this.typed = this.typed.slice(0, -1);
+    else if (k === "PASS") return this.answer(null);
+    else if (k === "ENTER") { if (this.typed.trim()) this.check(); return; }
+    else if (/^[A-Z0-9 ]$/.test(k) && this.typed.length < 30) this.typed += k;
+    else return;
+    const el = this.card.root.querySelector(".rin"); if (el) el.innerHTML = esc(this.typed) || "<em>type an answer</em>";
+  }
+  check() {
+    const Q = RARE[this.qs[this.n]], t = norm(this.typed);
+    for (const fuzzy of [false, true])   // exact spellings first, then allow one typo
+      for (let tier = 0; tier < 4; tier++) for (const a of Q.tiers[tier] || []) if (a.some((s) => (fuzzy ? near(norm(s), t) : norm(s) === t))) return this.answer({ a: a[0], tier, pts: RARE_PTS[tier] });
+    const m = this.card.root.querySelector(".rmsg"); if (m) m.textContent = `"${this.typed.trim()}" isn't on the list. Keep trying!`;
+    this.typed = ""; const el = this.card.root.querySelector(".rin"); if (el) el.innerHTML = "<em>type an answer</em>";
+  }
+  answer(g) { this.destroy(); this.got[this.n] = g; this.typed = ""; this.showing = true; this.save(); this.draw(); }
+  reveal(Q) {
+    const g = this.got[this.n];
+    this.card.stage(`<div class="col rf"><div class="rq">${esc(Q.q)}</div>
+      <div class="big">${g ? `${esc(g.a)}: ${RARE_TIER[g.tier]}, +${g.pts}` : "No answer this time"}</div>
+      <div class="rall">${Q.tiers.map((t, i) => t.length ? `<div><h3>${RARE_TIER[i]} · ${RARE_PTS[i]}</h3>${t.map((a) => `<span class="${g && g.a === a[0] ? "me" : ""}">${esc(a[0])}</span>`).join("")}</div>` : "").join("")}</div>
+      <button class="pill on" data-next="1">${this.n === 6 ? "See my score" : "Next question"}</button></div>`);
+    this.status();
+  }
+  next() { this.showing = false; this.n++; this.save(); this.draw(); }
+  finish() {
+    const tot = this.total(), best = store.get("rare-best", 0);
+    if (!this.practice && !this.saved) { this.saved = true; if (tot > best) store.set("rare-best", tot); }
+    this.card.stage(`<div class="col rf"><div class="rq">${tot} points</div>
+      <div class="rsum">${this.got.map((g, i) => `<div><b>${esc(RARE[this.qs[i]].q)}</b><span>${g ? `${esc(g.a)} · +${g.pts}` : "—"}</span></div>`).join("")}</div>
+      <div class="info">${this.practice ? "Practice round." : `Best daily score: ${Math.max(tot, best)}. A new dive tomorrow.`}</div>
+      <button class="pill on" data-again="1">Another round</button></div>`);
+    this.card.msg(this.practice ? "Practice round done" : "Today's dive done");
+  }
+  click(e) {
+    if (e.target.closest("[data-next]")) return this.next();
+    if (e.target.closest("[data-again]")) return this.act();
+    const b = e.target.closest("[data-k]"); if (b) this.key(b.dataset.k);
+  }
+}
+
+const MAKERS = { wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds };
 
 class WallGames extends HTMLElement {
   setConfig(c) { this._c = c || {}; }
@@ -518,19 +678,20 @@ class WallGames extends HTMLElement {
     const last = store.get("open", "");
     if (MAKERS[last]) this._open(last); else this._menu();
   }
-  disconnectedCallback() { window.removeEventListener("resize", this._winH); window.removeEventListener("keydown", this._keyH); }
+  disconnectedCallback() { this._g?.destroy?.(); window.removeEventListener("resize", this._winH); window.removeEventListener("keydown", this._keyH); }
   _fit() { const w = this.shadowRoot?.querySelector(".wrap"); if (w) w.style.height = `${Math.max(400, window.innerHeight - Math.max(0, this.getBoundingClientRect().top))}px`; }
   stage(html) { this.root.querySelector(".stage").innerHTML = html; }
   msg(t) { this.root.querySelector(".msg").textContent = t || ""; }
   acts() { this.root.querySelector(".acts").innerHTML = (this._g?.acts() || []).map((a) => `<button class="pill ${a.on ? "on" : ""}" data-act="${a.id}">${esc(a.label)}</button>`).join(""); }
   _menu() {
+    this._g?.destroy?.();
     this._g = null; store.set("open", "");
     this.root.querySelector(".back").hidden = true; this.root.querySelector("h1").textContent = "Games"; this.msg(""); this.acts();
     this.stage(`<div class="menu">${GAMES.map((g) => `<button class="tile" data-game="${g.id}"><span class="ic" style="background:${g.color}"><ha-icon icon="${g.icon}"></ha-icon></span><b>${g.name}</b><small>${g.blurb}</small></button>`).join("")}</div>`);
   }
   _open(id) {
     const g = GAMES.find((x) => x.id === id); if (!g) return;
-    store.set("open", id);
+    this._g?.destroy?.(); store.set("open", id);
     this.root.querySelector(".back").hidden = false; this.root.querySelector("h1").textContent = g.name;
     try { this._g = new MAKERS[id](this); } catch (err) { console.warn("wall-games: starting fresh", err); store.set(id, null); this._g = new MAKERS[id](this); }
     this.acts(); this._g.draw();
