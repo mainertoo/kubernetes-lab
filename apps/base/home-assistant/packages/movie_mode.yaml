@@ -1,0 +1,98 @@
+# movie_mode.yaml — HA package: "Movies" — stop the music, darken the kitchen, breakfast
+# nook and family room, and leave the family room sconces on low.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# Music: only Music Assistant players whose app is Music Assistant itself (an MA queue
+# playing) are stopped — MA also lists the TVs as players, and stopping one of those could
+# stop the movie. The Sonos Arc's own player is paused only if it is playing and its source
+# is not TV (the Arc IS the movie's sound).
+# Sconces: TV Sconce is a dimmer → 40 %. Bookshelf Sconce is on/off only (TSW02 relay) and
+# cannot do 40 %, so it is turned on at full.
+# Lights off: only those that are on (no Bond here, but it keeps logbooks/HomeKit quiet).
+# Not touched: other rooms, TVs, thermostats, locks.
+# ─────────────────────────────────────────────────────────────────────────────
+script:
+  movie_mode:
+    alias: Movies
+    description: >-
+      Stops any music, turns off the kitchen, breakfast nook and family room lights, and
+      sets the family room sconces to 40 % (the bookshelf sconce only does on/off).
+    icon: mdi:movie-open
+    mode: single
+    sequence:
+      - variables:
+          off_lights:
+            - light.kitchen_overhead_dimmer
+            - light.kitchen_sink_sconce
+            - light.kitchen_under_cabinet_lights
+            - light.smart_dimmer_switch_2203109361836155858548e1e98bc30b   # Breakfast Nook
+            - light.family_room_overhead_dimmer
+            - light.tsw02_switch_1          # Bookshelf Overhead
+          dim_sconce: light.tv_sconce_dimmer
+          onoff_sconce: light.tsw02_switch_2   # Bookshelf Sconce — on/off only
+          ma_playing: >-
+            {{ integration_entities('music_assistant') | select('match', 'media_player\.')
+               | select('is_state', 'playing') | select('is_state_attr', 'app_id', 'music_assistant') | list }}
+          sonos_music: >-
+            {{ ['media_player.sonos_arc'] | select('is_state', 'playing')
+               | reject('is_state_attr', 'source', 'TV') | list }}
+          lights_on: "{{ off_lights | select('is_state', 'on') | list }}"
+      - if: "{{ ma_playing | count > 0 }}"
+        then:
+          - action: media_player.media_stop
+            continue_on_error: true
+            target:
+              entity_id: "{{ ma_playing }}"
+      - if: "{{ sonos_music | count > 0 }}"
+        then:
+          - action: media_player.media_pause
+            continue_on_error: true
+            target:
+              entity_id: "{{ sonos_music }}"
+      - repeat:
+          for_each: "{{ lights_on }}"
+          sequence:
+            - action: light.turn_off
+              continue_on_error: true
+              target:
+                entity_id: "{{ repeat.item }}"
+      - action: light.turn_on
+        continue_on_error: true
+        target:
+          entity_id: "{{ dim_sconce }}"
+        data:
+          brightness_pct: 40
+      - action: light.turn_on
+        continue_on_error: true
+        target:
+          entity_id: "{{ onoff_sconce }}"
+      - variables:
+          stopped: "{{ (ma_playing + sonos_music) | count }}"
+          result: >-
+            {{ {'result': 'Movie time. '
+                ~ ('Stopped the music. ' if stopped | int(0) else '')
+                ~ 'Kitchen, breakfast nook and family room lights off, sconces on low.'} }}
+      - stop: done
+        response_variable: result
+
+automation:
+  - id: movie_mode_voice
+    alias: "Family Room — Movies by voice"
+    description: >-
+      "Movie time" to Assist runs script.movie_mode and speaks what it did.
+    mode: single
+    triggers:
+      - trigger: conversation
+        command:
+          - "movie (time|night|mode)"
+          - "(start|run|turn on) [the] movie[s] [mode|scene]"
+          - "(it's|it is) movie (time|night)"
+          - "(let's|lets) watch a movie"
+    actions:
+      - action: script.movie_mode
+        response_variable: r
+      - set_conversation_response: "{{ r.result }}"

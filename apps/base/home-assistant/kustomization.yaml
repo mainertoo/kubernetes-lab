@@ -38,6 +38,7 @@ configMapGenerator:
       - doors_voice.yaml=./packages/doors_voice.yaml
       - snow_voice.yaml=./packages/snow_voice.yaml
       - front_door_lock_watchdog.yaml=./packages/front_door_lock_watchdog.yaml
+      - movie_mode.yaml=./packages/movie_mode.yaml
       - goodnight.yaml=./packages/goodnight.yaml
       - rolo_home_alone.yaml=./packages/rolo_home_alone.yaml
   # Git-managed custom integration (no Marketplace source): mounted read-only at
