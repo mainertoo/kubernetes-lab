@@ -9,7 +9,9 @@
  * The wall screen itself (the non-admin "Family Wall" login) also gets: no HA header or sidebar on
  * any /family-wall page, a floating back button on every sub-page (hold it, or any empty spot, to show the HA bar
  * for 30 s), no frosted-glass blur (on the Pi's GPU it doubled frame times), and a bubble showing what the
- * wall's voice satellite heard and answered. localStorage "wall-screen" = "1"/"0" overrides. */
+ * wall's voice satellite heard and answered. localStorage "wall-screen" = "1"/"0" overrides.
+ * Home background: an optional Immich photo behind the Home page only (picked in the Themes panel, kept by
+ * media_source.py, shared by every screen); every other page keeps the theme's own background. */
 const PATH = "/family-wall", THEME = "input_text.wall_theme", MODE = "input_select.wall_theme_mode", CACHE = "wall-themes-last";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const getHass = () => document.querySelector("home-assistant")?.hass;
@@ -104,7 +106,7 @@ function skinCalendars(panel, theme, night) {
 }
 function unskin(panel) {
   for (const k of W.on?.keys || []) panel.style.removeProperty(k);
-  W.on = null;
+  W.on = null; BG.on = null;
 }
 function chosen() {
   const st = getHass()?.states || {}, last = JSON.parse(localStorage.getItem(CACHE) || "{}");
@@ -132,7 +134,32 @@ function apply() {
     localStorage.setItem(CACHE, JSON.stringify({ id: theme.id, mode }));
     window.dispatchEvent(new CustomEvent("wall-theme-changed"));
   }
+  background(panel, night); bgLoad();
   skinCalendars(panel, theme, night);
+}
+/* ---------- Home page background: one Immich photo, Home only ---------- */
+const BG = { photo: undefined, url: null, at: 0, busy: false, on: null };
+const isHome = () => location.pathname === PATH + "/home" || location.pathname === PATH;
+async function bgLoad(force) {
+  if (BG.busy || (!force && Date.now() - BG.at < 300e3)) return;        // every 5 min: another screen may have changed it
+  const h = getHass(); if (!h?.connection) return; BG.busy = true; BG.at = Date.now();
+  try {
+    const { photo } = await h.connection.sendMessagePromise({ type: "wall_photos/background" });
+    if (photo !== BG.photo) {
+      let url = null;
+      if (photo) { const [u, a] = photo.split("|"), r = await h.fetchWithAuth(`/immich/${u}/${a}/preview/image/jpeg`); if (r.ok) url = URL.createObjectURL(await r.blob()); }
+      if (BG.url) URL.revokeObjectURL(BG.url);
+      BG.photo = photo; BG.url = url; apply();
+      window.dispatchEvent(new CustomEvent("wall-background-changed"));
+    }
+  } catch (e) { console.warn("wall-themes: background not loaded", e); } finally { BG.busy = false; }
+}
+function background(panel, night) {
+  // A veil in the theme's own mood keeps the cards' text readable over any photo.
+  const veil = night ? "rgba(0,0,0,.42)" : "rgba(255,255,255,.22)";
+  const want = isHome() && BG.url ? `linear-gradient(${veil},${veil}), url("${BG.url}") center / cover no-repeat` : null;
+  const key = `${W.on.key}|${want}`; if (BG.on === key) return; BG.on = key;
+  for (const k of ["--lovelace-background", "--view-background"]) panel.style.setProperty(k, want || W.on.vars[k]);
 }
 async function loadThemes() {
   const h = getHass(); if (!h) return;
@@ -333,10 +360,11 @@ function openPicker() {
 class Picker extends HTMLElement {
   connectedCallback() {
     this.attachShadow({ mode: "open" }); this._bye = () => this.remove(); this._key = (e) => e.key === "Escape" && this.remove();
-    this._re = () => this.draw(); window.addEventListener("wall-theme-changed", this._re);
+    this._re = () => this.draw(); window.addEventListener("wall-theme-changed", this._re); window.addEventListener("wall-background-changed", this._re); bgLoad(true);
     window.addEventListener("location-changed", this._bye); window.addEventListener("keydown", this._key); this.draw(); this.bump(); this.albums();
   }
-  disconnectedCallback() { clearTimeout(this._t); window.removeEventListener("wall-theme-changed", this._re); window.removeEventListener("location-changed", this._bye); window.removeEventListener("keydown", this._key); }
+  disconnectedCallback() { Object.values(this._th || {}).forEach((u) => u && URL.revokeObjectURL(u)); this._th = {}; window.removeEventListener("wall-background-changed", this._re);
+    clearTimeout(this._t); window.removeEventListener("wall-theme-changed", this._re); window.removeEventListener("location-changed", this._bye); window.removeEventListener("keydown", this._key); }
   bump() { clearTimeout(this._t); this._t = setTimeout(() => this.remove(), 90000); }
   get ws() { return document.querySelector("home-assistant")?.hass?.connection; }
   async albums() { try { [this._al, this._st] = await Promise.all([this.ws.sendMessagePromise({ type: "wall_photos/albums" }), window.wallPin.status()]); } catch (e) { this._al = null; } this.draw(); }   // the slideshow's Immich albums
@@ -344,6 +372,39 @@ class Picker extends HTMLElement {
     const A = this._al, a = A.find((x) => x.id === id); if (a.on && A.filter((x) => x.on).length === 1) return;   // keep at least one
     if (!(await window.wallPin.ask("change the photo albums"))) return;
     a.on = !a.on; this.draw(); this.ws?.sendMessagePromise({ type: "wall_photos/set", albums: A.filter((x) => x.on).map((x) => x.id) }).catch(() => {});
+  }
+  /* Home background picker: album → photos (Immich thumbnails, fetched with the screen's login) → tap one. */
+  async bgAlbum(id) {
+    this._bga = id; this._bgp = null; this._bgn = 48; this.draw();
+    try { this._bgp = await this.ws.sendMessagePromise({ type: "wall_photos/photos", album: id }); } catch (e) { this._bgp = []; }
+    this.draw(); this.thumbs();
+  }
+  async thumbs() {
+    const h = getHass(), th = (this._th ||= {}), todo = (this._bgp || []).slice(0, this._bgn).filter((p) => !(p.id in th));
+    for (let i = 0; i < todo.length; i += 8) {
+      await Promise.all(todo.slice(i, i + 8).map(async (p) => {
+        th[p.id] = null; const [u, a] = p.id.split("|");
+        try { const r = await h.fetchWithAuth(`/immich/${u}/${a}/thumbnail/image/jpeg`); if (r.ok) th[p.id] = URL.createObjectURL(await r.blob()); } catch (e) {}
+      }));
+      if (!this.isConnected) return; this.draw();
+    }
+  }
+  async setBg(photo) {
+    if (!(await window.wallPin.ask(photo ? "change the Home background" : "restore the default background"))) return;
+    try { await this.ws.sendMessagePromise({ type: "wall_photos/background_set", photo }); } catch (e) { console.warn("wall-themes: background not saved", e); return; }
+    this._bga = null; this._bgp = null; await bgLoad(true); this.draw();
+  }
+  bgHtml() {
+    const cur = BG.url ? `<div class="bgnow"><img src="${BG.url}" alt="Current Home background"><div><b>Custom photo</b><p>Shown behind the Home page only.</p>
+      <div class="al"><button data-bgr="1"><ha-icon icon="mdi:restore"></ha-icon>Restore default background</button></div></div></div>` : `<p>The Home page uses the theme's own background.</p>`;
+    let pick = `<div class="al">${(this._al || []).map((a) => `<button data-bga="${esc(a.id)}" class="${this._bga === a.id ? "on" : ""}"><ha-icon icon="mdi:image-album"></ha-icon>${esc(a.name)}</button>`).join("")}</div>`;
+    if (this._bga) {
+      const P = this._bgp, th = this._th || {};
+      pick += !P ? `<p>Loading photos…</p>` : !P.length ? `<p>No photos in this album.</p>`
+        : `<div class="ph">${P.slice(0, this._bgn).map((p) => `<button data-bgp="${esc(p.id)}" aria-label="${esc(p.name)}" class="${p.id === BG.photo ? "on" : ""}" ${th[p.id] ? `style="background-image:url('${th[p.id]}')"` : ""}></button>`).join("")}</div>` +
+          (P.length > this._bgn ? `<div class="al"><button data-bgm="1"><ha-icon icon="mdi:dots-horizontal"></ha-icon>Show more (${P.length - this._bgn})</button></div>` : "");
+    }
+    return `<h3>Home background</h3>${cur}<p>${BG.url ? "Pick another photo" : "Pick a photo"} from an album to put it behind the Home page. Needs the wall PIN.</p>${pick}`;
   }
   mini(t, part) {
     const p = t[part], s = t.shape, dot = (c) => `<i style="flex:1;height:11px;border-radius:${s.event_radius === "8px" ? "3px" : "6px"};background:${c}"></i>`;
@@ -355,6 +416,7 @@ class Picker extends HTMLElement {
     if (!W.themes.length || !this.shadowRoot) return;
     const { theme, mode } = chosen();
     for (const [k, x] of Object.entries(W.on?.vars || {})) this.style.setProperty(k, x);
+    const top = this.shadowRoot.getElementById("p")?.scrollTop || 0;
     this.shadowRoot.innerHTML = `<style>
 :host{position:fixed;inset:0;z-index:9;font-family:var(--wt-font);color:var(--wt-text)}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;border:0;cursor:pointer;text-align:left}button:focus-visible{outline:3px solid var(--wt-accent);outline-offset:3px}
@@ -369,18 +431,25 @@ header{display:flex;justify-content:space-between;align-items:center;margin-bott
 .al{display:flex;flex-wrap:wrap;gap:10px}.al button{min-height:54px;padding:0 18px;border-radius:27px;background:var(--wt-track);font-size:18px;font-weight:700;display:inline-flex;align-items:center;gap:8px}.al .on{background:var(--wt-button);color:var(--wt-button-text)}h3{margin:26px 6px 12px;font-size:22px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.m{border-radius:15px;padding:10px;overflow:hidden}.m b{font-size:15px}.m .r{display:flex;gap:5px;margin:7px 0}
 .c{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;height:62px}.c span{display:flex;align-items:flex-start;padding:4px;border-radius:5px}
-p{font-size:16px;color:var(--wt-muted);margin:4px 6px 0}</style><div id="bg"></div>
+p{font-size:16px;color:var(--wt-muted);margin:4px 6px 0}
+.bgnow{display:flex;gap:16px;align-items:center;padding:12px;border-radius:22px;background:var(--wt-column);margin-bottom:10px}.bgnow img{width:220px;height:124px;object-fit:cover;border-radius:14px}.bgnow b{font-size:19px;margin:0 6px}.bgnow .al{margin-top:10px}
+.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;margin:12px 0}.ph button{aspect-ratio:1;border-radius:12px;background:var(--wt-track) center/cover no-repeat;border:3px solid transparent}.ph .on{border-color:var(--wt-accent)}</style><div id="bg"></div>
 <div id="p" role="dialog" aria-label="Themes"><header><h2>Themes</h2><button id="x" aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button></header>
 <div class="seg">${[["Auto", "mdi:theme-light-dark"], ["Day", "mdi:weather-sunny"], ["Night", "mdi:weather-night"]].map(([m, i]) => `<button data-m="${m}" class="${m === mode ? "on" : ""}" aria-pressed="${m === mode}"><ha-icon icon="${i}"></ha-icon>${m}</button>`).join("")}</div>
 <div class="g">${W.themes.map((t) => `<button class="t ${t.id === theme.id ? "on" : ""}" data-t="${esc(t.id)}" aria-pressed="${t.id === theme.id}"><div class="pair">${this.mini(t, "day")}${this.mini(t, "night")}</div><strong>${esc(t.name)}${t.id === theme.id ? '<ha-icon icon="mdi:check-circle"></ha-icon>' : ""}</strong><small>${esc(t.description)}</small></button>`).join("")}</div>
 <p>Auto switches at sunrise and sunset. Every screen showing this dashboard follows your choice.</p>
-${this._al?.length ? `<h3>Photo albums</h3><div class="al">${this._al.map((a) => `<button data-al="${esc(a.id)}" class="${a.on ? "on" : ""}" aria-pressed="${a.on}"><ha-icon icon="mdi:${a.on ? "check-circle" : "circle-outline"}"></ha-icon>${esc(a.name)}</button>`).join("")}</div><p>The slideshow shows the albums that are on. An album appears here when it is shared in Immich with the wall's Immich account. Changes show within 10 minutes. Needs the wall PIN.</p>` : ""}${this._st?.admin ? `<h3>Wall PIN</h3><div class="al"><button data-pin="1"><ha-icon icon="mdi:lock-reset"></ha-icon>${this._st.pin_set ? "Change the wall PIN" : "Set a wall PIN"}</button></div><p>Asked on the wall before editing chores, deleting calendar events, or changing the Snow mountains or photo albums. You are an admin here, so this screen never asks.</p>` : ""}</div>`;
+${this._al?.length || BG.url ? this.bgHtml() : ""}${this._al?.length ? `<h3>Photo albums</h3><div class="al">${this._al.map((a) => `<button data-al="${esc(a.id)}" class="${a.on ? "on" : ""}" aria-pressed="${a.on}"><ha-icon icon="mdi:${a.on ? "check-circle" : "circle-outline"}"></ha-icon>${esc(a.name)}</button>`).join("")}</div><p>The slideshow shows the albums that are on. An album appears here when it is shared in Immich with the wall's Immich account. Changes show within 10 minutes. Needs the wall PIN.</p>` : ""}${this._st?.admin ? `<h3>Wall PIN</h3><div class="al"><button data-pin="1"><ha-icon icon="mdi:lock-reset"></ha-icon>${this._st.pin_set ? "Change the wall PIN" : "Set a wall PIN"}</button></div><p>Asked on the wall before editing chores, deleting calendar events, or changing the Snow mountains or photo albums. You are an admin here, so this screen never asks.</p>` : ""}</div>`;
     const $ = (q) => this.shadowRoot.querySelectorAll(q);
     $("#bg, #x").forEach((e) => (e.onclick = this._bye));
     $("[data-m]").forEach((e) => (e.onclick = () => { this.bump(); choose({ mode: e.dataset.m }); this.draw(); }));
     $("[data-t]").forEach((e) => (e.onclick = () => { this.bump(); choose({ id: e.dataset.t }); this.draw(); }));
     $("[data-al]").forEach((e) => (e.onclick = () => { this.bump(); this.pick(e.dataset.al); }));
     $("[data-pin]").forEach((e) => (e.onclick = async () => { this.bump(); if (await window.wallPin.set()) this.albums(); }));
+    $("[data-bga]").forEach((e) => (e.onclick = () => { this.bump(); this.bgAlbum(e.dataset.bga); }));
+    $("[data-bgp]").forEach((e) => (e.onclick = () => { this.bump(); this.setBg(e.dataset.bgp); }));
+    $("[data-bgm]").forEach((e) => (e.onclick = () => { this.bump(); this._bgn += 48; this.draw(); this.thumbs(); }));
+    $("[data-bgr]").forEach((e) => (e.onclick = () => { this.bump(); this.setBg(null); }));
+    if (top) this.shadowRoot.getElementById("p").scrollTop = top;      // redraws (thumbnails arriving) keep the place
   }
 }
 

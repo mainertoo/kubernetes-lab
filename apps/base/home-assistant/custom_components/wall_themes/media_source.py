@@ -10,6 +10,11 @@ through the Immich integration's own /immich/... view; photos browsers can show,
 the Immich integration's full-size address. No Immich key or address reaches the browser.
 
 WebSocket commands (any logged-in user): wall_photos/albums, wall_photos/set (needs the wall PIN).
+
+The Home page's custom background is one photo from those albums, kept in the same store:
+wall_photos/photos {album} lists an album's photos for the picker, wall_photos/background reads the choice,
+wall_photos/background_set {photo: "<uid>|<asset>" or null} changes it (wall PIN; null = the theme's own).
+The browser draws Immich's JPEG preview of it through /immich/<uid>/<asset>/preview/image/jpeg.
 """
 
 from __future__ import annotations
@@ -53,14 +58,24 @@ class Picks:
     def __init__(self, hass: HomeAssistant) -> None:
         self._store: Store[dict[str, Any]] = Store(hass, 1, "wall_photos")
         self.albums: list[str] = []
+        self.background: str | None = None                   # "<immich entry unique id>|<asset id>"
 
     async def async_load(self) -> None:
-        self.albums = (await self._store.async_load() or {}).get("albums", [])
+        data = await self._store.async_load() or {}
+        self.albums, self.background = data.get("albums", []), data.get("background")
+
+    def _save(self) -> None:
+        self._store.async_delay_save(lambda: {"albums": self.albums, "background": self.background}, 1)
 
     @callback
     def set(self, albums: list[str]) -> None:
         self.albums = albums
-        self._store.async_delay_save(lambda: {"albums": self.albums}, 1)
+        self._save()
+
+    @callback
+    def set_background(self, photo: str | None) -> None:
+        self.background = photo
+        self._save()
 
 
 async def all_albums(hass: HomeAssistant) -> list[BrowseMediaSource]:
@@ -140,5 +155,34 @@ async def async_setup_photos(hass: HomeAssistant) -> None:
         picks.set(msg["albums"])
         connection.send_result(msg["id"])
 
-    for command in (ws_albums, ws_set):
+    @websocket_api.websocket_command({vol.Required("type"): "wall_photos/photos", vol.Required("album"): str})
+    @websocket_api.async_response
+    async def ws_photos(hass, connection, msg) -> None:
+        uid, _, album = msg["album"].partition("|")
+        try:
+            inner = await media_source.async_browse_media(hass, f"{IMMICH}{uid}|albums|{album}")
+        except BrowseError as err:
+            connection.send_error(msg["id"], "not_found", str(err))
+            return
+        out = []
+        for c in inner.children or []:
+            parts = c.identifier.split("|")
+            if len(parts) >= 6 and parts[5].startswith("image/"):
+                out.append({"id": f"{parts[0]}|{parts[3]}", "name": parts[4]})
+        connection.send_result(msg["id"], out)
+
+    @websocket_api.websocket_command({vol.Required("type"): "wall_photos/background"})
+    @callback
+    def ws_background(hass, connection, msg) -> None:
+        connection.send_result(msg["id"], {"photo": picks.background})
+
+    @websocket_api.websocket_command({vol.Required("type"): "wall_photos/background_set", vol.Required("photo"): vol.Any(None, vol.Match(r"^[\w-]+\|[\w-]+$"))})
+    @callback
+    def ws_background_set(hass, connection, msg) -> None:
+        if not allowed(hass, connection, msg["id"]):
+            return
+        picks.set_background(msg["photo"])
+        connection.send_result(msg["id"])
+
+    for command in (ws_albums, ws_set, ws_photos, ws_background, ws_background_set):
         websocket_api.async_register_command(hass, command)
