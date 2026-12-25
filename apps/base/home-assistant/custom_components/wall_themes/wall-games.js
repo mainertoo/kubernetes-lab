@@ -1,5 +1,5 @@
 /* wall-games — the family wall's Games page (custom:wall-games-card).
- * A menu of simple touch games: Wordle, Sudoku, Tic-tac-toe, Crossword, Word finder and Rare Finds.
+ * A menu of simple touch games: Wordle (daily, practice or 2 players), Sudoku, Tic-tac-toe, Crossword, Word finder and Rare Finds.
  * Rare Finds is our own take on rarity trivia like Krillion, with its own questions.
  * Everything runs in the page: puzzles are generated here (Sudoku with one solution, crosswords
  * laid out from the clue list below), games in progress are kept in this browser's localStorage.
@@ -184,9 +184,13 @@ class Wordle {
     if (s && s.day === today()) Object.assign(this, s);
     else Object.assign(this, { day: today(), answer: WORDS[dayNo() % WORDS.length], rows: [], cur: "", done: false, practice: false });
   }
-  save() { const { day, answer, rows, cur, done, practice } = this; store.set("wordle", { day, answer, rows, cur, done, practice }); }
-  acts() { return [{ id: "new", label: "New word" }]; }
-  act() { let a; do a = WORDS[rnd(WORDS.length)]; while (a === this.answer); Object.assign(this, { answer: a, rows: [], cur: "", done: false, practice: true }); this.save(); this.draw(); }
+  save() { const { day, answer, rows, cur, done, practice, two, setting } = this; store.set("wordle", { day, answer, rows, cur, done, practice, two, setting }); }
+  acts() { return [{ id: "new", label: "New word", on: !this.two && this.practice }, { id: "two", label: "2 players", on: !!this.two }]; }
+  act(id) {
+    if (id === "two") Object.assign(this, { two: true, setting: true, answer: "", rows: [], cur: "", done: false, practice: true });   // player 1 picks the word
+    else { let a; do a = WORDS[rnd(WORDS.length)]; while (a === this.answer); Object.assign(this, { two: false, setting: false, answer: a, rows: [], cur: "", done: false, practice: true }); }
+    this.save(); this.card.acts(); this.draw();
+  }
   score(g) {
     const a = this.answer.split(""), r = Array(5).fill("b");
     [...g].forEach((ch, i) => { if (ch === a[i]) { r[i] = "g"; a[i] = null; } });
@@ -194,6 +198,14 @@ class Wordle {
     return r;
   }
   draw() {
+    if (this.setting) {
+      const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k" data-k="${k}">${k}</button>`).join("")}</div>`;
+      this.card.stage(`<div class="col"><div class="big">Player 1: type a secret word</div><div class="info">Player 2, look away! The letters stay hidden.</div>
+        <div class="wr">${[0, 1, 2, 3, 4].map((i) => `<div class="wt ${this.cur[i] ? "f" : ""}">${this.cur[i] ? "●" : ""}</div>`).join("")}</div>
+        <div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}</div></div>`);
+      this.card.msg("2 players");
+      return;
+    }
     const keys = {};
     const rank = { b: 1, y: 2, g: 3 };
     for (const g of this.rows) this.score(g).forEach((s, i) => { if (rank[s] > (rank[keys[g[i]]] || 0)) keys[g[i]] = s; });
@@ -205,9 +217,16 @@ class Wordle {
     const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k ${keys[k] || ""}" data-k="${k}">${k}</button>`).join("")}</div>`;
     this.card.stage(`<div class="col"><div class="wb">${board}</div><div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}</div></div>`);
     const st = store.get("wordle-stats", { played: 0, won: 0, streak: 0 });
-    this.card.msg(this.done ? (this.rows.at(-1) === this.answer ? `🎉 Got it in ${this.rows.length}!` : `The word was ${this.answer}`) + (this.practice ? "" : ` · won ${st.won} of ${st.played}, streak ${st.streak}`) : this.practice ? "Practice word" : "Today's word");
+    if (this.two) this.card.msg(this.done ? (this.rows.at(-1) === this.answer ? `🎉 Player 2 got it in ${this.rows.length}!` : `Player 1 wins! The word was ${this.answer}`) : "2 players · Player 2, guess the word");
+    else this.card.msg(this.done ? (this.rows.at(-1) === this.answer ? `🎉 Got it in ${this.rows.length}!` : `The word was ${this.answer}`) + (this.practice ? "" : ` · won ${st.won} of ${st.played}, streak ${st.streak}`) : this.practice ? "Practice word" : "Today's word");
   }
   key(k) {
+    if (this.setting) {
+      if (k === "BACK") this.cur = this.cur.slice(0, -1);
+      else if (k === "ENTER") { if (this.cur.length < 5) { this.card.msg("Five letters, please"); return; } Object.assign(this, { answer: this.cur, cur: "", setting: false }); }
+      else if (/^[A-Z]$/.test(k) && this.cur.length < 5) this.cur += k;
+      this.save(); this.draw(); return;
+    }
     if (this.done) return;
     if (k === "BACK") this.cur = this.cur.slice(0, -1);
     else if (k === "ENTER") {
