@@ -18,16 +18,24 @@ class HouseMapCard extends HTMLElement {
   // HA keeps a view's cards when the wall goes to another page and re-attaches them on the way back. disconnectedCallback
   // frees the pictures and stops syncing (_drawn = null), so a re-attached card must redraw its floor, or the map, the
   // "N on" count and an open panel stay frozen at the moment it left.
-  connectedCallback() { this._tick = setInterval(() => this._clock(), 5000); if (this._m && this.$) this._setFloor(this._floor); }
-  disconnectedCallback() { clearInterval(this._tick); clearTimeout(this._idle); Object.values(this._img).forEach((u) => URL.revokeObjectURL(u)); this._img = {}; if (this._m) { this._drawn = null; } }
+  connectedCallback() { this._tick = setInterval(() => this._clock(), 5000); if (this._m && this.$) this._setFloor(this._floor); else if (this._h && !this._m && this.shadowRoot) this._load(); }
+  disconnectedCallback() { clearInterval(this._tick); clearTimeout(this._idle); clearTimeout(this._retry); Object.values(this._img).forEach((u) => URL.revokeObjectURL(u)); this._img = {}; if (this._m) { this._drawn = null; } }
 
   async _get(p) { const r = await this._h.fetchWithAuth(this._c.base + p); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r; }
   async _url(p) { return (this._img[p] ??= URL.createObjectURL(await (await this._get(p)).blob())); }
-  async _load() {
-    this.attachShadow({ mode: "open" });
+  // While HA is restarting, /api/house_map answers 404 or fails until the integration is up again, so a card loaded
+  // then keeps trying (5 s, then up to every 60 s) instead of showing the error until someone reloads the page.
+  async _load(n = 0) {
+    if (!this.shadowRoot) this.attachShadow({ mode: "open" });
+    clearTimeout(this._retry); if (this._loading) return; this._loading = true;
     try { this._m = await (await this._get("house.json")).json(); }
-    catch (e) { this.shadowRoot.innerHTML = `<ha-card style="padding:24px">House map could not load (${esc(e.message)}).</ha-card>`; return; }
-    this._shell(); this._setFloor(0);
+    catch (e) {
+      this._loading = false; if (!this.isConnected) return;   // detached: connectedCallback starts again
+      const wait = Math.min(60, 5 * 2 ** n);
+      this.shadowRoot.innerHTML = `<ha-card style="padding:24px">House map could not load (${esc(e.message)}). Trying again in ${wait} s…</ha-card>`;
+      this._retry = setTimeout(() => this._load(n + 1), wait * 1000); return;
+    }
+    this._loading = false; this._shell(); this._setFloor(0);
   }
   _s(id) { return this._h.states[id]; }
   _on(id) { return this._s(id)?.state === "on"; }
