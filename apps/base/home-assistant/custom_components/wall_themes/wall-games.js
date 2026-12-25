@@ -3,7 +3,8 @@
  * Rare Finds is our own take on rarity trivia like Krillion, with its own questions.
  * Everything runs in the page: puzzles are generated here (Sudoku with one solution, crosswords
  * laid out from the clue list below), games in progress are kept in this browser's localStorage.
- * Letter games bring their own on-screen keys, so the wall's system keyboard never opens.
+ * Letter games bring their own on-screen keys, so the wall's system keyboard never opens, and a microphone key that
+ * takes a spoken answer through the wall's Echo Dot (assist_satellite.ask_question returns what was said).
  * Word lists and clues were written for this page. */
 (() => {
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -15,6 +16,23 @@ const store = {
 };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 const dayNo = () => Math.floor(new Date().setHours(12, 0, 0, 0) / 864e5);
+
+// ── Dictionary for two-player Wordle (wall-games-dict.js, public-domain Webster's word list), loaded on first use ──
+let DICT = null;
+async function loadDict() {
+  if (DICT) return DICT;
+  if (!window.WALL_GAMES_DICT) await import("/wall_themes/wall-games-dict.js?v=1").catch((err) => console.warn("wall-games: no dictionary", err));
+  const W = window.WALL_GAMES_DICT; if (!W) return null;
+  const set = (str, n) => { const x = new Set(); for (let i = 0; i < str.length; i += n) x.add(str.slice(i, i + n)); return x; };
+  DICT = { 3: set(W.w3, 3), 4: set(W.w4, 4), 5: set(W.w5, 5) };
+  return DICT;
+}
+function isWord(word) {   // in the list, one of the game's own words, or a plural / past tense of a listed word
+  const w = word.toLowerCase(), D = DICT;
+  if (!D) return true;   // list could not load: do not block the game
+  return D[5].has(w) || WORDS.includes(word.toUpperCase()) ||
+    (/(s|d)$/.test(w) && D[4].has(w.slice(0, 4))) || (/(es|ed)$/.test(w) && D[3].has(w.slice(0, 3)));
+}
 
 // ── Word lists ──
 const WORDS = `apple beach bread brick brush candy chair chalk charm cheer chess chick child clock cloud clown coast couch crane cream
@@ -173,6 +191,9 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .rall span{display:inline-block;margin:0 6px 6px 0;padding:6px 10px;border-radius:10px;background:var(--wt-column, #eef0f3);font-size:16px}
 .rall span.me{background:#22c55e;color:#fff;font-weight:700}
 .rsum{display:flex;flex-direction:column;gap:8px;width:820px}.rsum div{display:flex;justify-content:space-between;gap:20px;font-size:20px;padding:10px 16px;border-radius:12px;background:var(--wt-card, #fff)}
+.k.mic{min-width:90px;background:color-mix(in srgb, var(--wt-accent, #3b82f6) 30%, var(--wt-column, #e5e7eb))}.k.mic ha-icon{--mdc-icon-size:30px}
+.k.mic.on{background:#ef4444;color:#fff;animation:pulse 1s infinite}@keyframes pulse{50%{filter:brightness(1.3)}}
+.hint{align-self:center;font-size:17px;opacity:.6;margin-left:10px}
 .side{display:flex;flex-direction:column;gap:18px;width:440px}
 `;
 
@@ -187,7 +208,7 @@ class Wordle {
   save() { const { day, answer, rows, cur, done, practice, two, setting } = this; store.set("wordle", { day, answer, rows, cur, done, practice, two, setting }); }
   acts() { return [{ id: "new", label: "New word", on: !this.two && this.practice }, { id: "two", label: "2 players", on: !!this.two }]; }
   act(id) {
-    if (id === "two") Object.assign(this, { two: true, setting: true, answer: "", rows: [], cur: "", done: false, practice: true });   // player 1 picks the word
+    if (id === "two") { Object.assign(this, { two: true, setting: true, answer: "", rows: [], cur: "", done: false, practice: true }); loadDict(); }   // player 1 picks a real word
     else { let a; do a = WORDS[rnd(WORDS.length)]; while (a === this.answer); Object.assign(this, { two: false, setting: false, answer: a, rows: [], cur: "", done: false, practice: true }); }
     this.save(); this.card.acts(); this.draw();
   }
@@ -200,7 +221,7 @@ class Wordle {
   draw() {
     if (this.setting) {
       const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k" data-k="${k}">${k}</button>`).join("")}</div>`;
-      this.card.stage(`<div class="col"><div class="big">Player 1: type a secret word</div><div class="info">Player 2, look away! The letters stay hidden.</div>
+      this.card.stage(`<div class="col"><div class="big">Player 1: type a secret word</div><div class="info">Player 2, look away! The letters stay hidden. It has to be a real word.</div>
         <div class="wr">${[0, 1, 2, 3, 4].map((i) => `<div class="wt ${this.cur[i] ? "f" : ""}">${this.cur[i] ? "●" : ""}</div>`).join("")}</div>
         <div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}</div></div>`);
       this.card.msg("2 players");
@@ -215,7 +236,7 @@ class Wordle {
       board += `<div class="wr">${[0, 1, 2, 3, 4].map((i) => { const ch = g ? g[i] : live[i] || ""; return `<div class="wt ${sc ? sc[i] : ch ? "f" : ""}">${ch}</div>`; }).join("")}</div>`;
     }
     const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k ${keys[k] || ""}" data-k="${k}">${k}</button>`).join("")}</div>`;
-    this.card.stage(`<div class="col"><div class="wb">${board}</div><div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}</div></div>`);
+    this.card.stage(`<div class="col"><div class="wb">${board}</div><div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}${this.done ? "" : `<div class="kr"><button class="k mic" data-k="MIC"><ha-icon icon="mdi:microphone"></ha-icon></button><span class="hint">or say the word</span></div>`}</div></div>`);
     const st = store.get("wordle-stats", { played: 0, won: 0, streak: 0 });
     if (this.two) this.card.msg(this.done ? (this.rows.at(-1) === this.answer ? `🎉 Player 2 got it in ${this.rows.length}!` : `Player 1 wins! The word was ${this.answer}`) : "2 players · Player 2, guess the word");
     else this.card.msg(this.done ? (this.rows.at(-1) === this.answer ? `🎉 Got it in ${this.rows.length}!` : `The word was ${this.answer}`) + (this.practice ? "" : ` · won ${st.won} of ${st.played}, streak ${st.streak}`) : this.practice ? "Practice word" : "Today's word");
@@ -223,7 +244,15 @@ class Wordle {
   key(k) {
     if (this.setting) {
       if (k === "BACK") this.cur = this.cur.slice(0, -1);
-      else if (k === "ENTER") { if (this.cur.length < 5) { this.card.msg("Five letters, please"); return; } Object.assign(this, { answer: this.cur, cur: "", setting: false }); }
+      else if (k === "ENTER") {
+        if (this.cur.length < 5) { this.card.msg("Five letters, please"); return; }
+        loadDict().then(() => {
+          if (!this.setting) return;
+          if (!isWord(this.cur)) { this.card.msg("That word isn't in the dictionary. Try a common word."); this.cur = ""; this.draw(); this.card.msg("That word isn't in the dictionary. Try a common word."); return; }
+          Object.assign(this, { answer: this.cur, cur: "", setting: false }); this.save(); this.draw();
+        });
+        return;
+      }
       else if (/^[A-Z]$/.test(k) && this.cur.length < 5) this.cur += k;
       this.save(); this.draw(); return;
     }
@@ -242,7 +271,14 @@ class Wordle {
     } else if (/^[A-Z]$/.test(k) && this.cur.length < 5) this.cur += k;
     this.save(); this.draw();
   }
-  click(e) { const b = e.target.closest("[data-k]"); if (b) this.key(b.dataset.k); }
+  click(e) { const b = e.target.closest("[data-k]"); if (!b) return; if (b.dataset.k === "MIC") return this.card.listen((t) => this.voice(t)); this.key(b.dataset.k); }
+  voice(text) {   // "pizza", or spelled "p i z z a"
+    if (this.done || this.setting) return;
+    const letters = text.toUpperCase().replace(/[^A-Z ]/g, "").trim(), spelled = letters.split(/\s+/).every((x) => x.length === 1) ? letters.replace(/\s+/g, "") : "";
+    const w = spelled.length === 5 ? spelled : letters.split(/\s+/).find((x) => x.length === 5);
+    if (!w) { this.card.msg(`Heard "${text}", which isn't a five-letter word`); return; }
+    this.cur = w; this.key("ENTER");
+  }
 }
 
 /* ───────── Sudoku ───────── */
@@ -436,7 +472,7 @@ class Crossword {
     const list = (d) => this.words.map((q, i) => q.d === d ? `<button data-w="${i}" class="${i === this.cur ? "on" : ""} ${this.cells(q).every(([r, c], k) => this.fill[`${r},${c}`] === q.w[k]) ? "done" : ""}"><b>${q.n}.</b> ${esc(q.clue)}</button>` : "").join("");
     const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : `<button class="k" data-k="${k}">${k}</button>`).join("")}</div>`;
     this.card.stage(`<div class="cg" style="grid-template-columns:repeat(${this.W},${sz}px);grid-template-rows:repeat(${this.H},${sz}px)">${g}</div>
-      <div class="col"><div class="clue">${p.n} ${p.d}: ${esc(p.clue)}</div><div class="kb s">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row("ZXCVBNM<")}</div>
+      <div class="col"><div class="clue">${p.n} ${p.d}: ${esc(p.clue)}</div><div class="kb s">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row("ZXCVBNM<")}<div class="kr"><button class="k w mic" data-k="MIC"><ha-icon icon="mdi:microphone"></ha-icon></button><span class="hint">or say the answer</span></div></div>
       <div class="cl"><div><h3>Across</h3>${list("across")}</div><div><h3>Down</h3>${list("down")}</div></div></div>`);
     this.card.msg(this.done ? "🎉 All done!" : "Tap a square or a clue · tap again to turn");
   }
@@ -449,9 +485,14 @@ class Crossword {
       const pick = same && cur[0] === r && cur[1] === c && hits.length > 1 ? hits.find(([i]) => i !== this.cur) : same || hits[0];
       [this.cur, this.pos] = pick;
     } else if (w) { this.cur = +w.dataset.w; this.pos = Math.max(0, this.cells(this.words[this.cur]).findIndex(([r, c]) => !this.fill[`${r},${c}`])); }
-    else if (k) { this.key(k.dataset.k); return; }
+    else if (k) { if (k.dataset.k === "MIC") return this.card.listen((t) => this.voice(t)); this.key(k.dataset.k); return; }
     else return;
     this.save(); this.draw();
+  }
+  voice(text) {   // the whole answer for the highlighted clue
+    const p = this.words[this.cur], cs = this.cells(p), w = text.toUpperCase().replace(/[^A-Z]/g, "");
+    if (w.length !== cs.length) { this.card.msg(`Heard "${text}": ${p.n} ${p.d} needs ${cs.length} letters`); return; }
+    this.pos = 0; for (const ch of w) this.key(ch);
   }
   key(k) {
     const p = this.words[this.cur], cs = this.cells(p);
@@ -565,16 +606,66 @@ Name a bird|Robin,Eagle,Owl,Parrot,Penguin,Crow|Blue jay,Cardinal,Duck,Pigeon,Ha
 Name a pasta shape|Spaghetti,Macaroni,Penne,Lasagna|Fettuccine,Ravioli,Rotini,Linguine,Bow tie/Farfalle|Rigatoni,Tortellini,Ziti,Shells,Angel hair,Gnocchi|Orzo,Orecchiette,Fusilli,Pappardelle,Ditalini,Cavatappi,Bucatini,Conchiglie,Gemelli,Manicotti,Cannelloni,Radiatori,Tagliatelle,Campanelle,Vermicelli
 Name something yellow|Banana,Sun,Lemon,School bus/Bus|Corn,Cheese,Duckling,Taxi,Pencil,Sunflower|Butter,Mustard,Egg yolk/Yolk,Pineapple,Canary,Bee,Daffodil|Dandelion,Lightning,Saffron,Tennis ball,Minion,Pikachu,Big Bird,SpongeBob,Highlighter,Rubber duck,Gold
 Name a Harry Potter character|Harry,Hermione,Ron,Dumbledore,Voldemort|Hagrid,Snape,Draco/Malfoy,Neville,Ginny|Dobby,Sirius,Luna,McGonagall,Fred,George,Lupin|Hedwig,Bellatrix,Cedric,Cho,Dudley,Petunia,Vernon,Filch,Flitwick,Sprout,Trelawney,Moody,Lockhart,Kreacher,Fawkes,Tonks,Percy,Quirrell,Umbridge,Lucius,Peeves,Moaning Myrtle/Myrtle,Scabbers,Crookshanks,Buckbeak,Slughorn,Grindelwald
-Name something at the beach|Sand,Water,Waves,Towel,Umbrella|Sunscreen,Seashells/Shells,Bucket,Shovel,Surfboard,Sandcastle|Lifeguard,Seagull,Crab,Swimsuit,Sunglasses,Cooler,Beach ball,Kite|Pier,Driftwood,Seaweed,Boardwalk,Flip flops,Snorkel,Tide pool,Lighthouse,Starfish,Jellyfish,Volleyball,Sandals`
+Name something at the beach|Sand,Water,Waves,Towel,Umbrella|Sunscreen,Seashells/Shells,Bucket,Shovel,Surfboard,Sandcastle|Lifeguard,Seagull,Crab,Swimsuit,Sunglasses,Cooler,Beach ball,Kite|Pier,Driftwood,Seaweed,Boardwalk,Flip flops,Snorkel,Tide pool,Lighthouse,Starfish,Jellyfish,Volleyball,Sandals
+Name a fruit|Apple,Banana,Orange,Grape,Strawberry|Watermelon,Pineapple,Mango,Peach,Pear,Cherry,Lemon,Blueberry|Kiwi,Plum,Raspberry,Lime,Cantaloupe,Coconut,Grapefruit,Apricot,Papaya,Pomegranate,Blackberry,Nectarine,Tangerine,Clementine|Guava,Lychee,Fig,Date,Persimmon,Passion fruit,Dragon fruit,Starfruit,Kumquat,Quince,Gooseberry,Elderberry,Durian,Jackfruit,Mulberry,Rambutan,Huckleberry,Saskatoon berry/Saskatoon
+Name a vegetable|Carrot,Broccoli,Potato,Corn,Lettuce|Tomato,Onion,Cucumber,Peas,Celery,Spinach,Pepper|Cauliflower,Zucchini,Cabbage,Green beans,Mushroom,Asparagus,Kale,Squash,Pumpkin,Beet,Sweet potato,Garlic|Radish,Turnip,Parsnip,Eggplant,Artichoke,Leek,Brussels sprouts,Okra,Rutabaga,Kohlrabi,Bok choy,Shallot,Yam,Fennel,Chard,Jicama,Watercress,Arugula
+Name a country in Asia|China,Japan,India,Korea/South Korea|Thailand,Vietnam,Philippines,Indonesia,Pakistan,Russia|Malaysia,Singapore,Nepal,Mongolia,Iran,Iraq,Saudi Arabia,Israel,Turkey,Bangladesh,Afghanistan,Sri Lanka,North Korea,Taiwan|Bhutan,Laos,Cambodia,Myanmar/Burma,Kazakhstan,Uzbekistan,Kyrgyzstan,Tajikistan,Turkmenistan,Maldives,Brunei,Oman,Yemen,Qatar,Kuwait,Bahrain,Jordan,Lebanon,Syria,Georgia,Armenia,Azerbaijan,East Timor/Timor-Leste,United Arab Emirates/UAE
+Name a country in Africa|Egypt,South Africa,Kenya,Nigeria|Morocco,Ethiopia,Ghana,Madagascar,Somalia,Sudan|Algeria,Tanzania,Uganda,Libya,Tunisia,Zimbabwe,Rwanda,Congo,Senegal,Cameroon,Angola,Namibia,Mali|Botswana,Zambia,Malawi,Mozambique,Niger,Chad,Burkina Faso,Benin,Togo,Liberia,Sierra Leone,Guinea,Gambia,Gabon,Eritrea,Djibouti,Lesotho,Eswatini/Swaziland,Mauritius,Seychelles,Cape Verde,Comoros,Mauritania,Burundi,South Sudan,Ivory Coast,Equatorial Guinea
+Name a US state|California,Texas,Florida,New York,Alaska,Hawaii|Washington,Arizona,Nevada,Colorado,Montana,Oregon,Ohio,Michigan,Georgia|Utah,Idaho,Wyoming,Maine,Vermont,Kansas,Oklahoma,Tennessee,Kentucky,Virginia,Louisiana,Illinois,Minnesota,Wisconsin,Pennsylvania,New Jersey,Massachusetts,Missouri,Iowa,Indiana,Alabama,North Carolina,South Carolina|Delaware,Rhode Island,Connecticut,New Hampshire,Nebraska,North Dakota,South Dakota,Arkansas,Mississippi,West Virginia,Maryland,New Mexico
+Name a world capital city|London,Paris,Ottawa,Washington,Tokyo,Rome|Berlin,Madrid,Beijing,Moscow,Mexico City,Dublin,Athens|Canberra,Cairo,Seoul,Bangkok,Lisbon,Amsterdam,Stockholm,Oslo,Copenhagen,Vienna,Brussels,Buenos Aires,New Delhi,Havana,Lima|Helsinki,Reykjavik,Warsaw,Prague,Budapest,Bern,Nairobi,Wellington,Santiago,Bogota,Caracas,Quito,Brasilia,Manila,Hanoi,Jakarta,Kathmandu,Ankara,Tehran,Riyadh,Doha,Kyiv/Kiev,Bucharest,Sofia,Belgrade,Tallinn,Riga,Vilnius,Ulaanbaatar,Montevideo,Accra
+Name a Canadian city|Toronto,Vancouver,Montreal,Calgary,Edmonton,Ottawa|Winnipeg,Quebec City,Halifax,Victoria,Regina,Saskatoon|Hamilton,London,Kelowna,Kingston,Windsor,Moncton,Fredericton,Charlottetown,St Johns,Whitehorse,Yellowknife,Mississauga,Red Deer,Kamloops|Iqaluit,Sudbury,Thunder Bay,Nanaimo,Prince George,Lethbridge,Medicine Hat,Brandon,Moose Jaw,Sherbrooke,Gatineau,Laval,Saint John,Sault Ste Marie,Timmins,Trois-Rivieres
+Name a car brand|Ford,Toyota,Honda,Chevrolet/Chevy,Tesla|BMW,Mercedes,Nissan,Jeep,Dodge,Hyundai,Volkswagen/VW,Kia|Audi,Subaru,Mazda,GMC,Ram,Lexus,Porsche,Ferrari,Lamborghini,Volvo,Cadillac,Chrysler,Buick|Acura,Infiniti,Lincoln,Mitsubishi,Genesis,Rivian,Polestar,Fiat,Alfa Romeo,Maserati,Bentley,Rolls-Royce,Aston Martin,Bugatti,McLaren,Mini,Jaguar,Land Rover,Lotus,Lucid
+Name a fast food restaurant|McDonalds,Burger King,Wendys,Subway,Tim Hortons/Tims|KFC,Taco Bell,A&W,Pizza Hut,Dominos,Starbucks,Dairy Queen/DQ|Chipotle,Popeyes,Five Guys,Harveys,Arbys,Chick-fil-A,Mary Browns,Little Caesars,Dennys,Sonic,In-N-Out|Wingstop,Panda Express,Jack in the Box,Carls Jr,Culvers,Whataburger,Shake Shack,Freshii,Quiznos,Jimmy Johns,Panera,Smashburger,Booster Juice,Edo Japan,Fatburger,Chuck E Cheese,Hardees
+Name a Pokemon|Pikachu,Charizard,Bulbasaur,Squirtle,Charmander|Eevee,Jigglypuff,Mewtwo,Mew,Snorlax,Psyduck,Meowth,Gengar|Lucario,Gyarados,Dragonite,Magikarp,Onix,Togepi,Vulpix,Ditto,Lapras,Machamp,Greninja,Piplup,Mimikyu|Wobbuffet,Slowpoke,Ekans,Arbok,Geodude,Zubat,Sylveon,Umbreon,Rayquaza,Lugia,Ho-Oh,Celebi,Garchomp,Tyranitar,Blaziken,Sceptile,Bidoof,Rowlet,Sprigatito,Fuecoco,Quaxly,Gardevoir,Cubone,Haunter,Abra
+Name a Star Wars character|Luke Skywalker/Luke,Darth Vader/Vader,Yoda,Han Solo/Han,Leia/Princess Leia|Chewbacca/Chewie,R2-D2/R2D2,C-3PO/C3PO,Obi-Wan/Obi-Wan Kenobi/Kenobi,Grogu/Baby Yoda,Mandalorian/Mando|Kylo Ren,Rey,Finn,Poe,Palpatine/Emperor,Anakin,Boba Fett,Jabba,Padme,BB-8/BB8,Lando,Ahsoka|Mace Windu,Qui-Gon,Count Dooku/Dooku,Darth Maul/Maul,General Grievous/Grievous,Jar Jar/Jar Jar Binks,Wedge,Admiral Ackbar/Ackbar,Greedo,Jyn Erso,Cassian,K-2SO,Ezra,Thrawn,Bossk,Watto,Rose,Snoke,Hux,Cad Bane
+Name a Mario character|Mario,Luigi,Bowser,Peach/Princess Peach|Yoshi,Toad,Donkey Kong,Wario,Daisy|Waluigi,Rosalina,Koopa,Goomba,Boo,Shy Guy,Bowser Jr,Diddy Kong,Toadette,Birdo|Kamek,Lakitu,Dry Bones,King Boo,Pauline,Cappy,Piranha Plant,Chain Chomp,Bob-omb,Blooper,Nabbit,Petey Piranha,Koopa Troopa,Funky Kong,Cranky Kong,Hammer Bro,Thwomp,Magikoopa,Kooper
+Name a kind of cheese|Cheddar,Mozzarella,Swiss,Parmesan|Brie,Feta,Gouda,Cream cheese,Provolone,Monterey Jack/Jack|Blue cheese,Ricotta,Cottage cheese,Colby,Havarti,Pepper jack,Camembert,Mascarpone,Muenster,Goat cheese|Gruyere,Manchego,Halloumi,Paneer,Asiago,Emmental,Edam,Roquefort,Gorgonzola,Stilton,Burrata,Pecorino,Fontina,Limburger,Oka,Raclette,Queso fresco,Boursin,Jarlsberg
+Name a dessert|Cake,Ice cream,Cookies,Pie,Brownies|Cupcake,Cheesecake,Pudding,Donut/Doughnut,Jello,Apple pie|Tiramisu,Sundae,Cobbler,Fudge,Muffin,Popsicle,Milkshake,Smores,Churros,Butter tart,Nanaimo bar,Rice Krispie square|Creme brulee,Baklava,Mousse,Eclair,Macaron,Cannoli,Flan,Trifle,Sorbet,Gelato,Pavlova,Profiterole,Strudel,Parfait,Souffle,Panna cotta,Beavertail,Tres leches,Mochi
+Name a flower|Rose,Tulip,Daisy,Sunflower|Lily,Daffodil,Dandelion,Orchid,Lavender,Carnation|Poppy,Violet,Marigold,Iris,Lilac,Peony,Pansy,Petunia,Hibiscus,Hydrangea,Magnolia,Lotus|Chrysanthemum/Mum,Begonia,Zinnia,Snapdragon,Dahlia,Gardenia,Jasmine,Azalea,Camellia,Foxglove,Geranium,Gladiolus,Crocus,Bluebell,Buttercup,Lupine,Wild rose,Hyacinth,Amaryllis,Poinsettia,Freesia,Aster,Calla lily
+Name an insect|Ant,Bee,Fly,Butterfly,Mosquito|Ladybug,Grasshopper,Beetle,Dragonfly,Wasp,Cockroach,Moth|Cricket,Firefly,Caterpillar,Hornet,Termite,Flea,Praying mantis/Mantis,Stick bug,Bumblebee,Gnat|Earwig,Cicada,Aphid,Weevil,Silverfish,Lacewing,Katydid,Damselfly,Louse/Lice,Mayfly,Horsefly,Scarab,Water strider,Stink bug,Monarch,Bed bug
+Name a reptile|Snake,Turtle,Lizard,Alligator,Crocodile|Iguana,Gecko,Chameleon,Tortoise,Rattlesnake,Cobra,Python|Komodo dragon,Boa,Anaconda,Gila monster,Bearded dragon,Sea turtle,Garter snake,Viper|Tuatara,Gharial,Caiman,Skink,Monitor lizard,Horned lizard,Mamba,Black mamba,Copperhead,Cottonmouth,King cobra,Basilisk,Anole,Leatherback,Snapping turtle
+Name a wild animal found in Canada|Moose,Bear,Beaver,Deer,Wolf|Elk,Fox,Polar bear,Raccoon,Skunk,Coyote,Grizzly,Squirrel|Caribou,Lynx,Bobcat,Cougar,Porcupine,Otter,Muskrat,Bighorn sheep,Bison,Mountain goat,Rabbit,Badger,Weasel|Wolverine,Marten,Fisher,Pika,Marmot,Muskox,Ermine,Mink,Pronghorn,Arctic fox,Narwhal,Beluga,Walrus,Chipmunk,Gopher,Vole,Shrew,Snowshoe hare
+Name a cat breed|Siamese,Persian,Tabby,Maine Coon|Sphynx,Ragdoll,Bengal,Calico|British Shorthair,Russian Blue,Scottish Fold,Abyssinian,Himalayan,Burmese,Manx|Birman,Devon Rex,Cornish Rex,Norwegian Forest,Savannah,Siberian,Tonkinese,Ocicat,Turkish Van,Egyptian Mau,Bombay,Chartreux,Exotic Shorthair,Somali,Balinese
+Name a job|Doctor,Teacher,Police officer/Police,Firefighter,Nurse|Chef,Farmer,Pilot,Dentist,Lawyer,Mechanic,Vet,Engineer|Plumber,Electrician,Carpenter,Scientist,Artist,Pharmacist,Librarian,Accountant,Cashier,Baker,Mail carrier/Mailman,Programmer|Architect,Astronaut,Zookeeper,Lifeguard,Paramedic,Barber,Butcher,Welder,Surgeon,Judge,Journalist,Photographer,Florist,Tailor,Translator,Geologist,Meteorologist,Optometrist,Locksmith,Plumber
+Name a school subject|Math,Science,English,Reading,Gym/Phys Ed/PE|Art,Music,Social Studies,History,French,Spelling|Geography,Biology,Chemistry,Physics,Health,Writing,Drama,Spanish,Computer science/Coding|Algebra,Geometry,Calculus,Economics,Psychology,Band,Choir,Shop,Home Ec,Latin,Philosophy,Robotics,Statistics,Woodworking,Cooking,Law,Sociology
+Name a sport|Hockey,Soccer,Basketball,Football,Baseball|Tennis,Golf,Swimming,Volleyball,Skiing,Running|Boxing,Wrestling,Gymnastics,Curling,Lacrosse,Cricket,Rugby,Skateboarding,Snowboarding,Cycling,Badminton,Bowling,Track|Fencing,Archery,Rowing,Sailing,Surfing,Diving,Judo,Karate,Polo,Water polo,Squash,Handball,Bobsled,Luge,Triathlon,Pickleball,Ultimate,Rock climbing,Kayaking,Equestrian,Weightlifting,Biathlon
+Name an NBA team|Lakers,Raptors,Celtics,Bulls,Warriors|Heat,Knicks,Spurs,Rockets,Mavericks,Nets,76ers/Sixers|Clippers,Suns,Nuggets,Jazz,Bucks,Cavaliers/Cavs,Thunder,Trail Blazers/Blazers,Pistons,Hawks,Magic|Kings,Pacers,Grizzlies,Timberwolves/Wolves,Pelicans,Hornets,Wizards
+Name an NFL team|Cowboys,Patriots,Packers,Chiefs,Steelers|Eagles,49ers/Niners,Seahawks,Bills,Giants,Bears,Broncos|Raiders,Dolphins,Jets,Ravens,Vikings,Rams,Chargers,Saints,Buccaneers/Bucs,Lions,Colts,Bengals|Browns,Titans,Texans,Jaguars,Falcons,Panthers,Cardinals,Commanders
+Name a CFL team|Edmonton Elks/Elks,Calgary Stampeders/Stampeders/Stamps,Saskatchewan Roughriders/Roughriders/Riders|Toronto Argonauts/Argonauts/Argos,BC Lions/Lions,Winnipeg Blue Bombers/Blue Bombers/Bombers,Hamilton Tiger-Cats/Tiger-Cats/Ticats|Montreal Alouettes/Alouettes/Als,Ottawa Redblacks/Redblacks|
+Name a holiday|Christmas,Halloween,Easter,Thanksgiving,New Years/New Years Day|Valentines Day/Valentines,Canada Day,Birthday,Remembrance Day,Mothers Day,Fathers Day,Hanukkah|Family Day,Victoria Day,Labour Day,Boxing Day,St Patricks Day,Independence Day/Fourth of July,Diwali,Lunar New Year/Chinese New Year,Ramadan,Eid,Kwanzaa|Heritage Day,Groundhog Day,Earth Day,April Fools Day/April Fools,Passover,Yom Kippur,Rosh Hashanah,Holi,Vesak,Lohri,Purim,Mardi Gras,Cinco de Mayo,Truth and Reconciliation Day,Easter Monday,Good Friday,Civic Holiday
+Name a gemstone|Diamond,Ruby,Emerald,Sapphire|Pearl,Amethyst,Opal,Topaz|Jade,Garnet,Turquoise,Aquamarine,Onyx,Quartz,Peridot|Tanzanite,Citrine,Ammolite,Lapis lazuli/Lapis,Moonstone,Tourmaline,Alexandrite,Zircon,Jasper,Agate,Obsidian,Malachite,Spinel,Beryl,Morganite,Tiger eye,Amber,Coral,Bloodstone
+Name a chemical element|Oxygen,Hydrogen,Gold,Carbon,Iron|Silver,Helium,Nitrogen,Copper,Aluminum,Calcium|Neon,Sodium,Lead,Zinc,Uranium,Mercury,Platinum,Chlorine,Potassium,Sulfur,Tin,Titanium,Nickel|Argon,Lithium,Magnesium,Silicon,Phosphorus,Fluorine,Iodine,Cobalt,Chromium,Plutonium,Radium,Krypton,Xenon,Radon,Tungsten,Boron,Beryllium,Manganese,Arsenic,Bismuth,Barium,Cesium,Gallium,Germanium,Osmium,Iridium,Palladium,Selenium,Strontium,Vanadium,Zirconium,Einsteinium
+Name a language|English,French,Spanish,Chinese,Mandarin|German,Italian,Japanese,Russian,Portuguese,Arabic,Korean|Hindi,Greek,Dutch,Punjabi,Polish,Tagalog,Hebrew,Turkish,Vietnamese,Cantonese,Ukrainian,Latin,Sign language/ASL|Swahili,Cree,Inuktitut,Ojibwe,Gaelic,Welsh,Swedish,Norwegian,Danish,Finnish,Icelandic,Thai,Urdu,Bengali,Tamil,Persian/Farsi,Czech,Hungarian,Romanian,Esperanto,Klingon,Navajo,Hawaiian,Maori,Basque
+Name a kind of bread|White,Whole wheat,Sourdough,Bagel,Toast|Rye,Baguette,Pita,Croissant,Bun,Naan,Tortilla|Brioche,Ciabatta,Focaccia,Pretzel,Cornbread,English muffin,Banana bread,Garlic bread,Bannock,Biscuit,Flatbread,Roll|Challah,Pumpernickel,Soda bread,Rye,Chapati,Roti,Injera,Lavash,Matzo,Pandesal,Zucchini bread,Monkey bread,Babka,Fry bread,Paratha,Arepa,Crumpet,Scone,Panettone,Stollen
+Name a drink|Water,Milk,Juice,Coffee,Tea|Pop/Soda,Hot chocolate,Lemonade,Smoothie,Milkshake,Orange juice,Apple juice|Iced tea,Root beer,Ginger ale,Chocolate milk,Sparkling water,Eggnog,Cider,Latte,Kombucha|Horchata,Chai,Matcha,Bubble tea/Boba,Kefir,Lassi,Mate,Cappuccino,Espresso,Americano,Slushie,Gatorade,Tomato juice,Clamato,Coconut water,Cream soda,Punch,Mocha
+Name a spice or herb|Salt,Pepper,Cinnamon,Garlic|Basil,Oregano,Paprika,Ginger,Parsley,Chili powder,Mint|Cumin,Nutmeg,Thyme,Rosemary,Dill,Curry,Cilantro,Vanilla,Bay leaf,Sage,Cayenne,Turmeric|Cardamom,Cloves,Coriander,Saffron,Fennel,Allspice,Tarragon,Marjoram,Chives,Star anise,Sumac,Fenugreek,Mustard seed,Lemongrass,Za'atar/Zaatar,Garam masala,Anise,Caraway,Juniper
+Name a kind of nut|Peanut,Almond,Walnut,Cashew|Pecan,Pistachio,Hazelnut,Coconut|Macadamia,Brazil nut,Chestnut,Pine nut|Acorn,Hickory,Beechnut,Butternut,Kola nut,Candlenut,Tiger nut,Pili nut,Filbert
+Name a kind of vehicle|Car,Truck,Bus,Train,Plane,Bike/Bicycle|Motorcycle,Boat,Helicopter,Van,Taxi,Scooter,Tractor|Ambulance,Fire truck,Police car,Subway,Snowmobile,Skateboard,Jeep,SUV,Minivan,Limousine/Limo,RV,Canoe,Kayak,Sailboat,Rocket|Zamboni,Bulldozer,Forklift,Tank,Hovercraft,Gondola,Tram,Streetcar,Unicycle,Segway,Blimp,Hot air balloon,Submarine,Yacht,Ferry,Quad/ATV,Dirt bike,Golf cart,Monorail,Rickshaw,Sled,Dog sled
+Name a piece of clothing|Shirt,Pants,Socks,Jacket,Hat,Shoes|Dress,Sweater,Hoodie,Shorts,Jeans,Coat,Skirt,Mittens,Gloves,Scarf|Boots,Pajamas,Toque/Tuque,Underwear,Vest,Tie,Belt,Leggings,Sweatpants,Swimsuit,Sandals,Cap|Overalls,Kilt,Poncho,Cardigan,Blazer,Tuxedo,Suspenders,Bow tie,Romper,Parka,Cape,Robe,Apron,Tank top,Turtleneck,Beret,Sombrero,Mukluks,Moccasins,Sari,Kimono,Onesie
+Name a famous painter|Picasso,Van Gogh,Leonardo da Vinci/Da Vinci/Leonardo,Monet|Michelangelo,Rembrandt,Bob Ross,Andy Warhol/Warhol,Frida Kahlo/Kahlo,Salvador Dali/Dali|Matisse,Renoir,Cezanne,Raphael,Georgia OKeeffe/OKeeffe,Jackson Pollock/Pollock,Vermeer,Emily Carr,Tom Thomson,Banksy,Degas|Klimt,Munch,Kandinsky,Rothko,Magritte,Botticelli,Caravaggio,Goya,El Greco,Hokusai,Hopper,Seurat,Gauguin,Manet,Titian,Turner,Lawren Harris,Norval Morrisseau,Keith Haring,Basquiat,Rockwell,Mondrian
+Name a Greek god or goddess|Zeus,Poseidon,Hades,Athena|Apollo,Aphrodite,Hera,Ares,Hermes,Artemis|Dionysus,Hephaestus,Demeter,Persephone,Nike,Eros,Cronus/Kronos,Gaia|Hestia,Helios,Selene,Eos,Hecate,Pan,Nyx,Iris,Hypnos,Morpheus,Nemesis,Tyche,Uranus,Rhea,Atlas,Prometheus,Thanatos,Hebe,Asclepius,Themis,Eris
+Name a mythical creature|Dragon,Unicorn,Mermaid,Fairy|Vampire,Werewolf,Phoenix,Bigfoot/Sasquatch,Centaur,Troll,Giant,Ghost|Pegasus,Griffin/Gryphon,Minotaur,Cyclops,Goblin,Elf,Dwarf,Yeti,Loch Ness Monster/Nessie,Ogre,Gnome,Kraken,Leprechaun|Hydra,Medusa,Sphinx,Chimera,Basilisk,Banshee,Kelpie,Siren,Satyr,Wendigo,Thunderbird,Ogopogo,Chupacabra,Manticore,Cerberus,Golem,Djinn/Genie,Selkie,Kitsune,Valkyrie,Nymph,Harpy,Pixie,Hippogriff,Jackalope
+Name a tool|Hammer,Screwdriver,Saw,Wrench,Drill|Pliers,Tape measure,Shovel,Ladder,Axe,Rake,Scissors|Level,Chisel,Sander,Crowbar,Clamp,Flashlight,Paintbrush,Hoe,Mallet,Stapler,File|Vise,Awl,Trowel,Socket wrench,Allen key/Hex key,Hacksaw,Jigsaw,Router,Plane,Soldering iron,Pickaxe,Sledgehammer,Wheelbarrow,Pitchfork,Spirit level,Utility knife,Caulking gun,Stud finder,Multimeter
+Name a video game console|PlayStation/PS5,Xbox,Nintendo Switch/Switch|Wii,Game Boy,Nintendo 64/N64,DS/Nintendo DS|PlayStation 2/PS2,Xbox 360,GameCube,NES,Super Nintendo/SNES,3DS,PSP,Steam Deck|Sega Genesis/Genesis,Dreamcast,Atari,Wii U,Game Boy Advance/GBA,PS Vita/Vita,Sega Saturn/Saturn,Game Gear,Virtual Boy,Ouya,Intellivision,Colecovision,Neo Geo,TurboGrafx,Meta Quest/Quest
+Name something about Christmas|Santa,Tree,Presents/Gifts,Snow,Reindeer|Stocking,Lights,Elf,Candy cane,Ornament,Wreath,Snowman,Cookies|Sleigh,Rudolph,Mistletoe,Tinsel,Star,Angel,Carols,Eggnog,Gingerbread,North Pole,Chimney,Bells|Nutcracker,Poinsettia,Holly,Frosty,Grinch,Scrooge,Advent calendar,Yule log,Nativity,Garland,Fruitcake,Wrapping paper,Elf on the Shelf,Mrs Claus,Dasher,Dancer,Prancer,Vixen,Comet,Cupid,Donner,Blitzen,Krampus
+Name a Great Lake|Superior,Ontario|Michigan,Erie|Huron|
+Name something you bring camping|Tent,Sleeping bag,Flashlight,Marshmallows|Cooler,Firewood,Matches,Lantern,Hot dogs,Bug spray,Chairs|Backpack,Water bottle,Pillow,Sunscreen,First aid kit,Map,Hatchet,Stove,Tarp,Rope,Hiking boots|Compass,Bear spray,Air mattress,Headlamp,Pocket knife,Hammock,Kettle,Percolator,Dutch oven,Fishing rod,Paddle,Canoe,Smores,Playing cards,Rain jacket,Toque,Whistle,Tent pegs
+Name a dance|Ballet,Hip hop,Tap,Salsa,Waltz|Tango,Jazz,Square dance,Breakdance,Line dance,Macarena,Chicken dance|Swing,Disco,Polka,Cha cha,Foxtrot,Hula,Irish dance,Floss,Moonwalk,Limbo,Conga|Rumba,Samba,Mambo,Flamenco,Jive,Quickstep,Charleston,Lindy hop,Hokey pokey,Bhangra,Jig,Clogging,Two-step,Bolero,Merengue,Bachata,Zumba,Krumping,Voguing,Hustle
+Name a kind of sandwich|Grilled cheese,Peanut butter and jelly/PB and J/PBJ,Ham,Turkey,BLT|Club,Sub,Tuna,Egg salad,Chicken,Hamburger,Hot dog|Reuben,Philly cheesesteak/Cheesesteak,Sloppy Joe,Panini,Wrap,Meatball sub,Pulled pork,Donair,Monte Cristo|Cuban,Banh mi,Gyro,Po boy,Muffuletta,French dip,Croque monsieur,Montreal smoked meat/Smoked meat,Shawarma,Falafel,Patty melt,Cucumber sandwich,Lobster roll,Fluffernutter,Torta,Katsu sando
+Name something with wheels|Car,Bike/Bicycle,Truck,Bus,Skateboard|Wagon,Stroller,Wheelchair,Motorcycle,Shopping cart,Train,Scooter|Roller skates,Wheelbarrow,Tractor,Office chair,Suitcase,Lawn mower,Go-kart,Trailer,Tricycle,Airplane/Plane|Rollerblades,Dolly,Unicycle,Segway,Zamboni,Forklift,Hand truck,Rickshaw,Chariot,Roller coaster,Hospital bed,Mobile home,Tank,Vacuum,Barbecue
+Name something cold|Ice,Snow,Freezer,Ice cream,Winter|Fridge,Popsicle,Igloo,Antarctica,Ice cube,Iceberg,Glacier|Slushie,Hail,Frost,North Pole,Snowman,Polar bear,Icicle,Arctic,Cold drink,Frozen yogurt|Liquid nitrogen,Dry ice,Permafrost,Tundra,Blizzard,Gelato,Sorbet,Pluto,Space,Ice rink,Penguin,Cooler,Ice pack,Brain freeze,Absolute zero`
   .split("\n").map((line) => { const [q, ...tiers] = line.split("|"); return { q, tiers: tiers.map((t) => t ? t.split(",").map((a) => a.split("/")) : []) }; });
 const norm = (s) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9 ]/g, "").replace(/^the /, "").replace(/ /g, "").replace(/(es|s)$/, "");
-function near(a, b) {   // at most one typo for longer answers
-  if (a === b) return true;
-  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
-  let i = 0, j = 0, d = 0;
-  while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++d > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
-  return d + (a.length - i) + (b.length - j) <= 1;
+function dist(a, b) {   // edit distance, a swapped pair of letters counts as one
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
 }
+const allowed = (n) => (n < 5 ? 0 : n < 8 ? 1 : n < 12 ? 2 : 3);   // how many slips autocorrect forgives
 function seeded(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 class RareFinds {
   constructor(card) {
@@ -602,7 +693,7 @@ class RareFinds {
     const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k" data-k="${k}">${k}</button>`).join("")}</div>`;
     this.card.stage(`<div class="col rf"><div class="rq">${esc(Q.q)}</div><div class="rbar"><span></span></div>
       <div class="rin">${esc(this.typed) || "<em>type an answer</em>"}</div><div class="rmsg"></div>
-      <div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}<div class="kr"><button class="k sp" data-k=" ">space</button><button class="k w" data-k="PASS">Pass</button></div></div></div>`);
+      <div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}<div class="kr"><button class="k w mic" data-k="MIC"><ha-icon icon="mdi:microphone"></ha-icon></button><button class="k sp" data-k=" ">space</button><button class="k w" data-k="PASS">Pass</button></div></div></div>`);
     this.status();
     const bar = this.card.root.querySelector(".rbar span");
     this.tick = setInterval(() => {
@@ -622,8 +713,13 @@ class RareFinds {
   }
   check() {
     const Q = RARE[this.qs[this.n]], t = norm(this.typed);
-    for (const fuzzy of [false, true])   // exact spellings first, then allow one typo
-      for (let tier = 0; tier < 4; tier++) for (const a of Q.tiers[tier] || []) if (a.some((s) => (fuzzy ? near(norm(s), t) : norm(s) === t))) return this.answer({ a: a[0], tier, pts: RARE_PTS[tier] });
+    // silent autocorrect: the closest listed answer within a few slips counts (exact spellings win ties)
+    let best = null;
+    for (let tier = 0; tier < 4; tier++) for (const a of Q.tiers[tier] || []) for (const s of a) {
+      const n = norm(s), d = n === t ? 0 : dist(n, t);
+      if (d <= allowed(Math.max(n.length, t.length)) && (!best || d < best.d)) best = { d, a: a[0], tier };
+    }
+    if (best) return this.answer({ a: best.a, tier: best.tier, pts: RARE_PTS[best.tier] });
     const m = this.card.root.querySelector(".rmsg"); if (m) m.textContent = `"${this.typed.trim()}" isn't on the list. Keep trying!`;
     this.typed = ""; const el = this.card.root.querySelector(".rin"); if (el) el.innerHTML = "<em>type an answer</em>";
   }
@@ -649,7 +745,9 @@ class RareFinds {
   click(e) {
     if (e.target.closest("[data-next]")) return this.next();
     if (e.target.closest("[data-again]")) return this.act();
-    const b = e.target.closest("[data-k]"); if (b) this.key(b.dataset.k);
+    const b = e.target.closest("[data-k]"); if (!b) return;
+    if (b.dataset.k === "MIC") return this.card.listen((t) => { if (this.showing || this.n >= 7) return; this.typed = t.toUpperCase().replace(/[^A-Z0-9 ]/g, "").trim(); this.check(); });
+    this.key(b.dataset.k);
   }
 }
 
@@ -681,6 +779,23 @@ class WallGames extends HTMLElement {
   disconnectedCallback() { this._g?.destroy?.(); window.removeEventListener("resize", this._winH); window.removeEventListener("keydown", this._keyH); }
   _fit() { const w = this.shadowRoot?.querySelector(".wrap"); if (w) w.style.height = `${Math.max(400, window.innerHeight - Math.max(0, this.getBoundingClientRect().top))}px`; }
   stage(html) { this.root.querySelector(".stage").innerHTML = html; }
+  async listen(done) {   // one voice turn on the wall's Echo Dot (TECHO5); Home Assistant turns the speech into text
+    if (this._listening) return;
+    const sat = this._c?.satellite || Object.keys(this._h?.states || {}).find((e) => e.startsWith("assist_satellite.") && e.includes("family_wall")) || Object.keys(this._h?.states || {}).find((e) => e.startsWith("assist_satellite."));
+    if (!sat) { this.msg("No voice assistant found"); return; }
+    this._listening = true; window.wallVoiceQuiet = Date.now() + 25000;
+    this.root.querySelectorAll(".mic").forEach((b) => b.classList.add("on")); this.msg("Listening on the Echo Dot… say your answer");
+    try {
+      const r = await this._h.connection.sendMessagePromise({ type: "call_service", domain: "assist_satellite", service: "ask_question",
+        service_data: { entity_id: sat, question: "Go ahead.", preannounce: false }, return_response: true });   // a domain service: entity_id goes in the data
+      const res = r?.response?.[sat] || r?.response || {}, text = String(res.sentence || "").trim();
+      if (!text) this.msg("Didn't catch that. Tap the microphone and try again."); else done(text);
+    } catch (err) {   // no speech at all comes back as an error ("no_answer")
+      console.warn("wall-games: voice answer failed", err);
+      this.msg(/answer/i.test(`${err.message} ${err.translation_key || ""}`) ? "Didn't catch that. Tap the microphone and try again." : `The Echo Dot couldn't listen: ${err.message || err.code || err}`);
+    }
+    finally { this._listening = false; window.wallVoiceQuiet = 0; this.root.querySelectorAll(".mic").forEach((b) => b.classList.remove("on")); }
+  }
   msg(t) { this.root.querySelector(".msg").textContent = t || ""; }
   acts() { this.root.querySelector(".acts").innerHTML = (this._g?.acts() || []).map((a) => `<button class="pill ${a.on ? "on" : ""}" data-act="${a.id}">${esc(a.label)}</button>`).join(""); }
   _menu() {
