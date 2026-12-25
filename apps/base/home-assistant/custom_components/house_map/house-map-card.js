@@ -1,10 +1,13 @@
 /* house-map-card — touch map of the house for a wall screen.
  * Generic code only: the floor plan, pictures and entity list come from
  * /api/house_map/* (login required), never from this file or the git repo.
- * Locks and garage doors need a second tap to confirm, in both directions. */
+ * Locks and garage doors need a second tap to confirm, in both directions.
+ * Optional `routines:` in the card config adds an Automations page of scripts people run by hand (Goodnight, Movies…):
+ *   routines: [{ entity: script.goodnight, note: "Indoor lights off, closed doors locked" }, …]
+ * A script that doesn't exist (yet) is skipped. Each needs a second tap to run. */
 const ALLOWED = new Set(["lock.lock", "lock.unlock", "cover.close_cover", "cover.open_cover", "light.turn_on", "light.turn_off", "fan.turn_on", "fan.turn_off",
   "fan.set_percentage", "switch.turn_on", "switch.turn_off", "climate.set_temperature", "media_player.media_play_pause",
-  "media_player.volume_set", "media_player.media_next_track"]);
+  "media_player.volume_set", "media_player.media_next_track", "script.turn_on"]);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SWATCH = [["Warm", [255, 170, 90]], ["White", [255, 244, 229]], ["Red", [255, 50, 40]], ["Pink", [255, 70, 170]], ["Purple", [150, 70, 255]], ["Blue", [50, 110, 255]], ["Green", [60, 220, 100]]];
 
@@ -160,11 +163,21 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     const nOn = this._allLights().filter((e) => this._on(e)).length;
     const nOpen = this._rooms().flatMap((r) => [...(r.contacts || []), ...(r.covers || [])]).filter((e) => this._open_(e)).length;
     const rail = this._m.floors.map((x, i) => `<button data-floor="${i}" class="${i === this._floor ? "sel" : ""}"><ha-icon icon="${esc(x.icon)}"></ha-icon>${esc(x.name)}</button>`).join("") +
-      [["lights", "mdi:lightbulb-group", `${nOn} on`], ["climate", "mdi:thermostat", "Climate"], ["doors", nOpen ? "mdi:door-open" : "mdi:lock", nOpen ? `${nOpen} open` : "Doors"]].map(([v, i, n]) => `<button data-view="${v}"><ha-icon icon="${i}"></ha-icon>${n}</button>`).join("");
+      [["lights", "mdi:lightbulb-group", `${nOn} on`], ["climate", "mdi:thermostat", "Climate"], ["doors", nOpen ? "mdi:door-open" : "mdi:lock", nOpen ? `${nOpen} open` : "Doors"],
+       ...(this._routines().length ? [["routines", "mdi:play-circle-outline", "Automations"]] : [])].map(([v, i, n]) => `<button data-view="${v}"><ha-icon icon="${i}"></ha-icon>${n}</button>`).join("");
     if (this._railH !== rail) this.$.rail.innerHTML = this._railH = rail;
     if ((this._room || this._view) && !this._drag) this._panel();
   }
   _rooms() { return this._m.floors.flatMap((f) => Object.values(f.rooms)); }
+  _routines() { return (this._c.routines || []).map((r) => (typeof r === "string" ? { entity: r } : r)).filter((r) => r?.entity && this._s(r.entity)); }
+  _routine(r) {
+    const e = r.entity, s = this._s(e), a = s.attributes, run = s.state === "on", live = this._live(e), arm = this._arm === e;
+    const last = a.last_triggered ? new Date(a.last_triggered) : null, ago = last ? Math.round((Date.now() - last) / 6e4) : null;
+    const when = ago == null ? "" : ago < 1 ? "just now" : ago < 60 ? `${ago} min ago` : last.toDateString() === new Date().toDateString() ? last.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+      : last.toLocaleDateString([], { month: "short", day: "numeric" });
+    const sub = [r.note, run ? "Running…" : when && `Last run ${when}`].filter(Boolean).join(" · ");
+    return `<div class="row ${live ? "" : "na"}"><span class="ic ${run ? "on" : ""}"><ha-icon icon="${esc(r.icon || a.icon || "mdi:script-text-play")}"></ha-icon></span><span class="t">${esc(r.name || a.friendly_name || e)}<small>${esc(sub)}</small></span><button class="btn ${arm ? "arm" : ""}" data-run="${esc(e)}" ${live && !run ? "" : "disabled"}>${run ? "Running" : arm ? "Tap again to run" : "Run"}</button></div>`;
+  }
   _allLights() { return [...new Set(this._rooms().flatMap((r) => r.lights || []))]; }
 
   _light(e) {
@@ -209,6 +222,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     } else if (this._view === "lights") {
       const on = this._allLights().filter((e) => this._on(e)); title = "Lights on"; sub = `${on.length} on`; body = sec("On now", on, this._light, off(on)) || `<div class="row"><span class="t">All lights are off.</span></div>`;
     } else if (this._view === "climate") { title = "Climate"; body = sec("Thermostats", this._rooms().flatMap((r) => r.climate || []), this._climate) + sec("Fans", this._rooms().flatMap((r) => r.fans || []), this._fan); }
+    else if (this._view === "routines") { title = "Automations"; sub = "Tap Run, then tap again to start"; body = this._routines().map((r) => this._routine(r)).join(""); }
     else { title = "Doors"; sub = "Tap twice to lock, unlock, open or close"; body = sec("Locks", this._rooms().flatMap((r) => r.locks || []), this._door) + sec("Garage", this._rooms().flatMap((r) => r.covers || []), this._door) + sec("Door and window sensors", this._rooms().flatMap((r) => r.contacts || []), this._contact); }
     const html = `<header><h2>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ""}</h2><button class="x" data-close aria-label="Close"><ha-icon icon="mdi:close"></ha-icon></button></header>${body}`;
     if (this._panelH !== html) { const y = this.$.panel.scrollTop; this.$.panel.innerHTML = this._panelH = html; this.$.panel.scrollTop = y; }
@@ -231,6 +245,10 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
       const e = d.door, key = e + d.verb;
       if (this._armed !== key) { this._armed = key; this._arm = e; this._panel(); clearTimeout(this._at); this._at = setTimeout(() => { this._arm = this._armed = null; if (this._room || this._view) this._panel(); }, 4000); }
       else { this._arm = this._armed = null; this._call({ Lock: "lock.lock", Unlock: "lock.unlock", Open: "cover.open_cover", Close: "cover.close_cover" }[d.verb], { entity_id: e }); this._panel(); }
+    } else if (d.run) {   // routines: first tap arms for 4 s, the second runs the script
+      const e = d.run;
+      if (this._armed !== "run" + e) { this._armed = "run" + e; this._arm = e; this._panel(); clearTimeout(this._at); this._at = setTimeout(() => { this._arm = this._armed = null; if (this._room || this._view) this._panel(); }, 4000); }
+      else { this._arm = this._armed = null; this._call("script.turn_on", { entity_id: e }); this._panel(); }
     } else if (d.clim) {
       const e = d.clim, a = this._s(e).attributes, v = Math.min(a.max_temp ?? 95, Math.max(a.min_temp ?? 45, (this._hold[e] ?? a.temperature) + +d.d)); this._hold[e] = v; this._panel();
       clearTimeout(this._ct); this._ct = setTimeout(() => { this._call("climate.set_temperature", { entity_id: e, temperature: v }); setTimeout(() => { delete this._hold[e]; if (this._room || this._view) this._panel(); }, 4000); }, 900);
