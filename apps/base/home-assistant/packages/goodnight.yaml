@@ -17,6 +17,8 @@
 #   - Meross "DND mode" lights (those are the plugs' LED setting), voice-ring LEDs,
 #     QIDI chamber neopixel, and hidden upstream relays (Mason ZEN32, office fan switch)
 #   - Govee top ring / bottom light: govee_fan_lights.yaml follows the Matter light off
+#   - the Christmas tree, Star (switch.angel) and star lights — owner wants them left on
+#     overnight and while Rolo is home alone (2026-12-25)
 # Only lights that are "on" get a turn_off: the Loft light is Bond (assumed state, one
 # RF toggle), so an "off" to a light HA thinks is off would turn it ON.
 #
@@ -87,10 +89,6 @@ script:
             - light.main_overhead_outlet
             - light.left_garage_door_light
             - light.garage_door_right_light
-            # Christmas tree (seasonal)
-            - switch.christmas_tree
-            - switch.angel
-            - light.star_lights
           lights_on: >-
             {{ indoor_lights | reject('in', keep | default([], true)) | select('is_state', 'on') | list }}
       # One device failing must not stop the rest, so one call per entity.
