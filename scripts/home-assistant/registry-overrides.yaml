@@ -637,3 +637,20 @@ entities:
   weather.studio_studio:
     hidden_by: user
     expose: false
+  # ── House routines (packages/goodnight.yaml, rolo_home_alone.yaml, movie_mode.yaml)
+  #    and the Music dashboard's stop-all (music_dashboard.yaml) ──────────────────
+  # Package scripts have no device, so the area goes on the entity; it only files them
+  # under a room in HA. Assist reaches the routines through their own sentences, not
+  # exposure, so expose stays false.
+  script.goodnight:
+    area_id: master_bedroom
+    expose: false
+  script.rolo_home_alone:
+    area_id: main_floor_hallway   # where the Downstairs Hall light is
+    expose: false
+  script.movie_mode:
+    area_id: family_room
+    expose: false
+  script.music_stop_all:
+    area_id: kitchen
+    expose: false
