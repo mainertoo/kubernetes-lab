@@ -16,6 +16,24 @@ const store = {
   set(k, v) { try { localStorage.setItem("wall-games-" + k, JSON.stringify(v)); } catch { /* full or blocked: play on without saving */ } },
 };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+// ── High scores: top 10 per board, kept in this browser's localStorage (wall-games-hs-<board>) ──
+const BOARDS = {
+  rare: { title: "Rare Finds", unit: "points", high: true },
+  "mm-classic": { title: "Mastermind", unit: "tries", high: false },
+  "mm-master": { title: "Mastermind · Master", unit: "tries", high: false },
+  bs: { title: "Battleship vs Wall", unit: "shots", high: false },
+};
+const hs = {
+  list: (b) => store.get("hs-" + b, []),
+  date: () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; },
+  better: (b, x, y) => (BOARDS[b].high ? x > y : x < y),
+  qualifies(b, score) { const L = hs.list(b); return L.length < 10 || hs.better(b, score, L[L.length - 1].score); },
+  add(b, e) {
+    const L = [...hs.list(b), e], B = BOARDS[b];
+    L.sort((x, y) => (B.high ? y.score - x.score : x.score - y.score) || x.t - y.t);   // ties: the earlier score stays ahead
+    store.set("hs-" + b, L.slice(0, 10)); return L.indexOf(e);
+  },
+};
 const dayNo = () => Math.floor(new Date().setHours(12, 0, 0, 0) / 864e5);
 
 // ── Dictionary for two-player Wordle (wall-games-dict.js, public-domain Webster's word list), loaded on first use ──
@@ -214,6 +232,10 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .bplace{max-width:420px;align-items:stretch}.bchips{display:flex;flex-direction:column;gap:10px}.bchips .pill{text-align:left}
 .bh{font-size:22px;font-weight:800}.bcover{padding-top:120px}
 .big.krill,.rall .krill h3{color:#0ea5e9}.rall .krill span{background:#0ea5e9;color:#fff}
+.hsgrid{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}.hs{min-width:520px}.hs h3{margin:0 0 10px;font-size:22px}
+.hs table{width:100%;border-collapse:collapse;font-size:19px}.hs td{padding:8px 12px;border-bottom:1px solid var(--wt-track, #e5e7eb)}
+.hs td:first-child{width:36px;opacity:.6;font-weight:800}.hs td.n{font-weight:800;white-space:nowrap}.hs td.d{opacity:.6;font-size:16px}
+.hs tr.me td{background:color-mix(in srgb, #facc15 30%, transparent)}.hsname .kr .pill{margin:0 4px}
 .side{display:flex;flex-direction:column;gap:18px;width:440px}
 `;
 
@@ -793,10 +815,11 @@ class RareFinds {
   round(practice) {
     const r = practice ? Math.random : seeded(dayNo() * 7919), idx = [...RARE.keys()];
     for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-    Object.assign(this, { day: today(), practice, qs: idx.slice(0, 7), n: 0, got: [], typed: "", showing: false });
+    Object.assign(this, { day: today(), practice, qs: idx.slice(0, 7), n: 0, got: [], typed: "", showing: false, hsDone: false });
     this.save();
   }
-  save() { const { day, practice, qs, n, got, typed, showing } = this; store.set("rare", { day, practice, qs, n, got, typed, showing }); }
+  save() { const { day, practice, qs, n, got, typed, showing, hsDone } = this; store.set("rare", { day, practice, qs, n, got, typed, showing, hsDone }); }
+  boards() { return ["rare"]; }
   destroy() { clearInterval(this.tick); }
   acts() { return [{ id: "new", label: "Another round" }]; }
   act() { this.destroy(); this.round(true); this.draw(); }
@@ -862,6 +885,7 @@ class RareFinds {
   next() { this.showing = false; this.n++; this.save(); this.draw(); }
   finish() {
     const tot = this.total(), best = store.get("rare-best", 0);
+    if (!this.hsDone) { this.hsDone = true; this.save(); if (tot > 0 && this.card.highScore("rare", tot, this.practice ? "Practice" : "Daily dive", () => this.draw())) return; }
     if (!this.practice && !this.saved) { this.saved = true; if (tot > best) store.set("rare-best", tot); }
     this.card.stage(`<div class="col rf"><div class="rq">${tot} points</div>
       <div class="rsum">${this.got.map((g, i) => `<div><b>${esc(RARE[this.qs[i]].q)}</b><span>${g ? `${g.tier === 4 ? "💎 " : ""}${esc(g.a)} · +${g.pts}${g.ai ? " (AI judge)" : ""}` : "—"}</span></div>`).join("")}</div>
@@ -888,6 +912,7 @@ class Mastermind {
   fresh(two) { Object.assign(this, { two, setting: two, code: two ? [] : Array.from({ length: this.m.n }, () => rnd(this.m.colors)), rows: [], cur: [], done: false }); this.save(); }
   save() { const { two, master, setting, code, rows, cur, done } = this; store.set("mm", { two, master, setting, code, rows, cur, done }); }
   acts() { return [{ id: "one", label: "vs Wall", on: !this.two }, { id: "two", label: "2 players", on: this.two }, { id: "master", label: "Master", on: this.master }]; }
+  boards() { return this.master ? ["mm-master", "mm-classic"] : ["mm-classic", "mm-master"]; }
   act(id) {
     if (id === "master") { this.master = !this.master; this.fresh(this.two); }   // switches size, keeps who's playing
     else this.fresh(id === "two");
@@ -936,6 +961,8 @@ class Mastermind {
       }
     } else return;
     this.save(); this.draw();
+    if (this.done && this.score(this.rows.at(-1)).black === n)
+      this.card.highScore(this.master ? "mm-master" : "mm-classic", this.rows.length, this.two ? "2 players" : "vs Wall", () => this.draw());
   }
   click(e) {
     if (e.target.closest("[data-again]")) return this.act(this.two ? "two" : "one");
@@ -979,6 +1006,7 @@ class Battleship {
   save() { const { two, boards, phase, who, turn, note, winner } = this; store.set("bs", { two, boards, phase, who, turn, note, winner }); }
   destroy() { clearTimeout(this.timer); }
   acts() { return [{ id: "one", label: "vs Wall", on: !this.two }, { id: "two", label: "2 players", on: this.two }]; }
+  boards() { return ["bs"]; }
   act(id) { this.destroy(); this.fresh(id === "two"); this.card.acts(); this.draw(); }
   name(p) { return this.two ? `Player ${p + 1}` : p ? "The wall" : "You"; }
   sunk(p, si) { const b = this.boards[p]; return b.ships[si].every((i) => b.shots[i] === 2); }
@@ -1086,7 +1114,11 @@ class Battleship {
     const c = e.target.closest("[data-i]"); if (!c || this.phase !== "play" || this.winner >= 0) return;
     if (!this.two && this.turn !== 0) return;
     const foe = this.two ? 1 - this.who : 1, res = this.fire(foe, +c.dataset.i); if (!res) return;
-    if (this.allSunk(foe)) { this.winner = this.two ? this.who : 0; this.note = ""; this.save(); return this.draw(); }
+    if (this.allSunk(foe)) {
+      this.winner = this.two ? this.who : 0; this.note = ""; this.save(); this.draw();
+      if (!this.two) this.card.highScore("bs", this.boards[1].shots.filter(Boolean).length, "vs Wall", () => this.draw());   // fewest shots to sink the wall's fleet
+      return;
+    }
     if (this.two) {   // show the result, then cover the screen for the hand-over
       this.note = `${res}`; this.phase = "shot"; this.save(); this.draw();
       this.timer = setTimeout(() => { Object.assign(this, { who: foe, phase: "cover", note: `${this.name(1 - foe)}: ${res}` }); this.save(); this.draw(); }, 1600);
@@ -1110,19 +1142,20 @@ class WallGames extends HTMLElement {
       const r = this.shadowRoot;
       this.root = r;
       r.querySelector(".back").onclick = () => this._menu();
-      r.querySelector(".acts").addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b && this._g) this._g.act(b.dataset.act); });
+      r.querySelector(".acts").addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (!b || !this._g) return; if (b.dataset.act === "scores") return this.showScores(this._g.boards(), -1, () => this._g.draw()); this._g.act(b.dataset.act); });
       r.querySelector(".stage").addEventListener("click", (e) => {
+        if (this._ov) return this._ov.click(e);
         if (this._g) return this._g.click(e);
         const t = e.target.closest("[data-game]"); if (t) this._open(t.dataset.game);
       });
     }
     this._fit(); this._winH = () => this._fit(); window.addEventListener("resize", this._winH);
-    this._keyH = (e) => { if (!this._g?.key || !this.isConnected || e.composedPath().some((n) => /^(INPUT|TEXTAREA)$/.test(n.tagName || "")) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key === "Backspace" ? "BACK" : e.key === "Enter" ? "ENTER" : e.key.length === 1 ? e.key.toUpperCase() : ""; if (k) { e.preventDefault(); this._g.key(k); } };
+    this._keyH = (e) => { const tgt = this._ov || this._g; if (!tgt?.key || !this.isConnected || e.composedPath().some((n) => /^(INPUT|TEXTAREA)$/.test(n.tagName || "")) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key === "Backspace" ? "BACK" : e.key === "Enter" ? "ENTER" : e.key.length === 1 ? e.key.toUpperCase() : ""; if (k) { e.preventDefault(); tgt.key(k); } };
     window.addEventListener("keydown", this._keyH);
     const last = store.get("open", "");
     if (MAKERS[last]) this._open(last); else this._menu();
   }
-  disconnectedCallback() { this._g?.destroy?.(); window.removeEventListener("resize", this._winH); window.removeEventListener("keydown", this._keyH); }
+  disconnectedCallback() { this._closeOv(true); this._g?.destroy?.(); window.removeEventListener("resize", this._winH); window.removeEventListener("keydown", this._keyH); }
   _fit() { const w = this.shadowRoot?.querySelector(".wrap"); if (w) w.style.height = `${Math.max(400, window.innerHeight - Math.max(0, this.getBoundingClientRect().top))}px`; }
   stage(html) { this.root.querySelector(".stage").innerHTML = html; }
   async judge(Q, said) {   // AI judge for answers not on the list: script.wall_games_judge (HA package wall_games.yaml → Spark)
@@ -1157,16 +1190,71 @@ class WallGames extends HTMLElement {
     }
   }
   msg(t) { this.root.querySelector(".msg").textContent = t || ""; }
-  acts() { this.root.querySelector(".acts").innerHTML = (this._g?.acts() || []).map((a) => `<button class="pill ${a.on ? "on" : ""}" data-act="${a.id}">${esc(a.label)}</button>`).join(""); }
+  // A finished game calls highScore(); if the score makes the top 10 it asks for a name (blank = "Guest"), saves it with
+  // today's date and shows the table, then done() goes back to the game. Returns false when the score doesn't qualify.
+  highScore(board, score, detail, done) {
+    if (!hs.qualifies(board, score)) return false;
+    const ov = { name: "", board, score, detail, done, pending: true };
+    const row = (k) => `<div class="kr">${[...k].map((c) => c === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : `<button class="k" data-k="${c}">${c}</button>`).join("")}</div>`;
+    ov.draw = () => {
+      const recent = store.get("hs-names", []);
+      this.stage(`<div class="col hsname"><div class="big">🏆 New high score: ${score} ${BOARDS[board].unit}</div>
+        <div class="info">Type your name, or skip to save it as Guest.</div>
+        <div class="rin">${esc(ov.name) || "<em>your name</em>"}</div>
+        ${recent.length ? `<div class="kr">${recent.map((n) => `<button class="pill" data-name="${esc(n)}">${esc(n)}</button>`).join("")}</div>` : ""}
+        <div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row("ZXCVBNM<")}<div class="kr"><button class="k sp" data-k=" ">space</button></div></div>
+        <div class="kr"><button class="pill" data-skip="1">Skip (Guest)</button><button class="pill on" data-save="1">Save</button></div></div>`);
+      this.msg(`${BOARDS[board].title} · top 10`);
+    };
+    ov.key = (k) => {
+      if (k === "ENTER") return this._saveScore(ov, ov.name);
+      if (k === "BACK") ov.name = ov.name.slice(0, -1);
+      else if (/^[A-Z ]$/.test(k) && ov.name.length < 12 && !(k === " " && !ov.name)) ov.name += ov.name && ov.name.at(-1) !== " " ? k.toLowerCase() : k;
+      else return;
+      const el = this.root.querySelector(".rin"); if (el) el.innerHTML = esc(ov.name) || "<em>your name</em>";
+    };
+    ov.click = (e) => {
+      const n = e.target.closest("[data-name]"); if (n) return this._saveScore(ov, n.dataset.name);
+      if (e.target.closest("[data-skip]")) return this._saveScore(ov, "");
+      if (e.target.closest("[data-save]")) return this._saveScore(ov, ov.name);
+      const k = e.target.closest("[data-k]"); if (k) ov.key(k.dataset.k);
+    };
+    this._ov = ov; this.root.querySelector(".acts").innerHTML = ""; ov.draw();
+    return true;
+  }
+  _saveScore(ov, name) {
+    name = name.trim() || "Guest";
+    const at = hs.add(ov.board, { name, score: ov.score, date: hs.date(), detail: ov.detail || "", t: Date.now() });
+    if (name !== "Guest") store.set("hs-names", [name, ...store.get("hs-names", []).filter((n) => n !== name)].slice(0, 6));
+    ov.pending = false;
+    this.showScores([ov.board], at, ov.done);
+  }
+  showScores(boards, hi = -1, done) {   // the high-score page: one table per board, the new entry highlighted
+    const fmt = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    const ov = { click: (e) => { if (e.target.closest("[data-hsdone]")) this._closeOv(); }, key: (k) => { if (k === "ENTER") this._closeOv(); }, done };
+    this._ov = ov; this.root.querySelector(".acts").innerHTML = "";
+    this.stage(`<div class="col"><div class="hsgrid">${boards.map((b, bi) => { const L = hs.list(b); return `<div class="hs"><h3>🏆 ${BOARDS[b].title}</h3>
+      ${L.length ? `<table>${L.map((e, i) => `<tr class="${bi === 0 && i === hi ? "me" : ""}"><td>${i + 1}</td><td>${esc(e.name)}</td><td class="n">${e.score} ${BOARDS[b].unit}</td><td>${fmt(e.date)}</td><td class="d">${esc(e.detail)}</td></tr>`).join("")}</table>`
+        : `<div class="info">No scores yet.</div>`}</div>`; }).join("")}</div>
+      <button class="pill on" data-hsdone="1">${hi >= 0 ? "Continue" : "Back to the game"}</button></div>`);
+    this.msg("High scores");
+  }
+  _closeOv(leaving) {   // leaving the page with a name still unentered keeps the score as Guest
+    const ov = this._ov; if (!ov) return;
+    if (ov.pending) { ov.pending = false; hs.add(ov.board, { name: "Guest", score: ov.score, date: hs.date(), detail: ov.detail || "", t: Date.now() }); }
+    this._ov = null;
+    if (!leaving) { this.acts(); ov.done?.(); }
+  }
+  acts() { this.root.querySelector(".acts").innerHTML = [...(this._g?.acts() || []), ...(this._g?.boards ? [{ id: "scores", label: "🏆 High scores" }] : [])].map((a) => `<button class="pill ${a.on ? "on" : ""}" data-act="${a.id}">${esc(a.label)}</button>`).join(""); }
   _menu() {
-    this._g?.destroy?.();
+    this._closeOv(true); this._g?.destroy?.();
     this._g = null; store.set("open", "");
     this.root.querySelector(".back").hidden = true; this.root.querySelector("h1").textContent = "Games"; this.msg(""); this.acts();
     this.stage(`<div class="menu">${GAMES.map((g) => `<button class="tile" data-game="${g.id}"><span class="ic" style="background:${g.color}"><ha-icon icon="${g.icon}"></ha-icon></span><b>${g.name}</b><small>${g.blurb}</small></button>`).join("")}</div>`);
   }
   _open(id) {
     const g = GAMES.find((x) => x.id === id); if (!g) return;
-    this._g?.destroy?.(); store.set("open", id);
+    this._closeOv(true); this._g?.destroy?.(); store.set("open", id);
     this.root.querySelector(".back").hidden = false; this.root.querySelector("h1").textContent = g.name;
     try { this._g = new MAKERS[id](this); } catch (err) { console.warn("wall-games: starting fresh", err); store.set(id, null); this._g = new MAKERS[id](this); }
     this.acts(); this._g.draw();
