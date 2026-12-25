@@ -80,6 +80,7 @@ configMapGenerator:
       - wall-news.js=./custom_components/wall_themes/wall-news.js
       - wall-intercom.js=./custom_components/wall_themes/wall-intercom.js
       - wall-games.js=./custom_components/wall_themes/wall-games.js
+      - wall-games-dict.js=./custom_components/wall_themes/wall-games-dict.js
       - clock.py=./custom_components/wall_themes/clock.py
       - music.py=./custom_components/wall_themes/music.py
       - snow.py=./custom_components/wall_themes/snow.py
