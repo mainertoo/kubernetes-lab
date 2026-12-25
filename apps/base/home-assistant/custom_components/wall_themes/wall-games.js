@@ -101,7 +101,7 @@ const GAMES = [
   { id: "cross", name: "Crossword", icon: "mdi:checkerboard", color: "#8b5cf6", blurb: "A new mini crossword every time" },
   { id: "search", name: "Word finder", icon: "mdi:text-search", color: "#E2A03F", blurb: "Find the hidden words in the letters" },
   { id: "rare", name: "Rare Finds", icon: "mdi:diamond-stone", color: "#0ea5e9", blurb: "Name things on a timer; rarer right answers score more" },
-  { id: "mm", name: "Mastermind", icon: "mdi:circle-multiple", color: "#ec4899", blurb: "Crack the secret color code in ten tries" },
+  { id: "mm", name: "Mastermind", icon: "mdi:circle-multiple", color: "#ec4899", blurb: "Crack the secret color code; Master mode for 5 pegs" },
   { id: "bs", name: "Battleship", icon: "mdi:ferry", color: "#0f766e", blurb: "Sink the fleet, against the wall or a friend" },
 ];
 
@@ -203,6 +203,8 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .mp{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--wt-card, #fff);box-shadow:inset 0 2px 6px rgba(0,0,0,.35);color:var(--wt-text);font-size:22px}
 .mp.e{background:var(--wt-track, #d1d5db);opacity:.55}.mp.big{width:86px;height:86px;box-shadow:0 3px 10px rgba(0,0,0,.25)}
 .mpad{display:grid;grid-template-columns:repeat(3,86px);gap:16px}
+.mpad.m8{grid-template-columns:repeat(4,80px)}.mpad.m8 .mp.big{width:80px;height:80px}
+.mboard.m5{gap:3px}.mboard.m5 .mrow{padding:3px 12px}.mboard.m5 .mp{width:46px;height:46px}.mboard.m5 .mfb{grid-template-columns:repeat(3,16px)}.mboard.m5 .mfb i{width:16px;height:16px}
 .mfb{display:grid;grid-template-columns:repeat(2,18px);gap:4px;margin-left:10px}.mfb i{width:18px;height:18px;border-radius:50%;background:var(--wt-track, #d1d5db);opacity:.4}
 .mfb i.b{background:#fff;opacity:1;box-shadow:0 0 0 2px #111 inset}.mfb i.w{background:transparent;opacity:1;box-shadow:0 0 0 3px #e5e7eb inset}
 .bg{display:grid;gap:3px;padding:8px;border-radius:14px;background:#0c4a6e}
@@ -770,49 +772,60 @@ class RareFinds {
 }
 
 /* ───────── Mastermind ───────── */
-const MM_COLORS = ["#ef4444", "#3b82f6", "#22c55e", "#facc15", "#a855f7", "#f97316"], MM_N = 4, MM_TRIES = 10;
+// Classic: 4 pegs from 6 colors in 10 tries. Master (Super Mastermind): 5 pegs from 8 colors in 12 tries.
+const MM_COLORS = ["#ef4444", "#3b82f6", "#22c55e", "#facc15", "#a855f7", "#f97316", "#06b6d4", "#f8fafc"];
+const MM_MODES = { classic: { n: 4, colors: 6, tries: 10 }, master: { n: 5, colors: 8, tries: 12 } };
 class Mastermind {
-  constructor(card) { this.card = card; const s = store.get("mm", null); if (s?.code) Object.assign(this, s); else this.fresh(false); }
-  fresh(two) { Object.assign(this, { two, setting: two, code: two ? [] : Array.from({ length: MM_N }, () => rnd(6)), rows: [], cur: [], done: false }); this.save(); }
-  save() { const { two, setting, code, rows, cur, done } = this; store.set("mm", { two, setting, code, rows, cur, done }); }
-  acts() { return [{ id: "one", label: "vs Wall", on: !this.two }, { id: "two", label: "2 players", on: this.two }]; }
-  act(id) { this.fresh(id === "two"); this.card.acts(); this.draw(); }
+  constructor(card) { this.card = card; const s = store.get("mm", null); if (s?.code) Object.assign(this, { master: false }, s); else { this.master = false; this.fresh(false); } }
+  get m() { return MM_MODES[this.master ? "master" : "classic"]; }
+  fresh(two) { Object.assign(this, { two, setting: two, code: two ? [] : Array.from({ length: this.m.n }, () => rnd(this.m.colors)), rows: [], cur: [], done: false }); this.save(); }
+  save() { const { two, master, setting, code, rows, cur, done } = this; store.set("mm", { two, master, setting, code, rows, cur, done }); }
+  acts() { return [{ id: "one", label: "vs Wall", on: !this.two }, { id: "two", label: "2 players", on: this.two }, { id: "master", label: "Master", on: this.master }]; }
+  act(id) {
+    if (id === "master") { this.master = !this.master; this.fresh(this.two); }   // switches size, keeps who's playing
+    else this.fresh(id === "two");
+    this.card.acts(); this.draw();
+  }
+  mode() { return `${this.two ? "2 players" : "vs Wall"}${this.master ? " · Master" : ""}`; }
   score(g) {
-    let black = 0; const a = [0, 0, 0, 0, 0, 0], b = [0, 0, 0, 0, 0, 0];
+    let black = 0; const a = Array(8).fill(0), b = Array(8).fill(0);
     g.forEach((v, i) => { if (v === this.code[i]) black++; else { a[v]++; b[this.code[i]]++; } });
     return { black, white: a.reduce((t, n, i) => t + Math.min(n, b[i]), 0) };
   }
   peg(v, hide) { return `<span class="mp ${v === undefined ? "e" : ""}" style="${v !== undefined && !hide ? `background:${MM_COLORS[v]}` : ""}">${v !== undefined && hide ? "●" : ""}</span>`; }
+  pegs(f) { return Array.from({ length: this.m.n }, (_, i) => this.peg(...f(i))).join(""); }
   pad() {
-    return `<div class="mpad">${MM_COLORS.map((c, i) => `<button class="mp big" data-c="${i}" style="background:${c}"></button>`).join("")}</div>
+    return `<div class="mpad ${this.master ? "m8" : ""}">${MM_COLORS.slice(0, this.m.colors).map((c, i) => `<button class="mp big" data-c="${i}" style="background:${c}"></button>`).join("")}</div>
       <div class="kr"><button class="k w" data-k="BACK">⌫</button><button class="k w" data-k="ENTER">Enter</button></div>`;
   }
   draw() {
+    const { n, tries, colors } = this.m;
     if (this.setting) {
-      this.card.stage(`<div class="col"><div class="big">Player 1: pick a secret code</div><div class="info">Player 2, look away! Colors can repeat.</div>
-        <div class="mrow cur">${[0, 1, 2, 3].map((i) => this.peg(this.cur[i], true)).join("")}</div>${this.pad()}</div>`);
-      this.card.msg("2 players"); return;
+      this.card.stage(`<div class="col"><div class="big">Player 1: pick a secret code of ${n}</div><div class="info">Player 2, look away! Colors can repeat.</div>
+        <div class="mrow cur">${this.pegs((i) => [this.cur[i], true])}</div>${this.pad()}</div>`);
+      this.card.msg(this.mode()); return;
     }
     let rows = "";
-    for (let r = 0; r < MM_TRIES; r++) {
+    for (let r = 0; r < tries; r++) {
       const g = this.rows[r], live = r === this.rows.length && !this.done, s = g ? this.score(g) : null;
-      const fb = s ? [...Array(s.black).fill("b"), ...Array(s.white).fill("w"), ...Array(MM_N - s.black - s.white).fill("")] : ["", "", "", ""];
-      rows += `<div class="mrow ${live ? "cur" : ""}"><b>${r + 1}</b>${[0, 1, 2, 3].map((i) => this.peg(g ? g[i] : live ? this.cur[i] : undefined)).join("")}<span class="mfb">${fb.map((f) => `<i class="${f}"></i>`).join("")}</span></div>`;
+      const fb = s ? [...Array(s.black).fill("b"), ...Array(s.white).fill("w"), ...Array(n - s.black - s.white).fill("")] : Array(n).fill("");
+      rows += `<div class="mrow ${live ? "cur" : ""}"><b>${r + 1}</b>${this.pegs((i) => [g ? g[i] : live ? this.cur[i] : undefined])}<span class="mfb">${fb.map((f) => `<i class="${f}"></i>`).join("")}</span></div>`;
     }
-    this.card.stage(`<div class="mboard">${rows}</div><div class="col">
+    this.card.stage(`<div class="mboard ${this.master ? "m5" : ""}">${rows}</div><div class="col">
       ${this.done ? `<div class="big">${this.rows.at(-1)?.every((v, i) => v === this.code[i]) ? `🎉 Cracked in ${this.rows.length}!` : "Out of tries"}</div><div class="mrow">${this.code.map((v) => this.peg(v)).join("")}</div><button class="pill on" data-again="1">Play again</button>`
-        : `${this.pad()}<div class="info">Pick 4 colors, then Enter. <b style="color:#111;background:#fff;padding:0 6px;border-radius:6px">●</b> right color, right spot. <b>○</b> right color, wrong spot.</div>`}</div>`);
-    this.card.msg(this.done ? (this.two ? "2 players" : "vs Wall") : `${this.two ? "Player 2" : "Crack the code"} · try ${this.rows.length + 1} of ${MM_TRIES}`);
+        : `${this.pad()}<div class="info">Pick ${n} colors (from ${colors}), then Enter. <b style="color:#111;background:#fff;padding:0 6px;border-radius:6px">●</b> right color, right spot. <b>○</b> right color, wrong spot.</div>`}</div>`);
+    this.card.msg(this.done ? this.mode() : `${this.two ? "Player 2" : "Crack the code"}${this.master ? " · Master" : ""} · try ${this.rows.length + 1} of ${tries}`);
   }
   key(k) {
     if (this.done) return;
+    const { n, tries } = this.m;
     if (k === "BACK") this.cur.pop();
     else if (k === "ENTER") {
-      if (this.cur.length < MM_N) { this.card.msg("Pick 4 colors first"); return; }
+      if (this.cur.length < n) { this.card.msg(`Pick ${n} colors first`); return; }
       if (this.setting) { Object.assign(this, { code: this.cur, cur: [], setting: false }); }
       else {
         this.rows.push(this.cur); this.cur = [];
-        if (this.score(this.rows.at(-1)).black === MM_N || this.rows.length === MM_TRIES) this.done = true;
+        if (this.score(this.rows.at(-1)).black === n || this.rows.length === tries) this.done = true;
       }
     } else return;
     this.save(); this.draw();
@@ -820,7 +833,7 @@ class Mastermind {
   click(e) {
     if (e.target.closest("[data-again]")) return this.act(this.two ? "two" : "one");
     const c = e.target.closest("[data-c]");
-    if (c && !this.done && this.cur.length < MM_N) { this.cur.push(+c.dataset.c); this.save(); this.draw(); return; }
+    if (c && !this.done && this.cur.length < this.m.n) { this.cur.push(+c.dataset.c); this.save(); this.draw(); return; }
     const k = e.target.closest("[data-k]"); if (k) this.key(k.dataset.k);
   }
 }
