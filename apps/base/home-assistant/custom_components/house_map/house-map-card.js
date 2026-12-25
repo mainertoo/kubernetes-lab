@@ -15,7 +15,10 @@ class HouseMapCard extends HTMLElement {
   setConfig(c) { this._c = { base: "/api/house_map/", idle_reset: 90, ...c }; this._img = {}; this._floor = 0; this._hold = {}; this._dimHold = {}; }
   getCardSize() { return 12; }
   set hass(h) { const first = !this._h; this._h = h; if (first) this._load(); else this._sync(); }
-  connectedCallback() { this._tick = setInterval(() => this._clock(), 5000); }
+  // HA keeps a view's cards when the wall goes to another page and re-attaches them on the way back. disconnectedCallback
+  // frees the pictures and stops syncing (_drawn = null), so a re-attached card must redraw its floor, or the map, the
+  // "N on" count and an open panel stay frozen at the moment it left.
+  connectedCallback() { this._tick = setInterval(() => this._clock(), 5000); if (this._m && this.$) this._setFloor(this._floor); }
   disconnectedCallback() { clearInterval(this._tick); clearTimeout(this._idle); Object.values(this._img).forEach((u) => URL.revokeObjectURL(u)); this._img = {}; if (this._m) { this._drawn = null; } }
 
   async _get(p) { const r = await this._h.fetchWithAuth(this._c.base + p); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r; }
