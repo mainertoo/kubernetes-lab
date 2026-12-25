@@ -1,6 +1,6 @@
 # rolo_home_alone.yaml — HA package: "Rolo Home Alone" — set the house up for Rolo while
 # everyone is out: downstairs hall + family room lights on, every other indoor light off,
-# music on the Sonos Arc at 35 %.
+# music on the Sonos Arc at 20 %.
 #
 # GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
 # ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
@@ -20,7 +20,7 @@ script:
     alias: Rolo Home Alone
     description: >-
       Downstairs hall and family room lights on, every other indoor light off, and
-      classical, EDM or indie rock on the Sonos Arc at 35 %. Thermostats and locks are not
+      classical, EDM or indie rock on the Sonos Arc at 20 %. Thermostats and locks are not
       touched.
     icon: mdi:dog-side
     mode: single
@@ -51,7 +51,7 @@ script:
         target:
           entity_id: "{{ player }}"
         data:
-          volume_level: 0.35
+          volume_level: 0.20
       - action: media_player.shuffle_set
         continue_on_error: true
         target:
@@ -74,7 +74,7 @@ script:
           result: >-
             {{ {'result': 'Rolo home alone is on. Hall and family room lights on'
                 ~ (', ' ~ lights.count ~ ' other light' ~ ('' if lights.count | int(0) == 1 else 's') ~ ' off' if lights.count | int(0) else '')
-                ~ '. ' ~ ('Playing ' ~ genre ~ ' on the Arc at 35 percent.' if playing
+                ~ '. ' ~ ('Playing ' ~ genre ~ ' on the Arc at 20 percent.' if playing
                           else 'The music did not start on the Arc.')} }}
       - stop: done
         response_variable: result
