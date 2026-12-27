@@ -2,6 +2,10 @@
  * Generic code only: the floor plan, pictures and entity list come from
  * /api/house_map/* (login required), never from this file or the git repo.
  * Locks and garage doors need a second tap to confirm, in both directions.
+ * Optional turntable: a floor with `views` (pictures of the house from other angles, every 15°) turns when a finger drags
+ * sideways across the map, and swings back to the first view when a room panel closes or the card goes idle.
+ * A room's optional `info` list shows read-only states (a coffee machine, a mug); a "problem" sensor that is on turns its
+ * room button red.
  * Optional `routines:` in the card config adds an Automations page of scripts people run by hand (Goodnight, Movies…):
  *   routines: [{ entity: script.goodnight, note: "Indoor lights off, closed doors locked" }, …]
  * A script that doesn't exist (yet) is skipped. Each needs a second tap to run. */
@@ -12,7 +16,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const SWATCH = [["Warm", [255, 170, 90]], ["White", [255, 244, 229]], ["Red", [255, 50, 40]], ["Pink", [255, 70, 170]], ["Purple", [150, 70, 255]], ["Blue", [50, 110, 255]], ["Green", [60, 220, 100]]];
 
 class HouseMapCard extends HTMLElement {
-  setConfig(c) { this._c = { base: "/api/house_map/", idle_reset: 90, ...c }; this._img = {}; this._floor = 0; this._hold = {}; this._dimHold = {}; }
+  setConfig(c) { this._c = { base: "/api/house_map/", idle_reset: 90, ...c }; this._img = {}; this._floor = 0; this._ang = 0; this._hold = {}; this._dimHold = {}; }
   getCardSize() { return 12; }
   set hass(h) { const first = !this._h; this._h = h; if (first) this._load(); else this._sync(); }
   // HA keeps a view's cards when the wall goes to another page and re-attaches them on the way back. disconnectedCallback
@@ -35,6 +39,10 @@ class HouseMapCard extends HTMLElement {
       this.shadowRoot.innerHTML = `<ha-card style="padding:24px">House map could not load (${esc(e.message)}). Trying again in ${wait} s…</ha-card>`;
       this._retry = setTimeout(() => this._load(n + 1), wait * 1000); return;
     }
+    // each floor's views: the first is the floor itself; the others carry their own pictures and room outlines (a label
+    // position is only for the view it was set in)
+    for (const f of this._m.floors) f._v = (f.views?.length ? f.views : [{}]).map((v) => ({ base: v.base || f.base, layers: v.layers || f.layers, openings: v.openings || f.openings || {},
+      rooms: Object.fromEntries(Object.entries(f.rooms).map(([k, r]) => [k, v.rooms?.[k] ? { ...r, ...v.rooms[k], label: v.rooms[k].label } : r])) }));
     this._loading = false; this._shell(); this._setFloor(0);
   }
   _s(id) { return this._h.states[id]; }
@@ -57,7 +65,7 @@ class HouseMapCard extends HTMLElement {
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid #7ab8ff;outline-offset:2px}
-#root{position:relative;height:calc(100vh - var(--header-height,56px));min-height:420px;overflow:hidden;background:#16191e;color:#fff;font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif);user-select:none}
+#root{touch-action:pan-y;position:relative;height:calc(100vh - var(--header-height,56px));min-height:420px;overflow:hidden;background:#16191e;color:#fff;font-family:var(--ha-font-family-body,Roboto,system-ui,sans-serif);user-select:none}
 #stage{position:absolute;left:50%;top:50%;transform-origin:0 0;transition:transform .7s cubic-bezier(.3,.8,.3,1);will-change:transform}
 #stage img,#stage .glow{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .glow{background-size:100% 100%;background-blend-mode:multiply;mix-blend-mode:screen;clip-path:inset(3px);opacity:0;transition:opacity .5s}
@@ -79,6 +87,7 @@ svg{position:absolute;inset:0;width:100%;height:100%}polygon{fill:transparent;cu
 #panel{position:absolute;right:20px;top:20px;bottom:20px;width:min(430px,calc(100% - 40px));padding:20px;border-radius:30px;background:rgba(40,42,52,.94);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.5);overflow-y:auto;transform:translateX(110%);transition:transform .45s cubic-bezier(.3,.8,.3,1);visibility:hidden}
 .open #panel{transform:none;visibility:visible}
 #panel header{display:flex;align-items:center;gap:12px;margin-bottom:14px}#panel h2{margin:0;font-size:26px;font-weight:600;flex:1}#panel h2 small{display:block;font-size:15px;font-weight:400;color:var(--dim);margin-top:2px}
+.ic.alert{background:#ff6b5e;color:#240300}.turning .glow{transition:none!important}
 .x{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.1)!important}
 h3{margin:18px 4px 8px;font-size:14px;font-weight:600;color:var(--dim);display:flex;justify-content:space-between;align-items:center}
 .row{position:relative;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 14px 8px 10px;margin-bottom:8px;border-radius:20px;background:rgba(255,255,255,.07);width:100%;text-align:left;overflow:hidden}
@@ -115,12 +124,44 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     }, 0);
     for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, lift, true);
     new ResizeObserver(() => this._fit()).observe(this.$.root);
+    // Turntable: a sideways drag on the map (no panel open) steps through the floor's views, one per 45 px
+    this.$.root.addEventListener("pointerdown", (e) => {
+      if (this._room || this._view || (this.F?._v?.length || 1) < 2 || e.composedPath().some((n) => n === this.$.panel || n === this.$.rail)) return;
+      this._rot = { x: e.clientX, y: e.clientY, a: this._ang, on: false, id: e.pointerId };
+    });
+    this.$.root.addEventListener("pointermove", (e) => {
+      const g = this._rot; if (!g || g.id !== e.pointerId) return;
+      const dx = e.clientX - g.x;
+      if (!g.on) {
+        if (Math.abs(dx) < 16 || Math.abs(dx) < Math.abs(e.clientY - g.y)) return;
+        g.on = true; clearInterval(this._snap); this.$.root.classList.add("turning");
+        try { this.$.root.setPointerCapture(e.pointerId); } catch { /* finger already gone */ }
+      }
+      const a = g.a - Math.round(dx / 45);
+      if (a !== this._ang) { this._ang = a; this._draw(); this._bump(); }
+    });
+    const end = (e) => { const g = this._rot; if (!g || g.id !== e.pointerId) return; this._rot = null; if (g.on) { this._turned = Date.now(); this.$.root.classList.remove("turning"); } };
+    this.$.root.addEventListener("pointerup", end); this.$.root.addEventListener("pointercancel", end);
     this._clock();
   }
   get F() { return this._m.floors[this._floor]; }
-  async _setFloor(i) {
-    this._floor = i; this._close(); const f = this.F, tok = (this._tok = {});
-    const base = await this._url(f.base); if (tok !== this._tok) return;
+  get V() { const v = this.F._v, n = v.length; return v[((this._ang % n) + n) % n]; }
+  async _setFloor(i) { this._floor = i; this._ang = 0; this._close(); await this._draw(); this._preload(); }
+  async _preload() {   // the other views' pictures, one at a time, so turning doesn't wait on the network
+    const f = this.F; for (const v of f._v) { if (f !== this.F) return; try { await this._url(v.base); } catch { /* fetched again when shown */ } }
+  }
+  _snapBack() {   // back to the first view, one step at a time the short way round
+    clearInterval(this._snap); const n = this.F?._v?.length || 1, m = ((this._ang % n) + n) % n;
+    if (n < 2 || !m) { this._ang = 0; return; }
+    this._ang = m; const dir = m <= n / 2 ? -1 : 1; this.$.root.classList.add("turning");
+    this._snap = setInterval(() => {
+      this._ang += dir; if (this._ang === 0 || this._ang === n) { this._ang = 0; clearInterval(this._snap); this.$.root.classList.remove("turning"); }
+      this._draw();
+    }, 60);
+  }
+  async _draw() {
+    const f = this.V, tok = (this._tok = {});
+    const base = this._img[f.base] || await this._url(f.base); if (tok !== this._tok) return;
     const pts = (p) => p.map(([x, y]) => `${x * 1600},${y * 900}`).join(" ");
     this.$.stage.innerHTML = `<img src="${base}" alt="">` + Object.keys(f.layers).map((e) => `<div class="glow" data-g="${esc(e)}"></div>`).join("") +
       `<svg viewBox="0 0 1600 900" preserveAspectRatio="none">${Object.entries(f.rooms).map(([k, r]) => `<polygon data-room="${esc(k)}" points="${pts(r.poly)}"/>`).join("")}</svg><svg id="ops" viewBox="0 0 1600 900" preserveAspectRatio="none">${Object.entries(f.openings || {}).map(([e, o], i) => {
@@ -134,7 +175,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
   _fit() {
     if (!this.$) return; const { clientWidth: W, clientHeight: H } = this.$.root, a = 16 / 9;
     const w = Math.min(W, H * a), h = w / a; let s = 1, cx = 0.5, cy = 0.5, ox = W / 2;
-    const r = this._room && this.F.rooms[this._room];
+    const r = this._room && this.V.rooms[this._room];
     if (r) {
       const xs = r.poly.map((p) => p[0]), ys = r.poly.map((p) => p[1]), side = W > 800 ? 450 : 0, rw = (Math.max(...xs) - Math.min(...xs)) * w, rh = (Math.max(...ys) - Math.min(...ys)) * h;
       s = Math.max(1.15, Math.min(2.6, 0.82 * Math.min((W - side) / rw, H / rh))); [cx, cy] = r.anchor; ox = (W - side) / 2;
@@ -154,10 +195,11 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     const k = a.color_temp_kelvin; return k ? (k > 4500 ? [235, 242, 255] : k > 3400 ? [255, 226, 190] : [255, 190, 120]) : [255, 184, 112];
   }
   _sync() {
-    if (!this._m || !this._drawn) return; const f = this.F;
+    if (!this._m || !this._drawn) return; const f = this.V;
     for (const [e, file] of Object.entries(f.layers)) {
       const el = this.$.stage.querySelector(`[data-g="${e}"]`), on = this._on(e); if (!el) continue;
       const b = this._s(e)?.attributes.brightness, key = on ? `${b}|${this._rgb(e)}` : "off"; if (this._drawn[e] === key) continue; this._drawn[e] = key;
+      if (on && !el.style.backgroundImage && this._img[file]) el.style.backgroundImage = `url(${this._img[file]})`;
       if (on && !el.style.backgroundImage) this._url(file).then((u) => (el.style.backgroundImage = `url(${u})`)).catch(() => {});
       if (on) el.style.backgroundColor = `rgb(${this._rgb(e)})`;
       el.style.opacity = on ? (b == null ? 1 : 0.25 + 0.75 * (b / 255)) : 0;
@@ -167,8 +209,9 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
       const p = this.$.stage.querySelector(`.pill[data-room="${k}"]`); if (!p) continue;
       const on = (r.lights || []).filter((e) => this._on(e)).length, fan = (r.fans || []).some((e) => this._on(e)), bad = [...(r.contacts || []), ...(r.covers || [])].some((e) => this._open_(e)) ? "open" : (r.locks || []).some((e) => this._s(e)?.state === "unlocked") ? "unlocked" : "";
       const t = r.temp && this._live(r.temp) ? `${Math.round(+this._s(r.temp).state)}°` : "", hu = r.humidity && this._live(r.humidity) ? `${Math.round(+this._s(r.humidity).state)}%` : "";
-      const sub = [bad ? `<span class="warn">${bad}</span>` : "", t, hu].filter(Boolean).join(" · ");
-      const html = `<span class="ic ${on ? "on" : ""}"><ha-icon class="${fan ? "spin" : ""}" icon="${esc(fan ? "mdi:fan" : r.icon || "mdi:floor-plan")}"></ha-icon></span>${r.small ? "" : `<span>${esc(r.name)}${sub ? `<small>${sub}</small>` : ""}</span>`}`;
+      const alert = (r.info || []).some((e) => this._s(e)?.attributes.device_class === "problem" && this._on(e));
+      const sub = [bad ? `<span class="warn">${bad}</span>` : alert ? `<span class="warn">needs attention</span>` : "", t, hu].filter(Boolean).join(" · ");
+      const html = `<span class="ic ${on ? "on" : ""} ${alert ? "alert" : ""}"><ha-icon class="${fan ? "spin" : ""}" icon="${esc(fan ? "mdi:fan" : r.icon || "mdi:floor-plan")}"></ha-icon></span>${r.small ? "" : `<span>${esc(r.name)}${sub ? `<small>${sub}</small>` : ""}</span>`}`;
       if (p._h !== html) { p._h = html; p.innerHTML = html; }
     }
     const nOn = this._allLights().filter((e) => this._on(e)).length;
@@ -222,14 +265,20 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     const s = this._s(e); if (!s) return ""; const a = s.attributes, live = this._live(e) && s.state !== "off", pl = s.state === "playing";
     return `<div class="row wrap ${live ? "" : "na"}"><span class="ic ${pl ? "on" : ""}"><ha-icon icon="mdi:music"></ha-icon></span><span class="t">${esc(this._name(e))}<small>${esc(pl ? [a.media_title, a.media_artist].filter(Boolean).join(" · ") || "Playing" : s.state)}</small></span><button class="btn" data-play="${esc(e)}" ${live ? "" : "disabled"} aria-label="Play or pause"><ha-icon icon="mdi:${pl ? "pause" : "play"}"></ha-icon></button>${live && a.volume_level != null ? `<input type="range" min="0" max="100" value="${Math.round(a.volume_level * 100)}" data-vol="${esc(e)}" aria-label="Volume, ${esc(this._name(e))}">` : ""}</div>`;
   }
+  _info(e) {   // read-only: a problem sensor says OK / Needs attention, numbers are rounded, words get a capital
+    const s = this._s(e); if (!s) return ""; const a = s.attributes, live = this._live(e), prob = a.device_class === "problem" && s.state === "on", u = a.unit_of_measurement || "";
+    const v = !live ? "Offline" : e.startsWith("binary_sensor.") ? (a.device_class === "problem" ? (prob ? "Needs attention" : "OK") : s.state === "on" ? "On" : "Off")
+      : s.state !== "" && isFinite(s.state) ? `${Math.round(+s.state)}${u.startsWith("°") ? "°" : u === "%" ? "%" : u ? " " + u : ""}` : s.state.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+    return `<div class="row ${live ? "" : "na"}"><span class="ic ${prob ? "alert" : ""}"><ha-icon icon="${esc(a.icon || (prob ? "mdi:alert-circle-outline" : "mdi:information-outline"))}"></ha-icon></span><span class="t">${esc(this._name(e))}</span><b class="${prob ? "warn" : ""}" style="font-size:15px;font-weight:500">${esc(v)}</b></div>`;
+  }
   _switch(e) { const s = this._s(e); if (!s) return ""; const on = s.state === "on", live = this._live(e); return `<div class="row ${live ? "" : "na"}"><span class="ic ${on ? "on" : ""}"><ha-icon icon="${esc(s.attributes.icon || "mdi:power")}"></ha-icon></span><span class="t">${esc(this._name(e))}<small>${live ? (on ? "On" : "Off") : "Offline"}</small></span><button class="btn ${on ? "on" : ""}" data-tog="${esc(e)}" ${live ? "" : "disabled"}>${on ? "On" : "Off"}</button></div>`; }
   _panel() {
     const sec = (t, ids, fn, extra = "") => (ids?.length ? `<h3><span>${t}</span>${extra}</h3>${ids.map((e) => fn.call(this, e)).join("")}` : ""); let title, sub = "", body;
     const off = (ids) => (ids?.some((e) => this._on(e)) ? `<button class="btn" data-alloff="${esc(ids.join(","))}">All off</button>` : "");
     if (this._room) {
       const r = this.F.rooms[this._room]; title = r.name;
-      sub = [r.temp && this._live(r.temp) && `${Math.round(+this._s(r.temp).state)}°`, r.humidity && this._live(r.humidity) && `${Math.round(+this._s(r.humidity).state)}% humidity`, ((n) => `${n} light${n === 1 ? "" : "s"} on`)((r.lights || []).filter((e) => this._on(e)).length)].filter(Boolean).join(" · ");
-      body = sec("Lights", r.lights, this._light, off(r.lights)) + sec("Fans", r.fans, this._fan) + sec("Climate", r.climate, this._climate) + sec("Doors", [...(r.locks || []), ...(r.covers || [])], this._door) + sec("Sensors", r.contacts, this._contact) + sec("Music", r.media, this._media) + sec("More", r.switches, this._switch);
+      sub = [r.temp && this._live(r.temp) && `${Math.round(+this._s(r.temp).state)}°`, r.humidity && this._live(r.humidity) && `${Math.round(+this._s(r.humidity).state)}% humidity`, r.lights?.length && ((n) => `${n} light${n === 1 ? "" : "s"} on`)(r.lights.filter((e) => this._on(e)).length)].filter(Boolean).join(" · ");
+      body = sec("Lights", r.lights, this._light, off(r.lights)) + sec("Status", r.info, this._info) + sec("Fans", r.fans, this._fan) + sec("Climate", r.climate, this._climate) + sec("Doors", [...(r.locks || []), ...(r.covers || [])], this._door) + sec("Sensors", r.contacts, this._contact) + sec("Music", r.media, this._media) + sec("More", r.switches, this._switch);
     } else if (this._view === "lights") {
       const on = this._allLights().filter((e) => this._on(e)); title = "Lights on"; sub = `${on.length} on`; body = sec("On now", on, this._light, off(on)) || `<div class="row"><span class="t">All lights are off.</span></div>`;
     } else if (this._view === "climate") { title = "Climate"; body = sec("Thermostats", this._rooms().flatMap((r) => r.climate || []), this._climate) + sec("Fans", this._rooms().flatMap((r) => r.fans || []), this._fan); }
@@ -240,8 +289,9 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     this.$.root.classList.add("open");
   }
   _open(room, view) { this._room = room; this._view = view; this._arm = this._armed = null; this.$.panel.scrollTop = 0; this._panel(); this._fit(); this._bump(); }
-  _close() { this._room = this._view = this._arm = this._armed = null; this._drag = false; clearTimeout(this._idle); this.$.root.classList.remove("open"); this._fit(); }
+  _close() { this._room = this._view = this._arm = this._armed = null; this._drag = false; clearTimeout(this._idle); this.$.root.classList.remove("open"); this._fit(); this._snapBack(); }
   _click(ev) {
+    if (Date.now() - (this._turned || 0) < 400) return;   // the click that ends a turn opens nothing
     const t = ev.composedPath().find((n) => n.dataset && Object.keys(n.dataset).length); const d = t?.dataset;
     if (!d) { if (!ev.composedPath().includes(this.$.panel)) this._close(); return; }
     this._bump();
