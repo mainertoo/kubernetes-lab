@@ -654,3 +654,22 @@ entities:
   script.music_stop_all:
     area_id: kitchen
     expose: false
+
+  # Nespresso Vertuo Next (Coffee Room, renaudallard `nespresso` integration). The
+  # device has no MAC connection, so it can't be pinned above; the names go on the
+  # entities (HA prefixes the device name, giving "Vertuo Next Descaling Needed" etc.).
+  # Exposed to Apple Home on the "HomeKit Coffee Room" bridge, which copies
+  # names at pairing. HomeKit has no coffee-machine type: these `problem` sensors
+  # show there as Occupancy sensors ("Detected" = the problem is present).
+  binary_sensor.vertuo_next_descaling_needed:
+    name: Descaling Needed
+    expose: false
+  binary_sensor.vertuo_next_water_tank_empty:
+    name: Water Tank Empty
+    expose: false
+  binary_sensor.vertuo_next_capsule_container_full:
+    name: Capsules Full
+    expose: false
+  binary_sensor.vertuo_next_error:
+    name: Error
+    expose: false
