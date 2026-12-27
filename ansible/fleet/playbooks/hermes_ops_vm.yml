@@ -1,0 +1,261 @@
+---
+# Provision hermes-ops (VMID 704 on pve-ugreen, 192.168.1.240): the always-on VM
+# that runs the Claude Code sessions for cluster / Home Assistant / Proxmox work,
+# so they keep going while the Mac is asleep. Herdr on the Mac attaches to it
+# (`hc machine add hermes-ops`). Wiki: infrastructure/hermes-ops.
+#
+#   cd ansible/fleet && ansible-playbook playbooks/hermes_ops_vm.yml
+#
+# Idempotent. Bump a tool by changing its version below and re-running.
+#
+# The VM was created by hand from the Ubuntu 24.04 cloud image (qm create, see
+# the wiki page): 4 vCPU, 12 GB, 80 GB qcow2 on pve-ugreen's `local` disk, one
+# virtio NIC on untagged vmbr0 (MAC BC:24:11:01:02:40, UniFi reservation .240).
+#   - Local disk and a host with no K3s nodes ON PURPOSE: this is the box used to
+#     repair Ceph and the clusters, so it must not depend on either. Do not move
+#     its disk to ceph-shared / k3s-rbd.
+#   - The user is `darcymainville` with home /Users/darcymainville, the same
+#     absolute path as on the Mac. Claude Code keys memory and session history by
+#     path, and the skill symlinks point into ~/kubernetes-lab/scripts, so both
+#     carry over unchanged. Do not "fix" the home directory to /home.
+#
+# NOT done here (secrets and logins never pass through this repo): copying the
+# SOPS age key, kubeconfig, SSH keys and ~/.claude from the Mac; `claude` login;
+# `gh auth login`; `tailscale up`. See the wiki page.
+
+- name: Provision hermes-ops VM
+  hosts: hermes-ops
+  become: true
+  vars:
+    # Keep in step with the Mac / the clusters. flux MUST match the cluster's
+    # Flux minor; kubectl stays within one minor of K3s.
+    kubectl_version: "1.36.8"
+    flux_version: "2.10.1"
+    helm_version: "4.2.0"
+    kustomize_version: "5.8.1"
+    sops_version: "3.13.1"
+    age_version: "1.3.1"
+    terraform_version: "1.5.7"
+    yq_version: "4.53.2"
+    uv_version: "0.11.18"
+    ansible_core_version: "2.20.6"
+    node_major: "22"
+    gh_dl: "https://github.com"
+    cli_tools:
+      - { name: kubectl, version: "{{ kubectl_version }}", bins: [kubectl],
+          url: "https://dl.k8s.io/release/v{{ kubectl_version }}/bin/linux/amd64/kubectl" }
+      - { name: sops, version: "{{ sops_version }}", bins: [sops],
+          url: "{{ gh_dl }}/getsops/sops/releases/download/v{{ sops_version }}/sops-v{{ sops_version }}.linux.amd64" }
+      - { name: yq, version: "{{ yq_version }}", bins: [yq],
+          url: "{{ gh_dl }}/mikefarah/yq/releases/download/v{{ yq_version }}/yq_linux_amd64" }
+      - { name: flux, version: "{{ flux_version }}", bins: [flux], member: flux,
+          url: "{{ gh_dl }}/fluxcd/flux2/releases/download/v{{ flux_version }}/flux_{{ flux_version }}_linux_amd64.tar.gz" }
+      - { name: helm, version: "{{ helm_version }}", bins: [helm], member: linux-amd64/helm,
+          url: "https://get.helm.sh/helm-v{{ helm_version }}-linux-amd64.tar.gz" }
+      - { name: kustomize, version: "{{ kustomize_version }}", bins: [kustomize], member: kustomize,
+          url: "{{ gh_dl }}/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv{{ kustomize_version }}/kustomize_v{{ kustomize_version }}_linux_amd64.tar.gz" }
+      - { name: age, version: "{{ age_version }}", bins: [age, age-keygen], member: age/age,
+          url: "{{ gh_dl }}/FiloSottile/age/releases/download/v{{ age_version }}/age-v{{ age_version }}-linux-amd64.tar.gz" }
+      - { name: terraform, version: "{{ terraform_version }}", bins: [terraform], member: terraform,
+          url: "https://releases.hashicorp.com/terraform/{{ terraform_version }}/terraform_{{ terraform_version }}_linux_amd64.zip" }
+      - { name: uv, version: "{{ uv_version }}", bins: [uv, uvx], member: uv-x86_64-unknown-linux-gnu/uv,
+          url: "{{ gh_dl }}/astral-sh/uv/releases/download/{{ uv_version }}/uv-x86_64-unknown-linux-gnu.tar.gz" }
+    ops_user: "{{ ansible_user }}"
+    ops_home: "/Users/{{ ansible_user }}"
+  tasks:
+    - name: Base packages
+      ansible.builtin.apt:
+        name:
+          - qemu-guest-agent
+          - nftables
+          - unattended-upgrades
+          - git
+          - jq
+          - unzip
+          - rsync
+          - tmux
+          - python3-yaml
+          - python3-venv
+          - nfs-common
+          - dnsutils
+          - sshpass
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Host firewall (default-deny inbound, SSH only)
+      ansible.builtin.copy:
+        src: ../files/hermes-ops/nftables.conf
+        dest: /etc/nftables.conf
+        mode: "0755"
+        validate: nft -c -f %s
+      notify: Reload nftables
+
+    - name: SSH is key-only
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-hermes-ops.conf
+        mode: "0644"
+        content: |
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PermitRootLogin no
+        validate: sshd -t -f %s
+      notify: Reload ssh
+
+    - name: Enable services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: [qemu-guest-agent, nftables]
+
+    # ── apt repositories: GitHub CLI, Tailscale, Node.js ────────────────
+    - name: Keyring directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Repository signing keys
+      ansible.builtin.get_url:
+        url: "{{ item.url }}"
+        dest: "/etc/apt/keyrings/{{ item.file }}"
+        mode: "0644"
+      loop:
+        - { url: "https://cli.github.com/packages/githubcli-archive-keyring.gpg", file: githubcli.gpg }
+        - { url: "https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg", file: tailscale.gpg }
+        - { url: "https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key", file: nodesource.asc }
+
+    - name: Repositories
+      ansible.builtin.copy:
+        dest: "/etc/apt/sources.list.d/{{ item.name }}.list"
+        mode: "0644"
+        content: "{{ item.line }}\n"
+      loop:
+        - name: github-cli
+          line: "deb [arch=amd64 signed-by=/etc/apt/keyrings/githubcli.gpg] https://cli.github.com/packages stable main"
+        - name: tailscale
+          line: "deb [signed-by=/etc/apt/keyrings/tailscale.gpg] https://pkgs.tailscale.com/stable/ubuntu noble main"
+        - name: nodesource
+          line: "deb [arch=amd64 signed-by=/etc/apt/keyrings/nodesource.asc] https://deb.nodesource.com/node_{{ node_major }}.x nodistro main"
+      register: apt_repos
+
+    - name: gh, tailscale, nodejs
+      ansible.builtin.apt:
+        name: [gh, tailscale, nodejs]
+        state: present
+        update_cache: "{{ apt_repos is changed }}"
+
+    # ── Pinned CLI binaries ─────────────────────────────────────────────
+    # Each lands in /usr/local/lib/hermes-ops/<name>-<version>/ and is symlinked
+    # into /usr/local/bin, so a version bump above downloads the new one.
+    - name: Tool directories
+      ansible.builtin.file:
+        path: "/usr/local/lib/hermes-ops/{{ item.name }}-{{ item.version }}"
+        state: directory
+        mode: "0755"
+      loop: "{{ cli_tools }}"
+      loop_control: { label: "{{ item.name }} {{ item.version }}" }
+
+    - name: Single-file binaries
+      ansible.builtin.get_url:
+        url: "{{ item.url }}"
+        dest: "/usr/local/lib/hermes-ops/{{ item.name }}-{{ item.version }}/{{ item.name }}"
+        mode: "0755"
+      loop: "{{ cli_tools | rejectattr('member', 'defined') }}"
+      loop_control: { label: "{{ item.name }} {{ item.version }}" }
+
+    - name: Archived binaries
+      ansible.builtin.unarchive:
+        src: "{{ item.url }}"
+        dest: "/usr/local/lib/hermes-ops/{{ item.name }}-{{ item.version }}"
+        remote_src: true
+        creates: "/usr/local/lib/hermes-ops/{{ item.name }}-{{ item.version }}/{{ item.member }}"
+      loop: "{{ cli_tools | selectattr('member', 'defined') }}"
+      loop_control: { label: "{{ item.name }} {{ item.version }}" }
+
+    - name: Link tools into /usr/local/bin
+      ansible.builtin.file:
+        src: "/usr/local/lib/hermes-ops/{{ item.0.name }}-{{ item.0.version }}/{{ (item.0.member | default('') | dirname) }}/{{ item.1 }}"
+        dest: "/usr/local/bin/{{ item.1 }}"
+        state: link
+        force: true
+      loop: "{{ cli_tools | subelements('bins') }}"
+      loop_control: { label: "{{ item.1 }} {{ item.0.version }}" }
+
+    # ── Per-user tooling ────────────────────────────────────────────────
+    # ansible-core pinned to the Mac's version; the `ansible` package in the same
+    # venv supplies the community collections (galaxy.ansible.com is not needed).
+    - name: Is Ansible with its collections installed?
+      become_user: "{{ ops_user }}"
+      ansible.builtin.shell:
+        cmd: >-
+          {{ ops_home }}/.local/bin/ansible --version | grep -q 'core {{ ansible_core_version }}' &&
+          {{ ops_home }}/.local/bin/ansible-galaxy collection list community.docker | grep -q community.docker
+      register: ansible_present
+      changed_when: false
+      failed_when: false
+
+    - name: Ansible (uv tool)
+      become_user: "{{ ops_user }}"
+      ansible.builtin.command:
+        cmd: uv tool install --force ansible-core=={{ ansible_core_version }} --with ansible --with pyyaml --with requests --with docker
+      when: ansible_present.rc != 0
+
+    - name: Claude Code (native installer, self-updating)
+      become_user: "{{ ops_user }}"
+      ansible.builtin.shell:
+        cmd: curl -fsSL https://claude.ai/install.sh | bash
+        creates: "{{ ops_home }}/.local/bin/claude"
+
+    - name: Directories for the material copied from the Mac
+      ansible.builtin.file:
+        path: "{{ ops_home }}/{{ item }}"
+        state: directory
+        owner: "{{ ops_user }}"
+        group: "{{ ops_user }}"
+        mode: "0700"
+      loop: [.ssh, .kube, .config, .config/sops, .config/sops/age, .claude]
+
+    # Same three exports as the Mac's ~/.zshrc. In /etc/profile.d for login
+    # shells and at the top of ~/.bashrc (before its "not interactive" return)
+    # so non-interactive shells started by Claude Code and hc see them too.
+    - name: Environment (login shells)
+      ansible.builtin.copy:
+        dest: /etc/profile.d/hermes-ops.sh
+        mode: "0644"
+        content: |
+          export KUBECONFIG="$HOME/.kube/config"
+          export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
+          export OLLAMA_HOST=100.105.173.8:11434
+          case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
+
+    - name: Environment (every bash)
+      ansible.builtin.blockinfile:
+        path: "{{ ops_home }}/.bashrc"
+        insertbefore: BOF
+        marker: "# {mark} hermes-ops env (ansible/fleet/playbooks/hermes_ops_vm.yml)"
+        block: ". /etc/profile.d/hermes-ops.sh"
+
+    # The Mac's ~/.ssh/config is copied verbatim to ~/.ssh/config.mac; it uses the
+    # macOS-only UseKeychain. IgnoreUnknown has to come BEFORE the first use, and
+    # the user file is read before /etc/ssh/ssh_config, so it cannot live there.
+    - name: ssh config wrapper around the Mac's host list
+      ansible.builtin.copy:
+        dest: "{{ ops_home }}/.ssh/config"
+        owner: "{{ ops_user }}"
+        group: "{{ ops_user }}"
+        mode: "0600"
+        content: |
+          IgnoreUnknown UseKeychain
+          Include ~/.ssh/config.mac
+
+  handlers:
+    - name: Reload nftables
+      ansible.builtin.systemd:
+        name: nftables
+        state: restarted
+    - name: Reload ssh
+      ansible.builtin.systemd:
+        name: ssh
+        state: reloaded
