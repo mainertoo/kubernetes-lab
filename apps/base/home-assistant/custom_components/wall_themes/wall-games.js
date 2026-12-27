@@ -135,7 +135,7 @@ const CSS = `
 .gllist{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;padding-right:4px}
 .glrow{display:flex;align-items:center;gap:12px;font-size:20px;padding:6px 10px;border-radius:12px;background:var(--wt-card, #fff)}
 .glrow.last{box-shadow:0 0 0 3px var(--wt-accent, #3b82f6) inset}.glrow i{width:26px;height:26px;border-radius:7px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15) inset}
-.glrow b{flex:1;font-weight:700}.glrow span{opacity:.8;font-variant-numeric:tabular-nums}
+.glrow b{flex:1;font-weight:700}.glflag{font-style:normal;font-size:24px;line-height:1;margin-left:6px;vertical-align:-2px;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}.glrow span{opacity:.8;font-variant-numeric:tabular-nums}
 .glkey{display:flex;gap:6px;align-items:center;font-size:16px;opacity:.8}.glkey .bar{flex:1;height:14px;border-radius:7px;background:linear-gradient(90deg,hsl(0,85%,95%),hsl(0,85%,26%))}
 :host{display:block}[hidden]{display:none!important}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .wrap{position:relative;height:100vh;display:flex;flex-direction:column;font-family:var(--wt-font, system-ui, sans-serif);color:var(--wt-text, #1e293b)}
@@ -1149,7 +1149,7 @@ class Battleship {
 let GLOBE = null;
 async function loadGlobe() {
   if (GLOBE) return GLOBE;
-  if (!window.WALL_GLOBLE) await import("/wall_themes/wall-games-globle.js?v=1").catch((err) => console.warn("wall-games: no globe data", err));
+  if (!window.WALL_GLOBLE) await import("/wall_themes/wall-games-globle.js?v=2").catch((err) => console.warn("wall-games: no globe data", err));
   const W = window.WALL_GLOBLE; if (!W) return null;
   const R = Math.PI / 180;
   const C = W.n.map((name, i) => {
@@ -1162,7 +1162,7 @@ async function loadGlobe() {
     }
     const big = rings.reduce((b, r) => (r.length > b.length ? r : b), rings[0] || new Float32Array());
     for (let k = 0; k < big.length; k += 2) { const lo = big[k] * R, la = big[k + 1] * R, c = Math.cos(la); cx += c * Math.cos(lo); cy += c * Math.sin(lo); cz += Math.sin(la); }
-    return { name, secret: !!W.s[i], rings, v, lon: Math.atan2(cy, cx) / R, lat: Math.atan2(cz, Math.hypot(cx, cy)) / R };
+    return { name, secret: !!W.s[i], flag: W.f?.[i] || "", rings, v, lon: Math.atan2(cy, cx) / R, lat: Math.atan2(cz, Math.hypot(cx, cy)) / R };
   });
   const norm = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^the /, "").replace(/\bst\.? /g, "saint ").replace(/[^a-z0-9]+/g, " ").trim();
   const keys = [];   // [normalized text, country index]
@@ -1181,6 +1181,19 @@ function globeKm(a, b) {   // shortest great-circle gap between two outlines (ve
   return km < 25 ? 0 : Math.round(km / 10) * 10;   // the outlines are simplified, so touching borders land within a few km
 }
 const GL_FAR = 15000;
+let FLAG_OK = null;   // does this browser have a colour emoji font? Without one, flags would show as two letters, so leave them out
+function flagEmoji(code) {
+  if (!code || code === "XK") return "";   // Kosovo has no standard flag emoji
+  if (FLAG_OK === null) {
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 24; const x = c.getContext("2d", { willReadFrequently: true });
+      x.font = "20px sans-serif"; x.textBaseline = "top"; x.fillText("\u{1F1EB}\u{1F1F7}", 0, 0);
+      const d = x.getImageData(0, 0, 24, 24).data; FLAG_OK = false;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] && Math.abs(d[i] - d[i + 2]) > 60) { FLAG_OK = true; break; }   // blue and red pixels = a real flag
+    } catch { FLAG_OK = false; }
+  }
+  return FLAG_OK ? String.fromCodePoint(...[...code].map((ch) => 0x1f1e6 + ch.charCodeAt(0) - 65)) : "";
+}
 function globleColor(km) {   // pale pink far away -> deep red next door
   const t = 1 - Math.sqrt(Math.min(km, GL_FAR) / GL_FAR);
   return `hsl(0,85%,${Math.round(95 - 69 * t)}%)`;
@@ -1245,7 +1258,7 @@ class Globle {
     if (!this.G) { this.card.stage(`<div class="col"><div class="big">Loading the globe…</div></div>`); return; }
     const st = this.card.root.querySelector(".stage"), size = Math.max(420, Math.min(st.clientHeight - 130, st.clientWidth - 820, 760));
     const C = this.G.C, sorted = [...this.guesses].sort((a, b) => this.dist.get(a) - this.dist.get(b)), last = this.guesses.at(-1);
-    const list = sorted.map((i) => `<div class="glrow ${i === last ? "last" : ""}"><i style="background:${this.colorOf(i)}"></i><b>${esc(C[i].name)}</b><span>${i === this.secret ? "Found!" : this.dist.get(i) === 0 ? "touching" : `${this.dist.get(i).toLocaleString()} km`}</span></div>`).join("");
+    const list = sorted.map((i) => `<div class="glrow ${i === last ? "last" : ""}"><i style="background:${this.colorOf(i)}"></i><b>${esc(C[i].name)}${flagEmoji(C[i].flag) ? ` <em class="glflag">${flagEmoji(C[i].flag)}</em>` : ""}</b><span>${i === this.secret ? "Found!" : this.dist.get(i) === 0 ? "touching" : `${this.dist.get(i).toLocaleString()} km`}</span></div>`).join("");
     const row = (k) => `<div class="kr">${[...k].map((c) => c === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : `<button class="k" data-k="${c}">${c}</button>`).join("")}</div>`;
     const side = this.done
       ? `<div class="big">${this.guesses.length === 1 ? "🎯 First try!" : `🎉 ${esc(C[this.secret].name)} in ${this.guesses.length} guesses`}</div>
