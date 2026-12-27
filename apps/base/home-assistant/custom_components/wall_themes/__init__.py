@@ -15,6 +15,8 @@
 - /wall_themes/wall-whiteboard.js + /api/wall_whiteboard/*  the Draw page and its saved boards (whiteboard.py)
 - /wall_themes/wall-news.js + wall_news/* WebSocket API    the News page: feeds in tabs, read every 15 min (news.py)
 - /wall_themes/wall-games.js     Games page: Wordle, Sudoku, Tic-tac-toe, Crossword, Word finder (all in the page)
+- /wall_themes/wall-games-dict.js, wall-games-globle.js   the games' big data files, from the
+  wall_themes_data folder next to this one (ConfigMap home-assistant-cc-wall-themes-data)
 - /wall_themes/wall-intercom.js + wall_intercom/* WebSocket API + wall_themes.broadcast  the Intercom page:
   typed or recorded messages on the house speakers; the voice satellite is the microphone (intercom.py)
 - /api/wall_themes              every available theme as one JSON list (login required)
@@ -94,9 +96,13 @@ class WallThemesView(HomeAssistantView):
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Register the scripts and the theme list."""
     # every wall-*.js next to this file, so a new page only needs its ConfigMap line
-    names = await hass.async_add_executor_job(lambda: sorted(p.name for p in HERE.glob("wall-*.js")))
+    # plus the games' big data files from the wall_themes_data folder next to it (its own ConfigMap, 1 MiB limit)
+    data = HERE.parent / "wall_themes_data"
+    files = await hass.async_add_executor_job(
+        lambda: sorted({p.name: p for d in (data, HERE) if d.is_dir() for p in d.glob("wall-*.js")}.items())
+    )
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(f"/wall_themes/{name}", str(HERE / name), False) for name in names]
+        [StaticPathConfig(f"/wall_themes/{name}", str(path), False) for name, path in files]
     )
     hass.http.register_view(WallThemesView(hass))
     await async_setup_admin(hass)

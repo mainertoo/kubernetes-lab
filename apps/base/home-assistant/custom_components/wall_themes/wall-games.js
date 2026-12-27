@@ -1,6 +1,7 @@
 /* wall-games — the family wall's Games page (custom:wall-games-card).
  * A menu of simple touch games: Wordle (daily, practice or 2 players), Sudoku, Tic-tac-toe, Crossword, Word finder,
- * Rare Finds, Mastermind and Battleship (both against the wall or 2 players).
+ * Rare Finds, Mastermind, Battleship (both against the wall or 2 players) and Globle (find the country; guesses turn
+ * redder the closer they are; outlines from Natural Earth, public domain, in wall-games-globle.js).
  * Rare Finds is our own take on rarity trivia like Krillion, with its own questions.
  * Everything runs in the page: puzzles are generated here (Sudoku with one solution, crosswords
  * laid out from the clue list below), games in progress are kept in this browser's localStorage.
@@ -22,6 +23,7 @@ const BOARDS = {
   "mm-classic": { title: "Mastermind", unit: "tries", high: false },
   "mm-master": { title: "Mastermind · Master", unit: "tries", high: false },
   bs: { title: "Battleship vs Wall", unit: "shots", high: false },
+  globle: { title: "Globle", unit: "guesses", high: false },
 };
 const hs = {
   list: (b) => store.get("hs-" + b, []),
@@ -121,9 +123,20 @@ const GAMES = [
   { id: "rare", name: "Rare Finds", icon: "mdi:diamond-stone", color: "#0ea5e9", blurb: "Name things on a timer; rarer right answers score more" },
   { id: "mm", name: "Mastermind", icon: "mdi:circle-multiple", color: "#ec4899", blurb: "Crack the secret color code; Master mode for 5 pegs" },
   { id: "bs", name: "Battleship", icon: "mdi:ferry", color: "#0f766e", blurb: "Sink the fleet, against the wall or a friend" },
+  { id: "globle", name: "Globle", icon: "mdi:earth", color: "#dc2626", blurb: "Find the mystery country; guesses go redder as you get closer" },
 ];
 
 const CSS = `
+.gl{display:flex;gap:30px;align-items:flex-start;justify-content:center;width:100%}
+.glw{position:relative;flex:none;touch-action:none}.glw canvas{display:block;border-radius:50%;cursor:grab}
+.glside{display:flex;flex-direction:column;gap:12px;min-width:0;width:760px}
+.glin{display:flex;gap:10px;align-items:center}.glin .rin{min-width:0;flex:1;font-size:32px;min-height:66px;padding:10px 20px;text-align:left}
+.glsug{display:flex;gap:8px;flex-wrap:wrap;min-height:54px}.glsug .pill{font-size:18px;padding:12px 18px}
+.gllist{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;padding-right:4px}
+.glrow{display:flex;align-items:center;gap:12px;font-size:20px;padding:6px 10px;border-radius:12px;background:var(--wt-card, #fff)}
+.glrow.last{box-shadow:0 0 0 3px var(--wt-accent, #3b82f6) inset}.glrow i{width:26px;height:26px;border-radius:7px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15) inset}
+.glrow b{flex:1;font-weight:700}.glrow span{opacity:.8;font-variant-numeric:tabular-nums}
+.glkey{display:flex;gap:6px;align-items:center;font-size:16px;opacity:.8}.glkey .bar{flex:1;height:14px;border-radius:7px;background:linear-gradient(90deg,hsl(0,85%,95%),hsl(0,85%,26%))}
 :host{display:block}[hidden]{display:none!important}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .wrap{position:relative;height:100vh;display:flex;flex-direction:column;font-family:var(--wt-font, system-ui, sans-serif);color:var(--wt-text, #1e293b)}
 .top{display:flex;align-items:center;gap:14px;padding:18px 28px 10px;min-height:84px}
@@ -1129,7 +1142,213 @@ class Battleship {
   }
 }
 
-const MAKERS = { wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship };
+/* ───────── Globle ───────── */
+// Guess the mystery country. Each guess is painted on a globe you can spin: the closer its border is to the mystery
+// country's border, the deeper the red (pale pink = far away). Daily = one country a day, the same all day; Practice = as
+// many as you like. Distances are the shortest gap between the two outlines, so neighbours are 0 km.
+let GLOBE = null;
+async function loadGlobe() {
+  if (GLOBE) return GLOBE;
+  if (!window.WALL_GLOBLE) await import("/wall_themes/wall-games-globle.js?v=1").catch((err) => console.warn("wall-games: no globe data", err));
+  const W = window.WALL_GLOBLE; if (!W) return null;
+  const R = Math.PI / 180;
+  const C = W.n.map((name, i) => {
+    const rings = W.r[i].map((str) => { const a = str.split(",").map(Number), out = new Float32Array(a.length); for (let k = 0; k < a.length; k++) out[k] = a[k] / 20; return out; });
+    let n = 0; for (const r of rings) n += r.length / 2;
+    const v = new Float64Array(n * 3); let j = 0, cx = 0, cy = 0, cz = 0;   // unit vectors for distances, and the centre to spin to
+    for (const r of rings) for (let k = 0; k < r.length; k += 2) {
+      const lo = r[k] * R, la = r[k + 1] * R, c = Math.cos(la);
+      v[j++] = c * Math.cos(lo); v[j++] = c * Math.sin(lo); v[j++] = Math.sin(la);
+    }
+    const big = rings.reduce((b, r) => (r.length > b.length ? r : b), rings[0] || new Float32Array());
+    for (let k = 0; k < big.length; k += 2) { const lo = big[k] * R, la = big[k + 1] * R, c = Math.cos(la); cx += c * Math.cos(lo); cy += c * Math.sin(lo); cz += Math.sin(la); }
+    return { name, secret: !!W.s[i], rings, v, lon: Math.atan2(cy, cx) / R, lat: Math.atan2(cz, Math.hypot(cx, cy)) / R };
+  });
+  const norm = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^the /, "").replace(/\bst\.? /g, "saint ").replace(/[^a-z0-9]+/g, " ").trim();
+  const keys = [];   // [normalized text, country index]
+  C.forEach((c, i) => keys.push([norm(c.name), i]));
+  for (const [a, i] of Object.entries(W.a)) keys.push([norm(a), i]);
+  GLOBE = { C, keys, norm, pool: C.map((c, i) => (c.secret ? i : -1)).filter((i) => i >= 0) };
+  return GLOBE;
+}
+function globeKm(a, b) {   // shortest great-circle gap between two outlines (vertex to vertex), km
+  const A = a.v, B = b.v; let best = -2;
+  for (let i = 0; i < A.length; i += 3) {
+    const x = A[i], y = A[i + 1], z = A[i + 2];
+    for (let j = 0; j < B.length; j += 3) { const d = x * B[j] + y * B[j + 1] + z * B[j + 2]; if (d > best) best = d; }
+  }
+  const km = Math.acos(Math.min(1, best)) * 6371;
+  return km < 25 ? 0 : Math.round(km / 10) * 10;   // the outlines are simplified, so touching borders land within a few km
+}
+const GL_FAR = 15000;
+function globleColor(km) {   // pale pink far away -> deep red next door
+  const t = 1 - Math.sqrt(Math.min(km, GL_FAR) / GL_FAR);
+  return `hsl(0,85%,${Math.round(95 - 69 * t)}%)`;
+}
+class Globle {
+  constructor(card) {
+    this.card = card; this.typed = ""; this.rot = { lon: -40, lat: 25 };
+    const s = store.get("globle", null);
+    Object.assign(this, { practice: false, secret: null, guesses: [], done: false, day: 0 }, s || {});
+    this.ready = loadGlobe().then((G) => {
+      this.G = G; if (!G) { this.card.msg("Couldn't load the map"); return; }
+      if (!this.practice && this.day !== dayNo()) this.fresh(false);
+      else if (this.secret == null || !G.C[this.secret]) this.fresh(this.practice);
+      this.dist = new Map(this.guesses.map((g) => [g, globeKm(G.C[g], G.C[this.secret])]));
+      const last = this.guesses.at(-1); if (last != null) this.rot = { lon: G.C[last].lon, lat: Math.max(-60, Math.min(60, G.C[last].lat)) };
+      this.draw();
+    });
+  }
+  fresh(practice) {
+    const P = this.G.pool, day = dayNo();
+    const daily = () => { const r = seeded(20261226); const order = P.map((i) => [r(), i]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); return order[((day % order.length) + order.length) % order.length]; };
+    Object.assign(this, { practice, secret: practice ? P[rnd(P.length)] : daily(), guesses: [], done: false, day, typed: "" });
+    this.dist = new Map(); this.save();
+  }
+  save() { const { practice, secret, guesses, done, day } = this; store.set("globle", { practice, secret, guesses, done, day }); }
+  acts() { return [{ id: "daily", label: "Daily", on: !this.practice }, { id: "practice", label: "Practice", on: this.practice }]; }
+  boards() { return ["globle"]; }
+  act(id) {
+    if (!this.G) return;
+    if (id === "daily") { if (this.practice || this.day !== dayNo()) { const s = store.get("globle-daily", null); this.fresh(false); if (s?.day === dayNo()) { Object.assign(this, s); this.dist = new Map(this.guesses.map((g) => [g, globeKm(this.G.C[g], this.G.C[this.secret])])); } } }
+    else { if (!this.practice) store.set("globle-daily", { practice: false, secret: this.secret, guesses: this.guesses, done: this.done, day: this.day }); this.fresh(true); }
+    this.save(); this.card.acts(); this.draw();
+  }
+  destroy() { cancelAnimationFrame(this._raf); this._gone = true; }
+  suggestions() {
+    const q = this.G.norm(this.typed); if (!q) return [];
+    const seen = new Set(), a = [], b = [];
+    for (const [k, i] of this.G.keys) {
+      if (seen.has(i) || this.guesses.includes(i)) continue;
+      if (k.startsWith(q) || k.split(" ").some((w) => w.startsWith(q))) { a.push(i); seen.add(i); } else if (q.length > 2 && k.includes(q)) { b.push(i); seen.add(i); }
+    }
+    return [...a, ...b].slice(0, 6);
+  }
+  find(text) {   // exact name or alias first, then the closest spelling (spoken answers come back as plain words)
+    const q = this.G.norm(text); if (!q) return -1;
+    const hit = this.G.keys.find(([k]) => k === q); if (hit) return hit[1];
+    let best = -1, bd = 99;
+    for (const [k, i] of this.G.keys) { const d = dist(k, q); if (d < bd) { bd = d; best = i; } }
+    return bd <= Math.max(1, Math.floor(q.length / 4)) ? best : -1;
+  }
+  guess(i) {
+    if (this.done || i < 0) return;
+    const C = this.G.C;
+    if (this.guesses.includes(i)) { this.card.msg(`Already guessed ${C[i].name}`); return; }
+    this.guesses.push(i); this.dist.set(i, globeKm(C[i], C[this.secret])); this.typed = "";
+    if (i === this.secret) this.done = true;
+    this.save(); this.spinTo(C[i]); this.draw();
+    if (this.done) this.card.highScore("globle", this.guesses.length, this.practice ? "Practice" : "Daily", () => this.draw());
+  }
+  colorOf(i) { return i === this.secret && this.done ? "#22c55e" : globleColor(this.dist.get(i)); }
+  draw() {
+    if (!this.G) { this.card.stage(`<div class="col"><div class="big">Loading the globe…</div></div>`); return; }
+    const st = this.card.root.querySelector(".stage"), size = Math.max(420, Math.min(st.clientHeight - 130, st.clientWidth - 820, 760));
+    const C = this.G.C, sorted = [...this.guesses].sort((a, b) => this.dist.get(a) - this.dist.get(b)), last = this.guesses.at(-1);
+    const list = sorted.map((i) => `<div class="glrow ${i === last ? "last" : ""}"><i style="background:${this.colorOf(i)}"></i><b>${esc(C[i].name)}</b><span>${i === this.secret ? "Found!" : this.dist.get(i) === 0 ? "touching" : `${this.dist.get(i).toLocaleString()} km`}</span></div>`).join("");
+    const row = (k) => `<div class="kr">${[...k].map((c) => c === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : `<button class="k" data-k="${c}">${c}</button>`).join("")}</div>`;
+    const side = this.done
+      ? `<div class="big">${this.guesses.length === 1 ? "🎯 First try!" : `🎉 ${esc(C[this.secret].name)} in ${this.guesses.length} guesses`}</div>
+         <div class="kr"><button class="pill on" data-again="1">${this.practice ? "Another country" : "Practice a few more"}</button></div>`
+      : `<div class="glin"><div class="rin">${esc(this.typed) || "<em>type a country</em>"}</div><button class="k mic" data-k="MIC"><ha-icon icon="mdi:microphone"></ha-icon></button></div>
+         <div class="glsug"></div>
+         <div class="kb s">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row("ZXCVBNM<")}<div class="kr"><button class="k sp" data-k=" ">space</button><button class="k w" data-k="ENTER">Guess</button></div></div>`;
+    this.card.stage(`<div class="gl"><div class="glw"><canvas width="${size}" height="${size}" style="width:${size}px;height:${size}px"></canvas></div>
+      <div class="glside">${side}<div class="glkey">far<span class="bar"></span>close</div><div class="gllist">${list || `<div class="info" style="max-width:none">Guess any country. The globe shows how close you are: the redder, the closer. Drag the globe to spin it.</div>`}</div></div></div>`);
+    this.sug();
+    this.card.msg(this.done ? (this.practice ? "Practice" : "Today's country") : `${this.practice ? "Practice" : "Daily"} · guess ${this.guesses.length + 1}`);
+    this.canvas(size);
+  }
+  sug() {
+    const el = this.card.root.querySelector(".glsug"); if (!el) return;
+    el.innerHTML = this.suggestions().map((i) => `<button class="pill" data-gi="${i}">${esc(this.G.C[i].name)}</button>`).join("");
+    const rin = this.card.root.querySelector(".glin .rin"); if (rin) rin.innerHTML = esc(this.typed) || "<em>type a country</em>";
+  }
+  canvas(size) {
+    const cv = this.card.root.querySelector(".glw canvas"); if (!cv) return;
+    const dpr = window.devicePixelRatio || 1; cv.width = size * dpr; cv.height = size * dpr;
+    const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr); this.ctx = ctx; this.size = size;
+    let drag = null;
+    cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, lon: this.rot.lon, lat: this.rot.lat }; cancelAnimationFrame(this._raf); cv.style.cursor = "grabbing"; };
+    cv.onpointermove = (e) => {
+      if (!drag) return; const k = 180 / Math.PI / (size / 2 - 6);
+      this.rot = { lon: drag.lon - (e.clientX - drag.x) * k, lat: Math.max(-85, Math.min(85, drag.lat + (e.clientY - drag.y) * k)) };
+      if (!this._pend) { this._pend = true; requestAnimationFrame(() => { this._pend = false; this.paint(); }); }
+    };
+    cv.onpointerup = cv.onpointercancel = () => { drag = null; cv.style.cursor = "grab"; };
+    this.paint();
+  }
+  spinTo(c) {
+    const from = { ...this.rot }, to = { lon: c.lon, lat: Math.max(-60, Math.min(60, c.lat)) }, t0 = performance.now();
+    let dl = ((to.lon - from.lon + 540) % 360) - 180;
+    const step = (t) => {
+      if (this._gone) return; const p = Math.min(1, (t - t0) / 700), e = p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      this.rot = { lon: from.lon + dl * e, lat: from.lat + (to.lat - from.lat) * e }; this.paint();
+      if (p < 1) this._raf = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(this._raf); this._raf = requestAnimationFrame(step);
+  }
+  paint() {
+    const ctx = this.ctx, S = this.size; if (!ctx || !this.G) return;
+    const R = S / 2 - 6, cx = S / 2, cy = S / 2, D = Math.PI / 180;
+    const l0 = this.rot.lon * D, p0 = this.rot.lat * D, sp0 = Math.sin(p0), cp0 = Math.cos(p0);
+    const dark = getComputedStyle(this.card).getPropertyValue("--wt-dark").trim() === "1";
+    ctx.clearRect(0, 0, S, S);
+    const sea = ctx.createRadialGradient(cx - R * .3, cy - R * .35, R * .1, cx, cy, R);
+    sea.addColorStop(0, "#d6e9f8"); sea.addColorStop(1, "#9cc3e4");
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fillStyle = sea; ctx.fill();
+    const guessed = new Set(this.guesses);
+    const order = this.G.C.map((_, i) => i).sort((a, b) => (guessed.has(a) ? 1 : 0) - (guessed.has(b) ? 1 : 0));   // guessed ones on top
+    for (const i of order) {
+      const c = this.G.C[i], g = guessed.has(i);
+      ctx.beginPath(); let any = false, minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+      for (const r of c.rings) {
+        let vis = false; const pts = [];
+        for (let k = 0; k < r.length; k += 2) {
+          const lo = r[k] * D - l0, la = r[k + 1] * D, cl = Math.cos(la), sl = Math.sin(la), cosc = sp0 * sl + cp0 * cl * Math.cos(lo);
+          let x = cl * Math.sin(lo), y = cp0 * sl - sp0 * cl * Math.cos(lo);
+          if (cosc < 0) { const m = Math.hypot(x, y) || 1; x /= m; y /= m; } else vis = true;   // behind the globe: pin to the rim
+          pts.push(cx + x * R, cy - y * R);
+        }
+        if (!vis) continue; any = true;
+        ctx.moveTo(pts[0], pts[1]);
+        for (let k = 2; k < pts.length; k += 2) { ctx.lineTo(pts[k], pts[k + 1]); }
+        ctx.closePath();
+        for (let k = 0; k < pts.length; k += 2) { if (pts[k] < minx) minx = pts[k]; if (pts[k] > maxx) maxx = pts[k]; if (pts[k + 1] < miny) miny = pts[k + 1]; if (pts[k + 1] > maxy) maxy = pts[k + 1]; }
+      }
+      if (!any) continue;
+      ctx.fillStyle = g ? this.colorOf(i) : "#efe9dc"; ctx.fill("evenodd");
+      ctx.lineWidth = g ? 1.2 : .6; ctx.strokeStyle = g ? "rgba(90,0,0,.55)" : "rgba(60,60,60,.35)"; ctx.stroke();
+      if (g && maxx - minx < 7 && maxy - miny < 7) {   // tiny countries and islands: a dot you can see
+        ctx.beginPath(); ctx.arc((minx + maxx) / 2, (miny + maxy) / 2, 6, 0, Math.PI * 2); ctx.fillStyle = this.colorOf(i); ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(90,0,0,.7)"; ctx.stroke();
+      }
+    }
+    const shade = ctx.createRadialGradient(cx - R * .35, cy - R * .4, R * .2, cx, cy, R);
+    shade.addColorStop(0, "rgba(255,255,255,.12)"); shade.addColorStop(1, dark ? "rgba(0,0,0,.35)" : "rgba(0,0,0,.18)");
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fillStyle = shade; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.stroke();
+  }
+  key(k) {
+    if (!this.G || this.done) return;
+    if (k === "MIC") return this.card.listen((text) => { const i = this.find(text); if (i < 0) this.card.msg(`Heard "${text}" — not a country I know`); else this.guess(i); });
+    if (k === "BACK") this.typed = this.typed.slice(0, -1);
+    else if (k === "ENTER") {
+      const i = this.find(this.typed), s = this.suggestions();
+      if (i >= 0 && this.G.norm(this.typed).length > 2) return this.guess(i);
+      if (s.length === 1) return this.guess(s[0]);
+      this.card.msg(s.length ? "Tap one of the suggestions" : "Not a country I know"); return;
+    } else if (/^[A-Z ]$/.test(k) && this.typed.length < 30 && !(k === " " && (!this.typed || this.typed.endsWith(" ")))) this.typed += k;
+    else return;
+    this.sug();
+  }
+  click(e) {
+    if (e.target.closest("[data-again]")) return this.act("practice");
+    const g = e.target.closest("[data-gi]"); if (g) return this.guess(+g.dataset.gi);
+    const k = e.target.closest("[data-k]"); if (k) this.key(k.dataset.k);
+  }
+}
+
+const MAKERS = { wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship, globle: Globle };
 
 class WallGames extends HTMLElement {
   setConfig(c) { this._c = c || {}; }
