@@ -42,10 +42,12 @@ script:
           message: "{{ message }}"
           speakers: "{{ intercom_speakers }}"
     variables:
-      # the house speakers (the Music page's list without the wall's own two); never TVs or laptops
+      # the house speakers (the Music page's list without the wall's own two); never TVs, TV boxes or
+      # laptops. "Entertainment Room" is the family room Apple TV: an announcement there stopped the
+      # show and the TV went off (2026-12-27); intercom.py now leaves every TV device out as well.
       intercom_speakers: &speakers >-
         {{ ['media_player.kitchen_kitchen', 'media_player.living_room_living_room',
-            'media_player.family_room_entertainment_room', 'media_player.family_room_sonos_arc',
+            'media_player.family_room_sonos_arc',
             'media_player.master_bedroom', 'media_player.master_bathroom', 'media_player.main_bathroom']
            | reject('is_state', ['unavailable', 'unknown']) | list }}
 

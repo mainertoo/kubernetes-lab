@@ -46,7 +46,7 @@ from homeassistant.components.http.auth import async_sign_path
 from homeassistant.components.tts import generate_media_source_id
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers import config_validation as cv, device_registry as dr, entity_registry as er
 from homeassistant.helpers.network import get_url
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,6 +57,7 @@ CLIP_ID = re.compile(r"[a-f0-9]{16}")
 TYPES = {"wav": "audio/wav", "webm": "audio/webm", "m4a": "audio/mp4", "ogg": "audio/ogg"}
 KEEP, MAX_AGE, MAX_UPLOAD = 20, 2 * 86400, 4 * 1024 * 1024
 URL_LIFE = timedelta(minutes=15)
+TV_RE = re.compile(r"\bTV\b")   # device model or name of a TV or TV box (Apple TV 4K, Samsung QN90AA 75 TV)
 LOUD = 90           # announcement volume (percent) unless told otherwise; None = each speaker as it is
 QUIET_RMS = 200      # below this the Dot heard about nothing (a silent room measured ~110)
 
@@ -106,11 +107,20 @@ class Intercom:
     # ---------- speakers ----------
     @callback
     def rooms(self) -> list[dict[str, Any]]:
-        """Every Music Assistant player, with its name and whether it is there now."""
-        reg = er.async_get(self.hass)
+        """Every Music Assistant player, with its name and whether it is there now.
+
+        TVs and TV boxes are left out: Music Assistant lists them as AirPlay speakers, and an
+        announcement there takes over the box (2026-12-27: the family room Apple TV stopped the
+        show, went to sleep and switched the TV off with it). A soundbar such as the Sonos Arc
+        stays: Sonos plays announcements over the TV sound and carries on.
+        """
+        reg, devs = er.async_get(self.hass), dr.async_get(self.hass)
         out = []
         for ent in reg.entities.values():
             if ent.platform != "music_assistant" or ent.domain != "media_player" or ent.disabled_by:
+                continue
+            dev = devs.async_get(ent.device_id) if ent.device_id else None
+            if dev and TV_RE.search(f"{dev.model or ''} {dev.name or ''}"):
                 continue
             st = self.hass.states.get(ent.entity_id)
             out.append({
