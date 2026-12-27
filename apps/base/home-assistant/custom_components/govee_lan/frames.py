@@ -15,9 +15,12 @@ All of these were tested on a real H1310 on 2026-12-21, watched from the room:
                                white at a colour temperature, 2700-6500 K, on the white
                                LEDs (added 2026-12-27)
 
-The last two come from lasswellt/govee-homeassistant PR #380 (an H1310 on firmware 1.00.31,
-2026-12); see the test note in the git log for our fans (1.00.43). The Matter brightness
-still dims both lights on top of their own brightness, like a master dimmer.
+The last two come from lasswellt/govee-homeassistant PR #380 (an H1310 on firmware 1.00.31)
+and were tested on the master fan (firmware 1.00.43) on 2026-12-27, watched from the room:
+each light dims on its own; 2700 K and 6500 K give clean warm and cool whites; a later colour
+or white keeps the light's brightness; the Matter brightness dims BOTH lights on top of their
+own, like a master dimmer, and each comes back to its own level; a ring brightness change
+during a spin leaves the spin running.
 
 Fan on/speed (`33 31 01 0N`) also works, but Matter's percentage reaches all six speeds,
 so the integration does not need it. `33 31 00 xx` does NOT stop the fan.
