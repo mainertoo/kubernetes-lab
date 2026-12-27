@@ -38,6 +38,7 @@
     terraform_version: "1.5.7"
     yq_version: "4.53.2"
     uv_version: "0.11.18"
+    gitleaks_version: "8.30.1"
     ansible_core_version: "2.20.6"
     node_major: "22"
     gh_dl: "https://github.com"
@@ -58,6 +59,8 @@
           url: "{{ gh_dl }}/FiloSottile/age/releases/download/v{{ age_version }}/age-v{{ age_version }}-linux-amd64.tar.gz" }
       - { name: terraform, version: "{{ terraform_version }}", bins: [terraform], member: terraform,
           url: "https://releases.hashicorp.com/terraform/{{ terraform_version }}/terraform_{{ terraform_version }}_linux_amd64.zip" }
+      - { name: gitleaks, version: "{{ gitleaks_version }}", bins: [gitleaks], member: gitleaks,
+          url: "{{ gh_dl }}/gitleaks/gitleaks/releases/download/v{{ gitleaks_version }}/gitleaks_{{ gitleaks_version }}_linux_x64.tar.gz" }
       - { name: uv, version: "{{ uv_version }}", bins: [uv, uvx], member: uv-x86_64-unknown-linux-gnu/uv,
           url: "{{ gh_dl }}/astral-sh/uv/releases/download/{{ uv_version }}/uv-x86_64-unknown-linux-gnu.tar.gz" }
     ops_user: "{{ ansible_user }}"

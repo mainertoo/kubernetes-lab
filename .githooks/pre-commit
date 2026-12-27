@@ -11,6 +11,22 @@
 # through (CI is still the hard gate). Bypass a false positive with: git commit --no-verify
 set -euo pipefail
 
+# Refuse a staged *.sops.yaml that is not encrypted. VS Code encrypts these on
+# save on the Mac; on hermes-ops (no VS Code) nothing does, and gitleaks does not
+# recognise every secret shape. Needs no extra tool, so it runs before the
+# gitleaks check below.
+plain=0
+while IFS= read -r -d '' f; do
+  if ! git show ":$f" | grep -q 'ENC\['; then
+    echo "✗ $f is staged in PLAINTEXT (no ENC[ values)."
+    plain=1
+  fi
+done < <(git diff --cached --name-only --diff-filter=ACM -z -- '*.sops.yaml' '*.sops.yml')
+if [ "$plain" -ne 0 ]; then
+  echo "  Encrypt it first:  sops --encrypt --in-place <file>   (then git add it again)"
+  exit 1
+fi
+
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "⚠ gitleaks not installed — skipping local secret scan (CI still enforces it)."
   echo "  install: brew install gitleaks"
