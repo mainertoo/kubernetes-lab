@@ -1,0 +1,59 @@
+# nespresso_descaling.yaml — HA package: phone notification when the Nespresso needs descaling.
+#
+# GIT IS THE SOURCE OF TRUTH. Shipped in the hash-suffixed `home-assistant-packages`
+# ConfigMap and mounted READ-ONLY as the /config/packages directory; configuration.yaml
+# loads it via `homeassistant: packages: !include_dir_named packages` (asserted by the
+# ensure-ha-config initContainer). A change here rolls the HA pod.
+#
+# Coffee Room Nespresso Vertuo Next, renaudallard `nespresso` integration
+# (binary_sensor.vertuo_next_descaling_needed, the machine's own descale flag).
+# It notifies Darcy's iPhone when the flag turns on, and clears that notification
+# when it turns off (after descaling). It only fires on a real off → on change: a
+# Bluetooth dropout (unavailable → on) or an HA restart does not re-notify. So it
+# stays quiet about the flag that was already on when this was added (2026-12-27).
+# If the FezVrasta `nespresso_smart` integration is used instead, the entity
+# becomes FezVrasta's "Descaling" sensor (needed / not_needed) and this
+# trigger must change. Wiki: smart-home/devices/nespresso-vertuo
+# ─────────────────────────────────────────────────────────────────────────────
+automation:
+  - id: nespresso_descaling_needed_notify
+    alias: "Coffee Room — Nespresso descaling needed notification"
+    description: >-
+      Notifies Darcy's iPhone when the Vertuo Next reports that it needs descaling,
+      and clears the notification once descaling is done.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.vertuo_next_descaling_needed
+        from: "off"
+        to: "on"
+        id: needed
+      - trigger: state
+        entity_id: binary_sensor.vertuo_next_descaling_needed
+        from: "on"
+        to: "off"
+        id: done
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: needed
+            sequence:
+              - action: notify.mobile_app_darcy_s_iphone
+                data:
+                  title: "☕ Nespresso needs descaling"
+                  message: >-
+                    The Vertuo Next asks for descaling. Afterwards, press
+                    "Reset descaling counter" in Home Assistant.
+                  data:
+                    tag: nespresso_descaling
+                    group: Nespresso
+          - conditions:
+              - condition: trigger
+                id: done
+            sequence:
+              - action: notify.mobile_app_darcy_s_iphone
+                data:
+                  message: clear_notification
+                  data:
+                    tag: nespresso_descaling
