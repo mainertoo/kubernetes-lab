@@ -381,6 +381,13 @@ spec:
         globalMounts:
           - path: /config/custom_components/wall_themes
             readOnly: true
+      # The games' big data files (Wordle dictionary, Globle outlines), served by wall_themes at /wall_themes/.
+      cc-wall-themes-data:
+        type: configMap
+        name: home-assistant-cc-wall-themes-data
+        globalMounts:
+          - path: /config/custom_components/wall_themes_data
+            readOnly: true
 
     defaultPodOptions:
       automountServiceAccountToken: false

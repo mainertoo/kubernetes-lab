@@ -69,6 +69,15 @@ configMapGenerator:
         # The card's JavaScript uses ${...}; keep Flux postBuild from substituting it.
         kustomize.toolkit.fluxcd.io/substitute: disabled
   # Family wall looks: theme engine, the wall's cards and one JSON file per theme.
+  # Big data files for the wall's games, kept out of the component ConfigMap (1 MiB limit): the Wordle dictionary and
+  # Globle's country outlines. Mounted at /config/custom_components/wall_themes_data; wall_themes serves them at /wall_themes/.
+  - name: home-assistant-cc-wall-themes-data
+    files:
+      - wall-games-dict.js=./custom_components/wall_themes_data/wall-games-dict.js
+      - wall-games-globle.js=./custom_components/wall_themes_data/wall-games-globle.js
+    options:
+      annotations:
+        kustomize.toolkit.fluxcd.io/substitute: disabled
   - name: home-assistant-cc-wall-themes
     files:
       - __init__.py=./custom_components/wall_themes/__init__.py
@@ -84,7 +93,6 @@ configMapGenerator:
       - wall-news.js=./custom_components/wall_themes/wall-news.js
       - wall-intercom.js=./custom_components/wall_themes/wall-intercom.js
       - wall-games.js=./custom_components/wall_themes/wall-games.js
-      - wall-games-dict.js=./custom_components/wall_themes/wall-games-dict.js
       - clock.py=./custom_components/wall_themes/clock.py
       - music.py=./custom_components/wall_themes/music.py
       - snow.py=./custom_components/wall_themes/snow.py
