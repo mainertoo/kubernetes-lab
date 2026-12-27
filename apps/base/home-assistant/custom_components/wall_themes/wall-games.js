@@ -267,7 +267,7 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .pp{display:flex;gap:50px;align-items:flex-start}.pp>.col:last-child{max-width:820px;padding-top:30px}
 .ppl{display:flex;flex-direction:column;gap:8px;align-items:center}.ppinfo{font-size:22px}
 .wr.pl{grid-template-columns:repeat(4,74px)}.wr.pl .wt{height:74px}
-.wr.pl.won .wt{background:#a16207;border-color:#a16207;color:#fff}.wr.pl.cur .wt{border-style:dashed}.wr.pl.goal .wt{opacity:.45;border-style:dotted}
+.wr.pl .wt.pm{background:#a16207;border-color:#a16207;color:#fff}.wr.pl .wt.chg{box-shadow:0 0 0 4px var(--wt-accent, #3b82f6)}.wr.pl.cur .wt{border-style:dashed}.wr.pl.goal .wt{opacity:.45;border-style:dotted}
 .ppgo{font-size:22px;opacity:.4;line-height:1}
 /* Solitaire */
 .sol{position:relative;flex:none;touch-action:none}.solside{width:300px;padding-top:240px}
@@ -1546,7 +1546,8 @@ class Poople {
   draw() {
     if (!this.L) { this.card.stage(`<div class="info">Loading words…</div>`); return; }
     const par = this.L.dist.get(this.start), rows = [this.start, ...this.path];
-    const tiles = (w, prev, cls = "") => `<div class="wr pl ${cls}">${[...w.padEnd(4)].map((ch, i) => `<div class="wt ${prev && ch !== prev[i] && ch.trim() ? "y" : ch.trim() && cls !== "goal" ? "f" : ""}">${ch.trim()}</div>`).join("")}</div>`;
+    // a letter already in its POOP place is brown; the letter changed at that step has a blue ring
+    const tiles = (w, prev, cls = "") => `<div class="wr pl ${cls}">${[...w.padEnd(4)].map((ch, i) => `<div class="wt ${cls === "goal" || !ch.trim() ? "" : ch === POOP[i] ? "pm" : "f"} ${prev && ch.trim() && ch !== prev[i] ? "chg" : ""}">${ch.trim()}</div>`).join("")}</div>`;
     const shown = rows.length > 6 ? rows.slice(-6) : rows;
     const ladder = shown.map((w, i) => { const k = rows.length - shown.length + i; return tiles(w, k ? rows[k - 1] : null, w === POOP ? "won" : ""); }).join("");
     const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k" data-k="${k}">${k}</button>`).join("")}</div>`;
@@ -1556,7 +1557,7 @@ class Poople {
         ${this.done ? "" : tiles(this.cur, null, "cur") + `<div class="ppgo">⬇︎</div>` + tiles(POOP, null, "goal")}</div></div>
       <div class="col">${this.done ? `<div class="big">💩 You made it to POOP in ${this.path.length}${this.path.length === par ? " — that's par!" : ` (par ${par})`}</div>
           <div class="info">${[this.start, ...this.path].join(" → ")}</div>${this.practice ? `<button class="pill on" data-again="1">Another word</button>` : `<div class="info">A new word every day. Tap Practice to keep playing.</div>`}`
-        : `<div class="info">Change one letter at a time to turn <b>${this.start}</b> into <b>POOP</b>. Every step has to be a real word.</div>
+        : `<div class="info">Change one letter at a time to turn <b>${this.start}</b> into <b>POOP</b>. Every step has to be a real word. Brown letters are already in place; the blue ring marks the letter you changed.</div>
           <div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}<div class="kr"><button class="k mic" data-k="MIC"><ha-icon icon="mdi:microphone"></ha-icon></button><span class="hint">or say the next word</span></div></div>`}</div></div>`);
     if (!this.done) this.card.msg(this.practice ? "Practice word" : "Today's word");
     else this.card.msg(this.practice ? "Practice" : "Today's Poople is done");
