@@ -13,9 +13,9 @@
 # below; LAN Control must be ON in the Govee app for each fan).
 #
 # Entities, per fan (master = 192.168.20.40, mason = 192.168.20.41):
-#   light.<fan>_ceiling_fan_top_ring      on/off, colour, effects (patterns, rainbow spin)
-#   light.<fan>_ceiling_fan_bottom_light  on/off, colour
-# The Matter light stays the "both lights" control: wall switch, brightness, warm/cool white.
+#   light.<fan>_ceiling_fan_top_ring      on/off, brightness, colour, white, effects
+#   light.<fan>_ceiling_fan_bottom_light  on/off, brightness, colour, white
+# The Matter light stays the "both lights" control: wall switch, master brightness, colour.
 #
 # STATE IS OPTIMISTIC. The fans never report which light is lit or each light's colour
 # locally (LAN replies and BLE adverts only say "some light is on"; measured 2026-12-21), so
@@ -38,8 +38,11 @@
 # two agree again, and at night (21:00-07:00) "off" straight after, so a blip in the night
 # does not leave the bedroom lit.
 #
-# Brightness is shared by both lights in the fan itself, so these lights have none: use the
-# Matter light. A light's colour applies at that brightness.
+# BRIGHTNESS AND WHITE (added 2026-12-27): each light has its own brightness (`33 05 15 02`)
+# and white colour temperature, 2700-6500 K on the white LEDs (`33 05 15 01 FF FF FF <K>`),
+# both over LAN and both remembered by HA (input_number.<light>_brightness; the light's
+# input_text holds "h,s" for a colour or a plain number of kelvin for a white). The Matter
+# light's brightness still dims BOTH lights on top of their own, like a master dimmer.
 # ─────────────────────────────────────────────────────────────────────────────
 
 # The fans' Bluetooth addresses (from their adverts, Govee_H1310_C50A / _B6F2): each gets
@@ -65,7 +68,31 @@ input_boolean:
   mason_ceiling_fan_bottom_light_on:
     name: Mason ceiling fan bottom light on
 
-# "h,s" of the last colour HA set on that light; empty = it shows the Matter light's colour.
+# The light's own brightness (1-255) as HA last set it; 0 = never set (shown as full).
+input_number:
+  master_ceiling_fan_top_ring_brightness:
+    name: Master ceiling fan top ring brightness
+    min: 0
+    max: 255
+    mode: box
+  master_ceiling_fan_bottom_light_brightness:
+    name: Master ceiling fan bottom light brightness
+    min: 0
+    max: 255
+    mode: box
+  mason_ceiling_fan_top_ring_brightness:
+    name: Mason ceiling fan top ring brightness
+    min: 0
+    max: 255
+    mode: box
+  mason_ceiling_fan_bottom_light_brightness:
+    name: Mason ceiling fan bottom light brightness
+    min: 0
+    max: 255
+    mode: box
+
+# "h,s" of the last colour HA set on that light, or a plain number = a white in kelvin;
+# empty = it shows the Matter light's colour or white.
 # The effect is the ring's current effect name; empty = none.
 input_text:
   master_ceiling_fan_top_ring_hs:
@@ -97,10 +124,24 @@ template:
         state: >-
           {{ is_state('light.master_ceiling_light', 'on')
              and is_state('input_boolean.master_ceiling_fan_top_ring_on', 'on') }}
+        level: >-
+          {% set b = states('input_number.master_ceiling_fan_top_ring_brightness') | int(0) %}
+          {{ b if b > 0 else 255 }}
+        # Exactly one of hs / temperature_kelvin renders a value: that is the colour mode.
         hs: >-
           {% set v = states('input_text.master_ceiling_fan_top_ring_hs') %}
           {% if v.count(',') == 1 %}{{ v.split(',') | map('float') | list }}
+          {% elif v | int(0) > 0 or state_attr('light.master_ceiling_light', 'color_mode') == 'color_temp' %}{{ none }}
           {% else %}{{ state_attr('light.master_ceiling_light', 'hs_color') }}{% endif %}
+        temperature_kelvin: >-
+          {% set v = states('input_text.master_ceiling_fan_top_ring_hs') %}
+          {% set k = state_attr('light.master_ceiling_light', 'color_temp_kelvin') %}
+          {% if v.count(',') == 1 %}{{ none }}
+          {% elif v | int(0) > 0 %}{{ v | int }}
+          {% elif state_attr('light.master_ceiling_light', 'color_mode') == 'color_temp' and k %}{{ [[k | int, 2700] | max, 6500] | min }}
+          {% else %}{{ none }}{% endif %}
+        min_kelvin: 2700
+        max_kelvin: 6500
         # Keep in step with the patterns in script.govee_fan_light.
         effect_list: &ring_effects "{{ ['Rainbow', 'Rainbow spin', 'Christmas', 'Halloween', 'Ocean', 'Sunset', 'Red white and blue', 'Candy cane'] }}"
         effect: >-
@@ -112,12 +153,19 @@ template:
         turn_off:
           - action: script.govee_fan_light
             data: {fan: master, light: top, command: "off"}
+        # HA calls only ONE of these per turn_on; brightness rides along with the others.
+        set_level:
+          - action: script.govee_fan_light
+            data: {fan: master, light: top, command: brightness, brightness_pct: "{{ brightness_pct }}"}
         set_hs:
           - action: script.govee_fan_light
-            data: {fan: master, light: top, command: color, hs: "{{ [h, s] }}"}
+            data: {fan: master, light: top, command: color, hs: "{{ [h, s] }}", brightness_pct: "{{ brightness_pct | default(0) }}"}
+        set_temperature:
+          - action: script.govee_fan_light
+            data: {fan: master, light: top, command: temperature, kelvin: "{{ color_temp_kelvin }}", brightness_pct: "{{ brightness_pct | default(0) }}"}
         set_effect:
           - action: script.govee_fan_light
-            data: {fan: master, light: top, command: effect, effect: "{{ effect }}"}
+            data: {fan: master, light: top, command: effect, effect: "{{ effect }}", brightness_pct: "{{ brightness_pct | default(0) }}"}
 
       - name: "Master Ceiling Fan Bottom Light"
         unique_id: master_ceiling_fan_bottom_light
@@ -127,19 +175,40 @@ template:
         state: >-
           {{ is_state('light.master_ceiling_light', 'on')
              and is_state('input_boolean.master_ceiling_fan_bottom_light_on', 'on') }}
+        level: >-
+          {% set b = states('input_number.master_ceiling_fan_bottom_light_brightness') | int(0) %}
+          {{ b if b > 0 else 255 }}
+        # Exactly one of hs / temperature_kelvin renders a value: that is the colour mode.
         hs: >-
           {% set v = states('input_text.master_ceiling_fan_bottom_light_hs') %}
           {% if v.count(',') == 1 %}{{ v.split(',') | map('float') | list }}
+          {% elif v | int(0) > 0 or state_attr('light.master_ceiling_light', 'color_mode') == 'color_temp' %}{{ none }}
           {% else %}{{ state_attr('light.master_ceiling_light', 'hs_color') }}{% endif %}
+        temperature_kelvin: >-
+          {% set v = states('input_text.master_ceiling_fan_bottom_light_hs') %}
+          {% set k = state_attr('light.master_ceiling_light', 'color_temp_kelvin') %}
+          {% if v.count(',') == 1 %}{{ none }}
+          {% elif v | int(0) > 0 %}{{ v | int }}
+          {% elif state_attr('light.master_ceiling_light', 'color_mode') == 'color_temp' and k %}{{ [[k | int, 2700] | max, 6500] | min }}
+          {% else %}{{ none }}{% endif %}
+        min_kelvin: 2700
+        max_kelvin: 6500
         turn_on:
           - action: script.govee_fan_light
             data: {fan: master, light: bottom, command: "on"}
         turn_off:
           - action: script.govee_fan_light
             data: {fan: master, light: bottom, command: "off"}
+        # HA calls only ONE of these per turn_on; brightness rides along with the others.
+        set_level:
+          - action: script.govee_fan_light
+            data: {fan: master, light: bottom, command: brightness, brightness_pct: "{{ brightness_pct }}"}
         set_hs:
           - action: script.govee_fan_light
-            data: {fan: master, light: bottom, command: color, hs: "{{ [h, s] }}"}
+            data: {fan: master, light: bottom, command: color, hs: "{{ [h, s] }}", brightness_pct: "{{ brightness_pct | default(0) }}"}
+        set_temperature:
+          - action: script.govee_fan_light
+            data: {fan: master, light: bottom, command: temperature, kelvin: "{{ color_temp_kelvin }}", brightness_pct: "{{ brightness_pct | default(0) }}"}
 
       - name: "Mason Ceiling Fan Top Ring"
         unique_id: mason_ceiling_fan_top_ring
@@ -149,10 +218,25 @@ template:
         state: >-
           {{ is_state('light.mason_ceiling_light', 'on')
              and is_state('input_boolean.mason_ceiling_fan_top_ring_on', 'on') }}
+        level: >-
+          {% set b = states('input_number.mason_ceiling_fan_top_ring_brightness') | int(0) %}
+          {{ b if b > 0 else 255 }}
+        # Exactly one of hs / temperature_kelvin renders a value: that is the colour mode.
         hs: >-
           {% set v = states('input_text.mason_ceiling_fan_top_ring_hs') %}
           {% if v.count(',') == 1 %}{{ v.split(',') | map('float') | list }}
+          {% elif v | int(0) > 0 or state_attr('light.mason_ceiling_light', 'color_mode') == 'color_temp' %}{{ none }}
           {% else %}{{ state_attr('light.mason_ceiling_light', 'hs_color') }}{% endif %}
+        temperature_kelvin: >-
+          {% set v = states('input_text.mason_ceiling_fan_top_ring_hs') %}
+          {% set k = state_attr('light.mason_ceiling_light', 'color_temp_kelvin') %}
+          {% if v.count(',') == 1 %}{{ none }}
+          {% elif v | int(0) > 0 %}{{ v | int }}
+          {% elif state_attr('light.mason_ceiling_light', 'color_mode') == 'color_temp' and k %}{{ [[k | int, 2700] | max, 6500] | min }}
+          {% else %}{{ none }}{% endif %}
+        min_kelvin: 2700
+        max_kelvin: 6500
+        # Keep in step with the patterns in script.govee_fan_light.
         effect_list: *ring_effects
         effect: >-
           {% set e = states('input_text.mason_ceiling_fan_top_ring_effect') %}
@@ -163,12 +247,19 @@ template:
         turn_off:
           - action: script.govee_fan_light
             data: {fan: mason, light: top, command: "off"}
+        # HA calls only ONE of these per turn_on; brightness rides along with the others.
+        set_level:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: top, command: brightness, brightness_pct: "{{ brightness_pct }}"}
         set_hs:
           - action: script.govee_fan_light
-            data: {fan: mason, light: top, command: color, hs: "{{ [h, s] }}"}
+            data: {fan: mason, light: top, command: color, hs: "{{ [h, s] }}", brightness_pct: "{{ brightness_pct | default(0) }}"}
+        set_temperature:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: top, command: temperature, kelvin: "{{ color_temp_kelvin }}", brightness_pct: "{{ brightness_pct | default(0) }}"}
         set_effect:
           - action: script.govee_fan_light
-            data: {fan: mason, light: top, command: effect, effect: "{{ effect }}"}
+            data: {fan: mason, light: top, command: effect, effect: "{{ effect }}", brightness_pct: "{{ brightness_pct | default(0) }}"}
 
       - name: "Mason Ceiling Fan Bottom Light"
         unique_id: mason_ceiling_fan_bottom_light
@@ -178,19 +269,40 @@ template:
         state: >-
           {{ is_state('light.mason_ceiling_light', 'on')
              and is_state('input_boolean.mason_ceiling_fan_bottom_light_on', 'on') }}
+        level: >-
+          {% set b = states('input_number.mason_ceiling_fan_bottom_light_brightness') | int(0) %}
+          {{ b if b > 0 else 255 }}
+        # Exactly one of hs / temperature_kelvin renders a value: that is the colour mode.
         hs: >-
           {% set v = states('input_text.mason_ceiling_fan_bottom_light_hs') %}
           {% if v.count(',') == 1 %}{{ v.split(',') | map('float') | list }}
+          {% elif v | int(0) > 0 or state_attr('light.mason_ceiling_light', 'color_mode') == 'color_temp' %}{{ none }}
           {% else %}{{ state_attr('light.mason_ceiling_light', 'hs_color') }}{% endif %}
+        temperature_kelvin: >-
+          {% set v = states('input_text.mason_ceiling_fan_bottom_light_hs') %}
+          {% set k = state_attr('light.mason_ceiling_light', 'color_temp_kelvin') %}
+          {% if v.count(',') == 1 %}{{ none }}
+          {% elif v | int(0) > 0 %}{{ v | int }}
+          {% elif state_attr('light.mason_ceiling_light', 'color_mode') == 'color_temp' and k %}{{ [[k | int, 2700] | max, 6500] | min }}
+          {% else %}{{ none }}{% endif %}
+        min_kelvin: 2700
+        max_kelvin: 6500
         turn_on:
           - action: script.govee_fan_light
             data: {fan: mason, light: bottom, command: "on"}
         turn_off:
           - action: script.govee_fan_light
             data: {fan: mason, light: bottom, command: "off"}
+        # HA calls only ONE of these per turn_on; brightness rides along with the others.
+        set_level:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: bottom, command: brightness, brightness_pct: "{{ brightness_pct }}"}
         set_hs:
           - action: script.govee_fan_light
-            data: {fan: mason, light: bottom, command: color, hs: "{{ [h, s] }}"}
+            data: {fan: mason, light: bottom, command: color, hs: "{{ [h, s] }}", brightness_pct: "{{ brightness_pct | default(0) }}"}
+        set_temperature:
+          - action: script.govee_fan_light
+            data: {fan: mason, light: bottom, command: temperature, kelvin: "{{ color_temp_kelvin }}", brightness_pct: "{{ brightness_pct | default(0) }}"}
 
 script:
   govee_fan_light:
@@ -204,14 +316,18 @@ script:
     fields:
       fan: {description: "master or mason", required: true, selector: {select: {options: [master, mason]}}}
       light: {description: "top or bottom", required: true, selector: {select: {options: [top, bottom]}}}
-      command: {description: "on, off, color or effect", required: true, selector: {select: {options: ["on", "off", color, effect]}}}
+      command: {description: "on, off, brightness, color, temperature or effect", required: true, selector: {select: {options: ["on", "off", brightness, color, temperature, effect]}}}
       hs: {description: "[hue, saturation] for command color", selector: {object: }}
+      kelvin: {description: "white colour temperature (2700-6500) for command temperature", selector: {number: {min: 2700, max: 6500}}}
+      brightness_pct: {description: "the light's own brightness, 1-100 (command brightness; optional with color, temperature and effect)", selector: {number: {min: 0, max: 100}}}
       effect: {description: "ring effect name for command effect", selector: {text: }}
     variables:
       host: "{{ {'master': '192.168.20.40', 'mason': '192.168.20.41'}[fan] }}"
       key: "{{ fan }}_ceiling_fan_{{ 'top_ring' if light == 'top' else 'bottom_light' }}"
       flag: "input_boolean.{{ key }}_on"
       hs_text: "input_text.{{ key }}_hs"
+      level: "input_number.{{ key }}_brightness"
+      pct: "{{ brightness_pct | default(0) | float(0) }}"
       effect_text: "input_text.{{ fan }}_ceiling_fan_top_ring_effect"
       # One colour per ring section, 1-8 going round. Keep the names in step with
       # effect_list above (&ring_effects).
@@ -257,6 +373,33 @@ script:
               - action: govee_lan.set_zone_color
                 data: {host: "{{ host }}", zone: "{{ light }}", hs_color: "{{ hs }}"}
 
+          - conditions: "{{ command == 'brightness' and pct >= 1 }}"
+            sequence:
+              - action: input_boolean.turn_on
+                target: {entity_id: "{{ flag }}"}
+              - action: govee_lan.light_power
+                data: {host: "{{ host }}", light: "{{ light }}", "on": true}
+
+          - conditions: "{{ command == 'temperature' and kelvin is defined and kelvin | int(0) > 0 }}"
+            sequence:
+              - action: input_boolean.turn_on
+                target: {entity_id: "{{ flag }}"}
+              - action: input_text.set_value
+                target: {entity_id: "{{ hs_text }}"}
+                data: {value: "{{ [[kelvin | int, 2700] | max, 6500] | min }}"}
+              - if: "{{ light == 'top' }}"
+                then:
+                  - action: input_text.set_value
+                    target: {entity_id: "{{ effect_text }}"}
+                    data: {value: ""}
+              - action: govee_lan.light_power
+                data: {host: "{{ host }}", light: "{{ light }}", "on": true}
+              - action: govee_lan.set_zone_color
+                data:
+                  host: "{{ host }}"
+                  zone: "{{ light }}"
+                  color_temp_kelvin: "{{ [[kelvin | int, 2700] | max, 6500] | min }}"
+
           - conditions: "{{ command == 'effect' and light == 'top' and effect in patterns }}"
             sequence:
               - action: input_boolean.turn_on
@@ -276,6 +419,15 @@ script:
         default:
           - stop: "Unknown or incomplete command."
             error: true
+      # The light's own brightness: the brightness command, or one that came with a colour,
+      # white or effect. Sent after the colour.
+      - if: "{{ pct >= 1 }}"
+        then:
+          - action: input_number.set_value
+            target: {entity_id: "{{ level }}"}
+            data: {value: "{{ [(pct * 2.55) | round(0) | int, 1] | max }}"}
+          - action: govee_lan.set_zone_brightness
+            data: {host: "{{ host }}", zone: "{{ light }}", brightness_pct: "{{ [pct | round(0), 100] | min }}"}
 
 automation:
   - id: govee_fan_lights_sync_from_matter

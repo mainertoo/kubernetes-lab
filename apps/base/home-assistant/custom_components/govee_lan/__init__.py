@@ -1,13 +1,16 @@
 """Govee LAN: local control of the Govee H1310 ceiling fans' extras over the Govee LAN API.
 
 Matter (python-matter-server) runs these fans: on/off, the six speeds (percentage), one
-shared brightness and colour for both lights. What Matter cannot reach, the fan accepts as
+shared brightness and colour for both lights (the Matter brightness stays the master dimmer
+over each light's own). What Matter cannot reach, the fan accepts as
 plain Govee command frames passed through the LAN API (`ptReal`, UDP 4003, "LAN Control" on
 in the Govee app). This integration sends them:
 
     govee_lan.light_power(host, light, on)     light: top | bottom
     govee_lan.set_direction(host, reverse)
-    govee_lan.set_zone_color(host, zone, hs_color | rgb_color)   zone: top | bottom
+    govee_lan.set_zone_color(host, zone, hs_color | rgb_color | color_temp_kelvin)
+                                               zone: top | bottom; kelvin 2700-6500 = white LEDs
+    govee_lan.set_zone_brightness(host, zone, brightness_pct)    1-100, that light only
     govee_lan.set_ring_colors(host, colors)    8 RGB colours, one per top-ring section
     govee_lan.start_ring_spin(host, colors, interval)            rotate them round the ring
     govee_lan.stop_effect(host)
@@ -39,7 +42,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers import discovery
-from homeassistant.util.color import color_hs_to_RGB
+from homeassistant.util.color import color_hs_to_RGB, color_temperature_to_rgb
 
 from . import frames as fr
 
@@ -117,16 +120,24 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
     async def set_zone_color(call: ServiceCall) -> None:
         host, zone = call.data["host"], call.data["zone"]
-        if "rgb_color" in call.data:
-            rgb = call.data["rgb_color"]
+        if "color_temp_kelvin" in call.data:
+            k = call.data["color_temp_kelvin"]
+            out = fr.zone_color_temp(k, color_temperature_to_rgb(k), ZONES[zone])
+        elif "rgb_color" in call.data:
+            out = fr.zone_color(call.data["rgb_color"], ZONES[zone])
         elif "hs_color" in call.data:
             h, s = call.data["hs_color"]
-            rgb = color_hs_to_RGB(float(h), float(s))
+            out = fr.zone_color(color_hs_to_RGB(float(h), float(s)), ZONES[zone])
         else:
-            raise HomeAssistantError("give hs_color or rgb_color")
+            raise HomeAssistantError("give hs_color, rgb_color or color_temp_kelvin")
         if zone == "top":
             sender.stop_spin(host)
-        await sender.send(host, [fr.zone_color(rgb, ZONES[zone])])
+        await sender.send(host, [out])
+
+    async def set_zone_brightness(call: ServiceCall) -> None:
+        # Does not stop a spin: the spin only sends colours.
+        await sender.send(call.data["host"],
+                          [fr.zone_brightness(call.data["brightness_pct"], ZONES[call.data["zone"]])])
 
     async def set_ring_colors(call: ServiceCall) -> None:
         host = call.data["host"]
@@ -149,7 +160,12 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     reg(DOMAIN, "set_zone_color", set_zone_color,
         vol.Schema({**HOST, vol.Required("zone"): vol.In(ZONES),
                     vol.Exclusive("hs_color", "colour"): vol.ExactSequence([vol.Coerce(float), vol.Coerce(float)]),
-                    vol.Exclusive("rgb_color", "colour"): RGB}))
+                    vol.Exclusive("rgb_color", "colour"): RGB,
+                    vol.Exclusive("color_temp_kelvin", "colour"): vol.All(
+                        vol.Coerce(int), vol.Range(min=fr.KELVIN_MIN, max=fr.KELVIN_MAX))}))
+    reg(DOMAIN, "set_zone_brightness", set_zone_brightness,
+        vol.Schema({**HOST, vol.Required("zone"): vol.In(ZONES),
+                    vol.Required("brightness_pct"): vol.All(vol.Coerce(float), vol.Range(min=1, max=100))}))
     colors = vol.All(cv.ensure_list, [RGB], vol.Length(min=8, max=8))
     reg(DOMAIN, "set_ring_colors", set_ring_colors, vol.Schema({**HOST, vol.Required("colors"): colors}))
     reg(DOMAIN, "start_ring_spin", start_ring_spin,

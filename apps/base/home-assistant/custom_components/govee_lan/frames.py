@@ -9,6 +9,15 @@ All of these were tested on a real H1310 on 2026-12-21, watched from the room:
     33 05 15 01 R G B 00 00 00 00 00 <mask lo> <mask hi>
                                colour the zones in the mask: bit 0 = bottom light,
                                bits 1-8 = the top ring's eight sections
+    33 05 15 02 <0-100> <mask lo> <mask hi>
+                               brightness of the zones in the mask (added 2026-12-27)
+    33 05 15 01 FF FF FF <K hi> <K lo> <white R G B> <mask lo> <mask hi>
+                               white at a colour temperature, 2700-6500 K, on the white
+                               LEDs (added 2026-12-27)
+
+The last two come from lasswellt/govee-homeassistant PR #380 (an H1310 on firmware 1.00.31,
+2026-12); see the test note in the git log for our fans (1.00.43). The Matter brightness
+still dims both lights on top of their own brightness, like a master dimmer.
 
 Fan on/speed (`33 31 01 0N`) also works, but Matter's percentage reaches all six speeds,
 so the integration does not need it. `33 31 00 xx` does NOT stop the fan.
@@ -54,7 +63,11 @@ def direction(reverse: bool) -> bytes:
     return frame([0x33, 0x31, 0x02, 0x01 if reverse else 0x00])
 
 
-def zone_color(rgb: tuple[int, int, int], zones: list[int] | tuple[int, ...]) -> bytes:
+KELVIN_MIN = 2700
+KELVIN_MAX = 6500
+
+
+def _mask(zones: list[int] | tuple[int, ...]) -> list[int]:
     mask = 0
     for z in zones:
         if z not in ALL_ZONES:
@@ -62,8 +75,32 @@ def zone_color(rgb: tuple[int, int, int], zones: list[int] | tuple[int, ...]) ->
         mask |= 1 << z
     if not mask:
         raise ValueError("no zones given")
-    r, g, b = (max(0, min(255, int(v))) for v in rgb)
-    return frame([0x33, 0x05, 0x15, 0x01, r, g, b, 0, 0, 0, 0, 0, mask & 0xFF, mask >> 8])
+    return [mask & 0xFF, mask >> 8]
+
+
+def _byte(v: float) -> int:
+    return max(0, min(255, int(round(v))))
+
+
+def zone_color(rgb: tuple[int, int, int], zones: list[int] | tuple[int, ...]) -> bytes:
+    r, g, b = (_byte(v) for v in rgb)
+    return frame([0x33, 0x05, 0x15, 0x01, r, g, b, 0, 0, 0, 0, 0, *_mask(zones)])
+
+
+def zone_brightness(pct: int, zones: list[int] | tuple[int, ...]) -> bytes:
+    """Brightness 1-100 % of the zones (0 is refused: switch the light off instead)."""
+    pct = int(round(pct))
+    if not 1 <= pct <= 100:
+        raise ValueError(f"brightness must be 1-100 %, not {pct}")
+    return frame([0x33, 0x05, 0x15, 0x02, pct, *_mask(zones)])
+
+
+def zone_color_temp(kelvin: int, white_rgb: tuple[float, float, float],
+                    zones: list[int] | tuple[int, ...]) -> bytes:
+    """White at `kelvin` (clamped to 2700-6500); `white_rgb` is its RGB approximation."""
+    k = max(KELVIN_MIN, min(KELVIN_MAX, int(round(kelvin))))
+    r, g, b = (_byte(v) for v in white_rgb)
+    return frame([0x33, 0x05, 0x15, 0x01, 0xFF, 0xFF, 0xFF, k >> 8, k & 0xFF, r, g, b, *_mask(zones)])
 
 
 def pattern_frames(colors: list[tuple[int, int, int]]) -> list[bytes]:
