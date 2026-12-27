@@ -13,6 +13,12 @@ set_zone_color:
     zone: {required: true, selector: {select: {options: [top, bottom]}}}
     hs_color: {selector: {object: }}
     rgb_color: {selector: {color_rgb: }}
+    color_temp_kelvin: {selector: {color_temp: {unit: kelvin, min: 2700, max: 6500}}}
+set_zone_brightness:
+  fields:
+    host: {required: true, selector: {text: }}
+    zone: {required: true, selector: {select: {options: [top, bottom]}}}
+    brightness_pct: {required: true, selector: {number: {min: 1, max: 100, unit_of_measurement: "%"}}}
 set_ring_colors:
   fields:
     host: {required: true, selector: {text: }}
