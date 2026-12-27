@@ -1,7 +1,8 @@
 /* wall-games — the family wall's Games page (custom:wall-games-card).
  * A menu of simple touch games: Wordle (daily, practice or 2 players), Sudoku, Tic-tac-toe, Crossword, Word finder,
- * Rare Finds, Mastermind, Battleship (both against the wall or 2 players) and Globle (find the country; guesses turn
- * redder the closer they are; outlines from Natural Earth, public domain, in wall-games-globle.js).
+ * Rare Finds, Mastermind, Battleship (both against the wall or 2 players), Globle (find the country; guesses turn
+ * redder the closer they are; outlines from Natural Earth, public domain, in wall-games-globle.js), Hangman,
+ * Solitaire (Klondike, draw 1 or 3) and Poople (a daily word ladder to POOP, after poople.io).
  * Rare Finds is our own take on rarity trivia like Krillion, with its own questions.
  * Everything runs in the page: puzzles are generated here (Sudoku with one solution, crosswords
  * laid out from the clue list below), games in progress are kept in this browser's localStorage.
@@ -24,6 +25,9 @@ const BOARDS = {
   "mm-master": { title: "Mastermind · Master", unit: "tries", high: false },
   bs: { title: "Battleship vs Wall", unit: "shots", high: false },
   globle: { title: "Globle", unit: "guesses", high: false },
+  poople: { title: "Poople (no hints)", unit: "over par", high: false },
+  "sol-1": { title: "Solitaire · Draw 1", unit: "moves", high: false },
+  "sol-3": { title: "Solitaire · Draw 3", unit: "moves", high: false },
 };
 const hs = {
   list: (b) => store.get("hs-" + b, []),
@@ -124,6 +128,9 @@ const GAMES = [
   { id: "mm", name: "Mastermind", icon: "mdi:circle-multiple", color: "#ec4899", blurb: "Crack the secret color code; Master mode for 5 pegs" },
   { id: "bs", name: "Battleship", icon: "mdi:ferry", color: "#0f766e", blurb: "Sink the fleet, against the wall or a friend" },
   { id: "globle", name: "Globle", icon: "mdi:earth", color: "#dc2626", blurb: "Find the mystery country; guesses go redder as you get closer" },
+  { id: "hang", name: "Hangman", icon: "mdi:human-handsup", color: "#7c3aed", blurb: "Guess the word one letter at a time, or say it" },
+  { id: "sol", name: "Solitaire", icon: "mdi:cards-playing-spade-multiple", color: "#15803d", blurb: "Klondike: tap or drag the cards, draw one or three" },
+  { id: "poople", name: "Poople", icon: "mdi:emoticon-poop", color: "#a16207", blurb: "Turn today's word into POOP, one letter at a time" },
 ];
 
 const CSS = `
@@ -149,7 +156,7 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .back{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--wt-column, #eef0f3)}
 .back ha-icon{--mdc-icon-size:32px}
 .stage{flex:1;min-height:0;padding:6px 28px 110px;display:flex;justify-content:center;align-items:flex-start;gap:36px;overflow:hidden}
-.menu{display:grid;grid-template-columns:repeat(3,minmax(300px,380px));gap:22px;align-content:start;padding-top:20px}
+.menu{display:grid;grid-template-columns:repeat(4,minmax(280px,360px));gap:22px;align-content:start;padding-top:20px}
 .tile{display:flex;flex-direction:column;gap:12px;padding:26px;border-radius:var(--wt-radius, 22px);background:var(--wt-card, var(--ha-card-background, #fff));box-shadow:var(--wt-shadow, 0 2px 10px rgba(0,0,0,.08));min-height:200px}
 .tile:active{transform:scale(.98)}
 .tile .ic{display:grid;place-items:center;width:72px;height:72px;border-radius:20px;color:#fff}
@@ -250,6 +257,28 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .hs td:first-child{width:36px;opacity:.6;font-weight:800}.hs td.n{font-weight:800;white-space:nowrap}.hs td.d{opacity:.6;font-size:16px}
 .hs tr.me td{background:color-mix(in srgb, #facc15 30%, transparent)}.hsname .kr .pill{margin:0 4px}
 .side{display:flex;flex-direction:column;gap:18px;width:440px}
+/* Hangman */
+.hg{display:flex;gap:40px;align-items:center}
+.hgw{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:900px}
+.hgl{display:grid;place-items:center;width:62px;height:76px;border-bottom:5px solid var(--wt-text, #1e293b);font:800 46px var(--wt-font, system-ui)}.hgl.miss{color:#dc2626}
+.hgcat{font-size:22px;padding:10px 18px;border-radius:14px;background:color-mix(in srgb, var(--wt-accent, #3b82f6) 16%, transparent);max-width:900px;text-align:center}.hgcat.dim{background:none;opacity:.6}
+.hglives{font-size:28px;letter-spacing:4px;font-family:"Noto Color Emoji","Apple Color Emoji",sans-serif;min-height:36px}
+/* Poople */
+.pp{display:flex;gap:50px;align-items:flex-start}.pp>.col:last-child{max-width:820px;padding-top:30px}
+.ppl{display:flex;flex-direction:column;gap:8px;align-items:center}.ppinfo{font-size:22px}
+.wr.pl{grid-template-columns:repeat(4,74px)}.wr.pl .wt{height:74px}
+.wr.pl.won .wt{background:#a16207;border-color:#a16207;color:#fff}.wr.pl.cur .wt{border-style:dashed}.wr.pl.goal .wt{opacity:.45;border-style:dotted}
+.ppgo{font-size:22px;opacity:.4;line-height:1}
+/* Solitaire */
+.sol{position:relative;flex:none;touch-action:none}.solside{width:300px;padding-top:240px}
+.sslot{position:absolute;width:132px;height:184px;border-radius:12px;border:3px dashed color-mix(in srgb, var(--wt-text, #1e293b) 25%, transparent);display:grid;place-items:center;font-size:54px;opacity:.7}
+.sslot .r,.sc1.r{color:#dc2626}
+.scd{position:absolute;width:132px;height:184px;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.3);font-family:system-ui,"DejaVu Sans",sans-serif}
+.scd.up{background:#fff;color:#111}.scd.dn{background:repeating-linear-gradient(45deg,var(--wt-accent, #2563eb) 0 8px,color-mix(in srgb, var(--wt-accent, #2563eb) 75%, #fff) 8px 16px);border:5px solid #fff}
+.scd.drag{box-shadow:0 10px 26px rgba(0,0,0,.4)}.scd.nope{animation:nope .3s}@keyframes nope{25%{margin-left:-8px}75%{margin-left:8px}}
+.scnt{position:absolute;right:6px;bottom:4px;font:800 18px system-ui;color:#fff;text-shadow:0 1px 2px #000}
+.sc1{position:relative;width:100%;height:100%;color:#111}.sc1 b{position:absolute;left:8px;top:4px;font:800 28px/1 system-ui,"DejaVu Sans",sans-serif;text-align:center}
+.sc1 b.br{left:auto;top:auto;right:8px;bottom:4px;transform:rotate(180deg)}.sc1 i{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:64px;padding-top:20px}
 `;
 
 /* ───────── Wordle ───────── */
@@ -1361,7 +1390,368 @@ class Globle {
   }
 }
 
-const MAKERS = { wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship, globle: Globle };
+/* ───────── Hangman ───────── */
+const HANG_MAX = 6;
+const HANG_POOL = (() => {   // the crossword clues (a hint on request) and the word-finder themes (the category is shown)
+  const out = [], seen = new Set();
+  for (const [w, clue] of CLUES) if (w.length >= 4 && !seen.has(w)) { seen.add(w); out.push({ w, clue }); }
+  for (const [cat, list] of Object.entries(THEMES)) for (const w of list.split(/\s+/)) if (w.length >= 4 && !seen.has(w)) { seen.add(w); out.push({ w, cat }); }
+  return out;
+})();
+const LETTER_NAMES = { A: "a ay eh", B: "b bee be", C: "c see sea si", D: "d dee", E: "e ee", F: "f ef eff", G: "g gee jee", H: "h aitch", I: "i eye aye", J: "j jay",
+  K: "k kay okay", L: "l el ell", M: "m em", N: "n en", O: "o oh owe", P: "p pee pea", Q: "q queue cue", R: "r are ar", S: "s es ess", T: "t tee tea", U: "u you",
+  V: "v vee", W: "w double-u doubleyou", X: "x ex", Y: "y why", Z: "z zee zed" };
+class Hangman {
+  constructor(card) { this.card = card; const s = store.get("hang", null); if (s?.word) Object.assign(this, s); else this.fresh(); }
+  fresh(two = false) {
+    const e = HANG_POOL[rnd(HANG_POOL.length)];
+    Object.assign(this, { word: two ? "" : e.w, clue: two ? "" : e.clue || "", cat: two ? "" : e.cat || "", guessed: [], wrong: 0, done: false, hint: false, two, setting: two, cur: "" });
+    this.save();
+  }
+  save() { const { word, clue, cat, guessed, wrong, done, hint, two, setting } = this; store.set("hang", { word, clue, cat, guessed, wrong, done, hint, two, setting }); }
+  acts() { return [{ id: "new", label: "New word", on: !this.two }, { id: "two", label: "2 players", on: !!this.two }, ...(this.clue && !this.done && !this.two ? [{ id: "hint", label: this.hint ? "Hint shown" : "Hint", on: this.hint }] : [])]; }
+  act(id) {
+    if (id === "hint") { if (!this.hint && this.clue && !this.done) { this.hint = true; this.save(); } }
+    else this.fresh(id === "two");
+    this.card.acts(); this.draw();
+  }
+  won() { return [...this.word].every((ch) => this.guessed.includes(ch)); }
+  figure() {
+    const n = this.wrong, part = (i, svg) => (n > i ? svg : "");
+    return `<svg viewBox="0 0 220 260" width="330" height="390" style="stroke:var(--wt-text,#1e293b);stroke-width:7;stroke-linecap:round;fill:none">
+      <path d="M20 245H150M50 245V20H140V45" style="opacity:.55"/>
+      ${part(0, `<circle cx="140" cy="72" r="26"/>`)}${part(1, `<path d="M140 98V170"/>`)}${part(2, `<path d="M140 118L108 148"/>`)}${part(3, `<path d="M140 118L172 148"/>`)}
+      ${part(4, `<path d="M140 170L114 214"/>`)}${part(5, `<path d="M140 170L166 214"/>`)}
+      ${n >= HANG_MAX ? `<path d="M129 64l8 8m0-8l-8 8M143 64l8 8m0-8l-8 8" style="stroke-width:4"/>` : this.done ? `<path d="M128 80q12 10 24 0" style="stroke-width:4"/>` : ""}</svg>`;
+  }
+  draw() {
+    this.card.acts();
+    const row = (s, cls = (k) => "") => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k ${cls(k)}" data-k="${k}">${k}</button>`).join("")}</div>`;
+    if (this.setting) {
+      this.card.stage(`<div class="col"><div class="big">Player 1: type a secret word</div><div class="info">Player 2, look away! 3 to 12 letters; the letters stay hidden.</div>
+        <div class="rin">${this.cur ? "●".repeat(this.cur.length) : "<em>secret word</em>"}</div>
+        <div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}</div></div>`);
+      this.card.msg("2 players"); return;
+    }
+    const lost = this.wrong >= HANG_MAX, show = (ch) => this.guessed.includes(ch) || this.done;
+    const slots = [...this.word].map((ch) => `<span class="hgl ${this.done && !this.guessed.includes(ch) ? "miss" : ""}">${show(ch) ? ch : ""}</span>`).join("");
+    const kcls = (k) => (this.guessed.includes(k) ? (this.word.includes(k) ? "g" : "b") : "");
+    this.card.stage(`<div class="hg">${this.figure()}<div class="col">
+        ${this.cat ? `<div class="hgcat">Category: <b>${esc(this.cat)}</b></div>` : (this.hint || this.done) && this.clue ? `<div class="hgcat">Hint: <b>${esc(this.clue)}</b></div>` : this.two ? "" : `<div class="hgcat dim">${this.word.length} letters · tap Hint for a clue</div>`}
+        <div class="hgw">${slots}</div>
+        <div class="hglives">${"❤️".repeat(HANG_MAX - this.wrong)}${"🤍".repeat(this.wrong)}</div>
+        ${this.done ? `<button class="pill on" data-again="1">Play again</button>` : ""}
+        <div class="kb">${row("QWERTYUIOP", kcls)}${row("ASDFGHJKL", kcls)}${row("ZXCVBNM", kcls)}${this.done ? "" : `<div class="kr"><button class="k mic" data-k="MIC"><ha-icon icon="mdi:microphone"></ha-icon></button><span class="hint">say a letter or the whole word</span></div>`}</div>
+      </div></div>`);
+    const st = store.get("hang-stats", { played: 0, won: 0, streak: 0 });
+    this.card.msg(this.done ? (lost ? `Out of tries! The word was ${this.word}` : `🎉 You got it${this.two ? ", Player 2" : ""}!`) + (this.two ? "" : ` · won ${st.won} of ${st.played}, streak ${st.streak}`)
+      : `${HANG_MAX - this.wrong} ${HANG_MAX - this.wrong === 1 ? "try" : "tries"} left`);
+  }
+  finish() {
+    this.done = true;
+    if (!this.two) { const st = store.get("hang-stats", { played: 0, won: 0, streak: 0 }), w = this.won(); store.set("hang-stats", { played: st.played + 1, won: st.won + (w ? 1 : 0), streak: w ? st.streak + 1 : 0 }); }
+  }
+  guess(ch) {
+    if (this.done || this.guessed.includes(ch)) return;
+    this.guessed.push(ch); if (!this.word.includes(ch)) this.wrong++;
+    if (this.won() || this.wrong >= HANG_MAX) this.finish();
+    this.save(); this.draw();
+  }
+  key(k) {
+    if (this.setting) {
+      if (k === "BACK") this.cur = this.cur.slice(0, -1);
+      else if (k === "ENTER") { if (this.cur.length < 3) { this.card.msg("At least three letters, please"); return; } Object.assign(this, { word: this.cur, cur: "", setting: false }); this.save(); this.card.acts(); }
+      else if (/^[A-Z]$/.test(k) && this.cur.length < 12) this.cur += k;
+      this.draw(); return;
+    }
+    if (/^[A-Z]$/.test(k)) this.guess(k);
+  }
+  click(e) {
+    if (e.target.closest("[data-again]")) { this.fresh(this.two); this.card.acts(); this.draw(); return; }
+    const b = e.target.closest("[data-k]"); if (!b) return;
+    if (b.dataset.k === "MIC") return this.card.listen((t) => this.voice(t));
+    this.key(b.dataset.k);
+  }
+  voice(text) {   // "B", "bee", "letter B", or the whole word
+    if (this.done || this.setting) return;
+    const t = text.toLowerCase().replace(/^(the )?letter /, "").replace(/[^a-z -]/g, "").trim(), flat = t.replace(/[\s-]+/g, "").toUpperCase();
+    if (flat.length === this.word.length && flat.length > 1 && !Object.values(LETTER_NAMES).some((v) => v.split(" ").includes(t))) {   // a whole-word guess: wrong costs a try
+      if (flat === this.word) { [...flat].forEach((ch) => this.guessed.includes(ch) || this.guessed.push(ch)); this.finish(); }
+      else { this.wrong++; if (this.wrong >= HANG_MAX) this.finish(); this.save(); this.draw(); this.card.msg(`Not ${flat}. ${HANG_MAX - this.wrong} left`); return; }
+      this.save(); this.draw(); return;
+    }
+    const L = Object.entries(LETTER_NAMES).find(([, v]) => v.split(" ").includes(t))?.[0] || (flat.length === 1 ? flat : "");
+    if (!L) { this.card.msg(`Heard "${text}". Say one letter, or the whole word`); return; }
+    if (this.guessed.includes(L)) { this.card.msg(`${L} was already guessed`); return; }
+    this.guess(L);
+  }
+}
+
+/* ───────── Poople (word ladder to POOP, after poople.io) ───────── */
+const POOP = "POOP";
+const POOPLE_STARTS = `barn bark band bank bean bear beat bell belt bird boat bold bone book boot cake calm camp card cart cash cave chip clap coat code cold
+cook cool corn cove crab crow cube dark dart deer desk dish dive dock door dove duck dust farm fast fern fire fish five flag flat foam fold food fork fort frog
+game gate gift girl goal goat gold golf hand harp hat hawk heat herb hill home hook horn hose jade jump kick king kite lamb lamp land leaf lime lion load loaf lock
+mail mane mask meat milk mint moon moss nest note page park pear pine pink plum pond pool port rain rake ring road rock roof room rope rose ruby sail salt sand
+seal seed ship shoe silk sing snow soap sock soup star swim tail tank tent toad town tree tube vase wand wave wind wing wolf wood worm yarn`.split(/\s+/).filter((w) => w.length === 4).map((w) => w.toUpperCase());
+let LADDER = null;
+async function loadLadder() {   // every word, and its shortest distance to POOP (one letter at a time)
+  if (LADDER) return LADDER;
+  const D = await loadDict(); if (!D) return null;
+  const ok = (w) => D[4].has(w) || (w.endsWith("s") && D[3].has(w.slice(0, 3)));   // plurals of three-letter words (cats, dogs) count
+  const words = new Set([...D[4], ...[...D[3]].map((w) => w + "s")].filter(ok).map((w) => w.toUpperCase()));
+  POOPLE_STARTS.forEach((w) => words.add(w));
+  const next = (w) => { const out = []; for (let i = 0; i < 4; i++) for (let c = 65; c < 91; c++) { const ch = String.fromCharCode(c); if (ch === w[i]) continue; const x = w.slice(0, i) + ch + w.slice(i + 1); if (words.has(x)) out.push(x); } return out; };
+  const dist = new Map([[POOP, 0]]), q = [POOP];
+  for (let h = 0; h < q.length; h++) for (const x of next(q[h])) if (!dist.has(x)) { dist.set(x, dist.get(q[h]) + 1); q.push(x); }
+  const starts = POOPLE_STARTS.filter((w) => (dist.get(w) || 0) >= 3 && dist.get(w) <= 7);
+  LADDER = { words, dist, next, starts };
+  return LADDER;
+}
+const oneOff = (a, b) => a.length === b.length && [...a].filter((ch, i) => ch !== b[i]).length === 1;
+class Poople {
+  constructor(card) {
+    this.card = card; this.cur = "";
+    Object.assign(this, { practice: false, start: "", path: [], done: false, hints: 0, day: 0 }, store.get("poople", {}) || {});
+    loadLadder().then((L) => {
+      this.L = L; if (!L) { this.card.msg("Couldn't load the word list"); return; }
+      if (!this.practice && this.day !== dayNo()) this.fresh(false); else if (!this.start) this.fresh(this.practice);
+      this.draw();
+    });
+  }
+  fresh(practice) {
+    const S = this.L.starts, day = dayNo();
+    const daily = () => { const r = seeded(20261227); const order = S.map((w) => [r(), w]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); return order[((day % order.length) + order.length) % order.length]; };
+    Object.assign(this, { practice, start: practice ? S[rnd(S.length)] : daily(), path: [], done: false, hints: 0, day, cur: "" }); this.save();
+  }
+  save() { const { practice, start, path, done, hints, day } = this; store.set("poople", { practice, start, path, done, hints, day }); }
+  acts() { return [{ id: "daily", label: "Daily", on: !this.practice }, { id: "practice", label: "Practice", on: this.practice }, ...(this.done ? [] : [{ id: "hint", label: "Hint" }, { id: "undo", label: "Undo step" }])]; }
+  boards() { return ["poople"]; }
+  last() { return this.path.at(-1) || this.start; }
+  act(id) {
+    if (!this.L) return;
+    if (id === "hint") return this.hint();
+    if (id === "undo") { if (this.path.length) { this.path.pop(); this.cur = ""; this.save(); this.draw(); } return; }
+    if (id === "daily") { if (this.practice || this.day !== dayNo()) { const s = store.get("poople-daily", null); this.fresh(false); if (s?.day === dayNo()) Object.assign(this, s); } }
+    else { if (!this.practice) store.set("poople-daily", { practice: false, start: this.start, path: this.path, done: this.done, hints: this.hints, day: this.day }); this.fresh(true); }
+    this.save(); this.card.acts(); this.draw();
+  }
+  hint() {
+    if (this.done) return;
+    const w = this.last(), d = this.L.dist.get(w);
+    if (d == null) { this.card.msg(`There's no way to POOP from ${w}. Undo a step.`); return; }
+    const opts = this.L.next(w).filter((x) => this.L.dist.get(x) === d - 1), common = opts.filter((x) => POOPLE_STARTS.includes(x) || x === POOP);
+    this.cur = (common[0] || opts[0]); this.hints++; this.save(); this.draw(); this.card.msg(`Try ${this.cur} (tap Enter)`);
+  }
+  draw() {
+    if (!this.L) { this.card.stage(`<div class="info">Loading words…</div>`); return; }
+    const par = this.L.dist.get(this.start), rows = [this.start, ...this.path];
+    const tiles = (w, prev, cls = "") => `<div class="wr pl ${cls}">${[...w.padEnd(4)].map((ch, i) => `<div class="wt ${prev && ch !== prev[i] && ch.trim() ? "y" : ch.trim() && cls !== "goal" ? "f" : ""}">${ch.trim()}</div>`).join("")}</div>`;
+    const shown = rows.length > 6 ? rows.slice(-6) : rows;
+    const ladder = shown.map((w, i) => { const k = rows.length - shown.length + i; return tiles(w, k ? rows[k - 1] : null, w === POOP ? "won" : ""); }).join("");
+    const row = (s) => `<div class="kr">${[...s].map((k) => k === "<" ? `<button class="k w" data-k="BACK">⌫</button>` : k === ">" ? `<button class="k w" data-k="ENTER">Enter</button>` : `<button class="k" data-k="${k}">${k}</button>`).join("")}</div>`;
+    this.card.stage(`<div class="pp"><div class="col">
+        <div class="ppinfo">Par <b>${par}</b> · steps <b>${this.path.length}</b>${this.hints ? ` · hints ${this.hints}` : ""}</div>
+        ${rows.length > 6 ? `<div class="info">… ${rows.length - 6} earlier</div>` : ""}<div class="ppl">${ladder}
+        ${this.done ? "" : tiles(this.cur, null, "cur") + `<div class="ppgo">⬇︎</div>` + tiles(POOP, null, "goal")}</div></div>
+      <div class="col">${this.done ? `<div class="big">💩 You made it to POOP in ${this.path.length}${this.path.length === par ? " — that's par!" : ` (par ${par})`}</div>
+          <div class="info">${[this.start, ...this.path].join(" → ")}</div>${this.practice ? `<button class="pill on" data-again="1">Another word</button>` : `<div class="info">A new word every day. Tap Practice to keep playing.</div>`}`
+        : `<div class="info">Change one letter at a time to turn <b>${this.start}</b> into <b>POOP</b>. Every step has to be a real word.</div>
+          <div class="kb">${row("QWERTYUIOP")}${row("ASDFGHJKL")}${row(">ZXCVBNM<")}<div class="kr"><button class="k mic" data-k="MIC"><ha-icon icon="mdi:microphone"></ha-icon></button><span class="hint">or say the next word</span></div></div>`}</div></div>`);
+    if (!this.done) this.card.msg(this.practice ? "Practice word" : "Today's word");
+    else this.card.msg(this.practice ? "Practice" : "Today's Poople is done");
+  }
+  submit() {
+    const w = this.cur, prev = this.last();
+    if (w.length < 4) { this.card.msg("Four letters, please"); return; }
+    if (!oneOff(w, prev)) { this.card.msg(`Change exactly one letter of ${prev}`); return; }
+    if (!this.L.words.has(w)) { this.card.msg(`${w} isn't in the word list`); return; }
+    if (poopleRows(this).includes(w)) { this.card.msg(`${w} is already on the ladder`); return; }
+    this.path.push(w); this.cur = "";
+    if (w === POOP) {
+      this.done = true; this.save(); this.card.acts(); this.draw();
+      if (!this.hints) { const over = this.path.length - this.L.dist.get(this.start); this.card.highScore("poople", over, `${this.start} in ${this.path.length}`, () => this.draw()); }
+      return;
+    }
+    this.save(); this.draw();
+    if (this.L.dist.get(w) == null) this.card.msg(`${w} can't reach POOP. Tap Undo step.`);
+  }
+  key(k) {
+    if (this.done || !this.L) return;
+    if (k === "BACK") this.cur = this.cur.slice(0, -1);
+    else if (k === "ENTER") return this.submit();
+    else if (/^[A-Z]$/.test(k) && this.cur.length < 4) this.cur += k;
+    this.draw();
+  }
+  click(e) {
+    if (e.target.closest("[data-again]")) { this.fresh(true); this.card.acts(); this.draw(); return; }
+    const b = e.target.closest("[data-k]"); if (!b) return;
+    if (b.dataset.k === "MIC") return this.card.listen((t) => this.voice(t));
+    this.key(b.dataset.k);
+  }
+  voice(text) {
+    if (this.done) return;
+    const letters = text.toUpperCase().replace(/[^A-Z ]/g, "").trim(), spelled = letters.split(/\s+/).every((x) => x.length === 1) ? letters.replace(/\s+/g, "") : "";
+    const w = spelled.length === 4 ? spelled : letters.split(/\s+/).find((x) => x.length === 4);
+    if (!w) { this.card.msg(`Heard "${text}", which isn't a four-letter word`); return; }
+    this.cur = w; this.submit();
+  }
+}
+const poopleRows = (p) => [p.start, ...p.path];
+
+/* ───────── Solitaire (Klondike) ───────── */
+const SUITS = ["♠\uFE0E", "♥\uFE0E", "♦\uFE0E", "♣\uFE0E"], RANKS = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+const red = (c) => c.s === 1 || c.s === 2;
+const SOL = { W: 132, H: 184, G: 26, TOP: 214, MAXH: 640 };   // card size, column gap, tableau top, tableau height
+class Solitaire {
+  constructor(card) {
+    this.card = card; const s = store.get("sol", null);
+    if (s?.tab) Object.assign(this, s); else this.deal(store.get("sol-draw", 1));
+    this._tick = setInterval(() => { if (!this.won && this.moves && !this.card._ov) this.status(); }, 1000);
+  }
+  destroy() { clearInterval(this._tick); clearTimeout(this._auto); }
+  deal(draw) {
+    const deck = shuffle([0, 1, 2, 3].flatMap((s) => Array.from({ length: 13 }, (_, i) => ({ s, r: i + 1, u: false }))));
+    const tab = Array.from({ length: 7 }, (_, i) => { const col = deck.splice(0, i + 1); col.at(-1).u = true; return col; });
+    Object.assign(this, { nd: draw, tab, stock: deck, waste: [], found: [[], [], [], []], moves: 0, secs: 0, t0: 0, won: false, undo: [], sel: null });
+    store.set("sol-draw", draw); this.save();
+  }
+  save() { const { nd, tab, stock, waste, found, moves, won } = this; store.set("sol", { nd, tab, stock, waste, found, moves, secs: this.elapsed(), won, undo: this.undo.slice(-40) }); }
+  elapsed() { return this.secs + (this.t0 && !this.won ? Math.floor((Date.now() - this.t0) / 1000) : 0); }
+  acts() { return [{ id: "d1", label: "Draw 1", on: this.nd === 1 }, { id: "d3", label: "Draw 3", on: this.nd === 3 }, { id: "undo", label: "Undo" }, { id: "new", label: "New deal" }]; }
+  boards() { return ["sol-1", "sol-3"]; }
+  act(id) {
+    if (id === "undo") { const u = this.undo.pop(); if (u) { const m = this.moves; Object.assign(this, JSON.parse(u)); this.moves = m + 1; this.save(); this.draw(); } return; }
+    if (id === "d1" || id === "d3") { const d = id === "d1" ? 1 : 3; if (d !== this.nd || this.won) this.deal(d); }
+    else this.deal(this.nd);
+    this.card.acts(); this.draw();
+  }
+  snap() { const { tab, stock, waste, found } = this; this.undo.push(JSON.stringify({ tab, stock, waste, found })); if (this.undo.length > 40) this.undo.shift(); }
+  moved() {
+    if (!this.t0) this.t0 = Date.now();
+    this.moves++;
+    for (const col of this.tab) if (col.length && !col.at(-1).u) col.at(-1).u = true;
+    if (this.found.every((f) => f.length === 13)) { this.secs = this.elapsed(); this.won = true; this.t0 = 0; }
+    this.save(); this.draw();
+    if (this.won) setTimeout(() => this.card.highScore(`sol-${this.nd}`, this.moves, fmtSecs(this.secs), () => this.draw()), 700);
+  }
+  // where cards can go: f0-f3 (foundations), t0-t6 (tableau)
+  canGo(cards, dest) {
+    const c = cards[0];
+    if (dest[0] === "f") { const f = this.found[+dest[1]]; return cards.length === 1 && c.s === +dest[1] && f.length === c.r - 1; }
+    const col = this.tab[+dest[1]], top = col.at(-1);
+    return top ? top.u && red(top) !== red(c) && top.r === c.r + 1 : c.r === 13;
+  }
+  pick(src) {   // src: {p:"w"} | {p:"f",i} | {p:"t",i,k}
+    if (src.p === "w") return this.waste.length ? [this.waste.at(-1)] : [];
+    if (src.p === "f") return this.found[src.i].length ? [this.found[src.i].at(-1)] : [];
+    const col = this.tab[src.i]; return col[src.k]?.u ? col.slice(src.k) : [];
+  }
+  move(src, dest) {
+    const cards = this.pick(src); if (!cards.length || !this.canGo(cards, dest)) return false;
+    this.snap();
+    if (src.p === "w") this.waste.pop(); else if (src.p === "f") this.found[src.i].pop(); else this.tab[src.i].splice(src.k);
+    (dest[0] === "f" ? this.found[+dest[1]] : this.tab[+dest[1]]).push(...cards);
+    this.moved(); return true;
+  }
+  autoDest(src) {   // a tap: foundation first, then a column with cards, then an empty column (kings that aren't already at the bottom)
+    const cards = this.pick(src); if (!cards.length) return null;
+    if (cards.length === 1 && src.p !== "f" && this.canGo(cards, "f" + cards[0].s)) return "f" + cards[0].s;
+    const order = [0, 1, 2, 3, 4, 5, 6].filter((i) => !(src.p === "t" && src.i === i));
+    const full = order.find((i) => this.tab[i].length && this.canGo(cards, "t" + i));
+    if (full != null) return "t" + full;
+    if (cards[0].r === 13 && !(src.p === "t" && src.k === 0)) { const e = order.find((i) => !this.tab[i].length); if (e != null) return "t" + e; }
+    return null;
+  }
+  flip() {
+    if (!this.stock.length && !this.waste.length) return;
+    this.snap();
+    if (this.stock.length) { const n = Math.min(this.nd, this.stock.length); for (let i = 0; i < n; i++) { const c = this.stock.pop(); c.u = true; this.waste.push(c); } }
+    else { this.stock = this.waste.reverse().map((c) => ({ ...c, u: false })); this.waste = []; }
+    this.moved();
+  }
+  canFinish() { return !this.won && !this.stock.length && this.waste.length <= 1 && this.tab.every((col) => col.every((c) => c.u)); }
+  finishUp() {   // every card is face up: play them to the foundations one by one
+    const step = () => {
+      if (this.won || this._gone) return;
+      const srcs = [{ p: "w" }, ...this.tab.map((col, i) => ({ p: "t", i, k: col.length - 1 }))];
+      let best = null;
+      for (const s of srcs) { const c = this.pick(s); if (c.length === 1 && this.canGo(c, "f" + c[0].s) && (!best || c[0].r < best.r)) best = { s, r: c[0].r, d: "f" + c[0].s }; }
+      if (!best) return;
+      this.move(best.s, best.d); this._auto = setTimeout(step, 120);
+    };
+    step();
+  }
+  status() { this.card.msg(this.won ? `🎉 Solved in ${this.moves} moves, ${fmtSecs(this.secs)}` : `Moves ${this.moves} · ${fmtSecs(this.elapsed())}`); }
+  faces(c) { return `<div class="sc1 ${red(c) ? "r" : ""}"><b>${RANKS[c.r]}<br>${SUITS[c.s]}</b><i>${SUITS[c.s]}</i><b class="br">${RANKS[c.r]}<br>${SUITS[c.s]}</b></div>`; }
+  draw() {
+    const { W, H, G, TOP, MAXH } = SOL, X = (i) => i * (W + G);
+    let html = "";
+    const cardEl = (c, x, y, attrs, z) => `<div class="scd ${c.u ? "up" : "dn"}" style="left:${x}px;top:${y}px;z-index:${z}" ${attrs}>${c.u ? this.faces(c) : ""}</div>`;
+    const slot = (x, y, attrs, label = "") => `<div class="sslot" style="left:${x}px;top:${y}px" ${attrs}>${label}</div>`;
+    html += slot(X(0), 0, `data-pile="stock"`, this.stock.length ? "" : "↻");
+    if (this.stock.length) html += `<div class="scd dn" style="left:${X(0)}px;top:0" data-pile="stock"><span class="scnt">${this.stock.length}</span></div>`;
+    html += slot(X(1), 0, "");
+    const wshow = this.waste.slice(this.nd === 3 ? -3 : -1);
+    wshow.forEach((c, i) => { html += cardEl(c, X(1) + i * 34, 0, i === wshow.length - 1 ? `data-src="w"` : "", i + 1); });
+    for (let f = 0; f < 4; f++) {
+      html += slot(X(3 + f), 0, `data-pile="f${f}"`, `<span class="${f === 1 || f === 2 ? "r" : ""}">${SUITS[f]}</span>`);
+      const top = this.found[f].at(-1); if (top) html += cardEl(top, X(3 + f), 0, `data-src="f${f}" data-pile="f${f}"`, 1);
+    }
+    let tallest = 0;
+    this.tab.forEach((col, i) => {
+      html += slot(X(i), TOP, `data-pile="t${i}"`);
+      const nd = col.filter((c) => !c.u).length, nu = col.length - nd;
+      let dd = 18, du = 60; const need = () => nd * dd + Math.max(0, nu - 1) * du + H;
+      if (need() > MAXH) du = Math.max(22, (MAXH - H - nd * dd) / Math.max(1, nu - 1));
+      if (need() > MAXH) dd = 8;
+      let y = TOP;
+      col.forEach((c, k) => { html += cardEl(c, X(i), y, c.u ? `data-src="t${i}:${k}" data-pile="t${i}"` : `data-pile="t${i}"`, k + 1); y += c.u ? du : dd; });
+      tallest = Math.max(tallest, y - (col.length ? (col.at(-1).u ? du : dd) : 0) + H);
+    });
+    const fin = this.canFinish();
+    this.card.stage(`<div class="sol" style="width:${X(7) - G}px;height:${Math.max(TOP + H, tallest)}px">${html}</div>
+      <div class="side solside">${this.won ? `<div class="big">🎉 Solved!</div><div class="info">${this.moves} moves in ${fmtSecs(this.secs)}</div><button class="pill on" data-deal="1">Deal again</button>`
+        : `${fin ? `<button class="pill on" data-finish="1">Finish ✨</button>` : ""}<div class="info">Tap a card to send it where it fits, or drag it. Tap the deck to draw ${this.nd === 3 ? "three cards" : "a card"}.</div>`}</div>`);
+    this.status(); this.bind();
+  }
+  bind() {
+    const box = this.card.root.querySelector(".sol"); if (!box) return;
+    let d = null;
+    const parse = (el) => { const v = el.dataset.src; if (!v) return null; if (v === "w") return { p: "w" }; if (v[0] === "f") return { p: "f", i: +v[1] }; const [i, k] = v.slice(1).split(":").map(Number); return { p: "t", i, k }; };
+    box.onpointerdown = (e) => {
+      const el = e.target.closest(".scd,.sslot"); if (!el || this.won) return;
+      if (el.dataset.pile === "stock") { d = { stock: true }; return; }
+      const src = parse(el); if (!src) return;
+      const els = src.p === "t" ? [...box.querySelectorAll(`[data-src^="t${src.i}:"]`)].filter((x) => +x.dataset.src.split(":")[1] >= src.k) : [el];
+      d = { src, els, x: e.clientX, y: e.clientY, moved: false, l0: parseFloat(el.style.left), t0: parseFloat(el.style.top) };
+      box.setPointerCapture(e.pointerId);
+    };
+    box.onpointermove = (e) => {
+      if (!d || d.stock) return;
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.moved && Math.hypot(dx, dy) < 12) return;
+      d.moved = true; d.els.forEach((x) => { x.style.transform = `translate(${dx}px,${dy}px)`; x.style.zIndex = 500 + +(x.style.zIndex || 0); x.classList.add("drag"); });
+    };
+    box.onpointerup = (e) => {
+      const g = d; d = null; if (!g) return;
+      if (g.stock) return this.flip();
+      if (!g.moved) { const to = this.autoDest(g.src); if (!to || !this.move(g.src, to)) { g.els[0].classList.add("nope"); setTimeout(() => g.els[0]?.classList.remove("nope"), 300); } return; }
+      const cx = g.l0 + (e.clientX - g.x) + SOL.W / 2, cy = g.t0 + (e.clientY - g.y) + SOL.H / 2;
+      const col = Math.max(0, Math.min(6, Math.floor((cx + SOL.G / 2) / (SOL.W + SOL.G))));
+      const dest = cy < SOL.TOP - 10 ? (col >= 3 ? "f" + (col - 3) : null) : "t" + col;
+      if (!dest || !this.move(g.src, dest)) this.draw();
+    };
+    box.onpointercancel = () => { d = null; this.draw(); };
+  }
+  click(e) {
+    if (e.target.closest("[data-finish]")) return this.finishUp();
+    if (e.target.closest("[data-deal]")) { this.deal(this.nd); this.card.acts(); this.draw(); }
+  }
+}
+const fmtSecs = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+const MAKERS = { hang: Hangman, sol: Solitaire, poople: Poople, wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship, globle: Globle };
 
 class WallGames extends HTMLElement {
   setConfig(c) { this._c = c || {}; }
