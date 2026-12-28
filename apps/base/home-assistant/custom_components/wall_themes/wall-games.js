@@ -3,7 +3,8 @@
  * Rare Finds, Mastermind, Battleship (both against the wall or 2 players), Globle (find the country; guesses turn
  * redder the closer they are; outlines from Natural Earth, public domain, in wall-games-globle.js), Hangman,
  * Solitaire (Klondike, draw 1 or 3), Poople (a daily word ladder to POOP, after poople.io), Pool (8-ball or 9-ball) and
- * Mini golf (nine holes drawn here), both top-down on a canvas with simple ball physics.
+ * Mini golf (nine holes drawn here), both top-down on a canvas with simple ball physics, and Chess (full rules; the
+ * wall plays at three levels with its own small search engine, run in a Web Worker so the screen keeps responding).
  * Rare Finds is our own take on rarity trivia like Krillion, with its own questions.
  * Everything runs in the page: puzzles are generated here (Sudoku with one solution, crosswords
  * laid out from the clue list below), games in progress are kept in this browser's localStorage.
@@ -30,6 +31,9 @@ const BOARDS = {
   "sol-1": { title: "Solitaire · Draw 1", unit: "moves", high: false },
   "sol-3": { title: "Solitaire · Draw 3", unit: "moves", high: false },
   golf: { title: "Mini golf (9 holes)", unit: "strokes", high: false },
+  "chess-1": { title: "Chess · beat the Easy wall", unit: "moves", high: false },
+  "chess-2": { title: "Chess · beat the Medium wall", unit: "moves", high: false },
+  "chess-3": { title: "Chess · beat the Hard wall", unit: "moves", high: false },
 };
 const hs = {
   list: (b) => store.get("hs-" + b, []),
@@ -135,6 +139,7 @@ const GAMES = [
   { id: "poople", name: "Poople", icon: "mdi:emoticon-poop", color: "#a16207", blurb: "Turn today's word into POOP, one letter at a time" },
   { id: "pool", name: "Pool", icon: "mdi:billiards", color: "#166534", blurb: "8-ball or 9-ball, against the wall or a friend" },
   { id: "golf", name: "Mini golf", icon: "mdi:golf", color: "#65a30d", blurb: "Nine holes with sand, water and a windmill; 1 or 2 players" },
+  { id: "chess", name: "Chess", icon: "mdi:chess-knight", color: "#44403c", blurb: "Against the wall (easy, medium, hard) or a friend" },
 ];
 
 const CSS = `
@@ -261,6 +266,16 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .hs td:first-child{width:36px;opacity:.6;font-weight:800}.hs td.n{font-weight:800;white-space:nowrap}.hs td.d{opacity:.6;font-size:16px}
 .hs tr.me td{background:color-mix(in srgb, #facc15 30%, transparent)}.hsname .kr .pill{margin:0 4px}
 .side{display:flex;flex-direction:column;gap:18px;width:440px}
+/* Chess */
+.chw{flex:none;position:relative}.chb{position:relative;display:grid;grid-template-columns:repeat(8,102px);grid-template-rows:repeat(8,102px);border:7px solid #5b3a1e;border-radius:12px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.sq{position:relative;display:grid;place-items:center}.sq.l{background:#eedcb3}.sq.d{background:#b58863}.sq.last.l{background:#f1e28a}.sq.last.d{background:#cdb04c}
+.sq.sel{box-shadow:inset 0 0 0 6px #2563eb}.sq.chk{background-image:radial-gradient(circle,#ff3b3b 0,rgba(255,59,59,.55) 45%,transparent 72%)}
+.sq.tg::after{content:"";position:absolute;width:30px;height:30px;border-radius:50%;background:rgba(20,20,20,.28)}.sq.tgc::after{content:"";position:absolute;inset:7px;border-radius:50%;border:7px solid rgba(20,20,20,.28)}
+.pc{font:82px/1 "DejaVu Sans","Noto Sans Symbols 2","Segoe UI Symbol",serif;user-select:none;pointer-events:none}.pc.cw{color:#fff;-webkit-text-stroke:2px #1f1f1f;text-shadow:0 3px 5px rgba(0,0,0,.35)}.pc.cb{color:#1c1c1c;text-shadow:0 2px 4px rgba(0,0,0,.35)}
+.crd{position:absolute;font:700 15px system-ui;font-style:normal;opacity:.55;pointer-events:none}.crd.r{left:5px;top:3px}.crd.f{right:6px;bottom:2px}
+.chpromo{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:18px;background:rgba(0,0,0,.5);z-index:2}.chpromo button{width:130px;height:130px;border-radius:22px;border:0;background:#eedcb3;cursor:pointer}.chpromo .pc{font-size:96px}
+.chside{gap:12px}.chmoves{flex:1;min-height:200px;max-height:420px;overflow:auto;padding:10px 14px;border-radius:16px;background:var(--wt-card, #fff);font:19px/1.55 system-ui}
+.chmoves div{display:grid;grid-template-columns:44px 1fr 1fr}.chmoves i{opacity:.5;font-style:normal}.chtook{font:30px/1.1 "DejaVu Sans",serif;letter-spacing:-4px;min-height:34px;margin-top:4px}.chtook.cw{color:#fff;-webkit-text-stroke:1px #333}.chtook.cb{color:#1c1c1c}
 /* Pool + Mini golf */
 .cvw{flex:none}.cvw canvas{display:block;width:min(1390px,calc(100vw - 470px));height:auto;border-radius:18px;touch-action:none;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .gside{width:360px;gap:12px}.prow{padding:12px 16px;border-radius:16px;background:var(--wt-card, #fff);box-shadow:var(--wt-shadow, 0 2px 10px rgba(0,0,0,.08))}
@@ -2213,7 +2228,276 @@ class MiniGolf {
   }
 }
 
-const MAKERS = { pool: Pool, golf: MiniGolf, hang: Hangman, sol: Solitaire, poople: Poople, wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship, globle: Globle };
+/* ───────── Chess: full rules, 2 players or against the wall at three levels ─────────
+   chessCore() is self-contained (no outside names) so the same source also runs in a Web Worker, where the wall thinks
+   without freezing the screen. Squares: 0 = a8 … 63 = h1. Pieces: 1 pawn 2 knight 3 bishop 4 rook 5 queen 6 king,
+   positive white, negative black. */
+function chessCore() {
+  const ROW = (s) => s >> 3, COL = (s) => s & 7;
+  const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+  const RAYS = [], KN = [], KG = [];
+  for (let s = 0; s < 64; s++) {
+    const c = COL(s), r = ROW(s); RAYS[s] = DIRS.map(([dc, dr]) => { const out = []; for (let x = c + dc, y = r + dr; x >= 0 && x < 8 && y >= 0 && y < 8; x += dc, y += dr) out.push(y * 8 + x); return out; });
+    KN[s] = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]].filter(([dc, dr]) => c + dc >= 0 && c + dc < 8 && r + dr >= 0 && r + dr < 8).map(([dc, dr]) => (r + dr) * 8 + c + dc);
+    KG[s] = DIRS.filter(([dc, dr]) => c + dc >= 0 && c + dc < 8 && r + dr >= 0 && r + dr < 8).map(([dc, dr]) => (r + dr) * 8 + c + dc);
+  }
+  const CR = new Array(64).fill(15); CR[60] = 12; CR[56] = 13; CR[63] = 14; CR[4] = 3; CR[0] = 7; CR[7] = 11;
+  const VAL = [0, 100, 320, 330, 500, 900, 0];
+  const PST = [null,   // white's view, a8 first (simplified evaluation tables, after Tomasz Michniewski)
+    [0, 0, 0, 0, 0, 0, 0, 0, 50, 50, 50, 50, 50, 50, 50, 50, 10, 10, 20, 30, 30, 20, 10, 10, 5, 5, 10, 25, 25, 10, 5, 5, 0, 0, 0, 20, 20, 0, 0, 0, 5, -5, -10, 0, 0, -10, -5, 5, 5, 10, 10, -20, -20, 10, 10, 5, 0, 0, 0, 0, 0, 0, 0, 0],
+    [-50, -40, -30, -30, -30, -30, -40, -50, -40, -20, 0, 0, 0, 0, -20, -40, -30, 0, 10, 15, 15, 10, 0, -30, -30, 5, 15, 20, 20, 15, 5, -30, -30, 0, 15, 20, 20, 15, 0, -30, -30, 5, 10, 15, 15, 10, 5, -30, -40, -20, 0, 5, 5, 0, -20, -40, -50, -40, -30, -30, -30, -30, -40, -50],
+    [-20, -10, -10, -10, -10, -10, -10, -20, -10, 0, 0, 0, 0, 0, 0, -10, -10, 0, 5, 10, 10, 5, 0, -10, -10, 5, 5, 10, 10, 5, 5, -10, -10, 0, 10, 10, 10, 10, 0, -10, -10, 10, 10, 10, 10, 10, 10, -10, -10, 5, 0, 0, 0, 0, 5, -10, -20, -10, -10, -10, -10, -10, -10, -20],
+    [0, 0, 0, 0, 0, 0, 0, 0, 5, 10, 10, 10, 10, 10, 10, 5, -5, 0, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, 0, -5, -5, 0, 0, 0, 0, 0, 0, -5, 0, 0, 0, 5, 5, 0, 0, 0],
+    [-20, -10, -10, -5, -5, -10, -10, -20, -10, 0, 0, 0, 0, 0, 0, -10, -10, 0, 5, 5, 5, 5, 0, -10, -5, 0, 5, 5, 5, 5, 0, -5, 0, 0, 5, 5, 5, 5, 0, -5, -10, 5, 5, 5, 5, 5, 0, -10, -10, 0, 5, 0, 0, 0, 0, -10, -20, -10, -10, -5, -5, -10, -10, -20],
+    [-30, -40, -40, -50, -50, -40, -40, -30, -30, -40, -40, -50, -50, -40, -40, -30, -30, -40, -40, -50, -50, -40, -40, -30, -30, -40, -40, -50, -50, -40, -40, -30, -20, -30, -30, -40, -40, -30, -30, -20, -10, -20, -20, -20, -20, -20, -20, -10, 20, 20, 0, 0, 0, 0, 20, 20, 20, 30, 10, 0, 0, 10, 30, 20],
+  ];
+  const KEND = [-50, -40, -30, -20, -20, -30, -40, -50, -30, -20, -10, 0, 0, -10, -20, -30, -30, -10, 20, 30, 30, 20, -10, -30, -30, -10, 30, 40, 40, 30, -10, -30, -30, -10, 30, 40, 40, 30, -10, -30, -30, -10, 20, 30, 30, 20, -10, -30, -30, -30, 0, 0, 0, 0, -30, -30, -50, -30, -30, -30, -30, -30, -30, -50];
+  const START = { b: [-4, -2, -3, -5, -6, -3, -2, -4, -1, -1, -1, -1, -1, -1, -1, -1, ...new Array(32).fill(0), 1, 1, 1, 1, 1, 1, 1, 1, 4, 2, 3, 5, 6, 3, 2, 4], side: 1, castle: 15, ep: -1, half: 0, full: 1 };
+  class Pos {
+    constructor(s = START) { this.b = Int8Array.from(s.b); Object.assign(this, { side: s.side, castle: s.castle, ep: s.ep, half: s.half, full: s.full }); this.k = [this.b.indexOf(6), this.b.indexOf(-6)]; this.st = []; }
+    state() { return { b: Array.from(this.b), side: this.side, castle: this.castle, ep: this.ep, half: this.half, full: this.full }; }
+    key() { return this.b.join("") + this.side + this.castle + this.ep; }
+    kingSq(side) { return this.k[side === 1 ? 0 : 1]; }
+    inCheck(side = this.side) { return this.attacked(this.kingSq(side), -side); }
+    illegal() { return this.attacked(this.kingSq(-this.side), this.side); }   // after make(): is the mover's own king hit?
+    attacked(sq, by) {
+      const b = this.b, f = sq & 7;
+      if (by === 1) { if (f < 7 && b[sq + 9] === 1) return true; if (f > 0 && b[sq + 7] === 1) return true; }
+      else { if (f > 0 && b[sq - 9] === -1) return true; if (f < 7 && b[sq - 7] === -1) return true; }
+      for (const t of KN[sq]) if (b[t] === 2 * by) return true;
+      for (const t of KG[sq]) if (b[t] === 6 * by) return true;
+      for (let d = 0; d < 8; d++) for (const t of RAYS[sq][d]) {
+        const p = b[t]; if (!p) continue;
+        if (p === 5 * by || p === (d < 4 ? 4 : 3) * by) return true; break;
+      }
+      return false;
+    }
+    gen(caps) {
+      const b = this.b, s = this.side, out = [];
+      const add = (f, t, pc, fl = 0, pr = 0, cap = b[t]) => out.push({ f, t, pc, cap, fl, pr });
+      for (let f = 0; f < 64; f++) {
+        const pc = b[f]; if (!pc || (pc > 0) !== (s > 0)) continue; const a = pc * s;
+        if (a === 1) {
+          const dir = s === 1 ? -8 : 8, last = s === 1 ? 0 : 7, t = f + dir, prom = ROW(t) === last;
+          if (!b[t]) { if (prom) for (const pr of [5, 4, 3, 2]) add(f, t, pc, 0, pr); else if (!caps) { add(f, t, pc); if (ROW(f) === (s === 1 ? 6 : 1) && !b[t + dir]) add(f, t + dir, pc, 4); } }
+          for (const dc of [-1, 1]) {
+            if (COL(f) + dc < 0 || COL(f) + dc > 7) continue; const x = t + dc;
+            if (b[x] && (b[x] > 0) !== (s > 0)) { if (prom) for (const pr of [5, 4, 3, 2]) add(f, x, pc, 0, pr); else add(f, x, pc); }
+            else if (x === this.ep) add(f, x, pc, 1, 0, -s);
+          }
+        } else if (a === 2 || a === 6) {
+          for (const t of (a === 2 ? KN : KG)[f]) { const p = b[t]; if (!p) { if (!caps) add(f, t, pc); } else if ((p > 0) !== (s > 0)) add(f, t, pc); }
+          if (a === 6 && !caps) {
+            const o = -s;
+            if (s === 1 && f === 60) {
+              if (this.castle & 1 && !b[61] && !b[62] && b[63] === 4 && !this.attacked(60, o) && !this.attacked(61, o) && !this.attacked(62, o)) add(60, 62, pc, 2);
+              if (this.castle & 2 && !b[59] && !b[58] && !b[57] && b[56] === 4 && !this.attacked(60, o) && !this.attacked(59, o) && !this.attacked(58, o)) add(60, 58, pc, 2);
+            } else if (s === -1 && f === 4) {
+              if (this.castle & 4 && !b[5] && !b[6] && b[7] === -4 && !this.attacked(4, o) && !this.attacked(5, o) && !this.attacked(6, o)) add(4, 6, pc, 2);
+              if (this.castle & 8 && !b[3] && !b[2] && !b[1] && b[0] === -4 && !this.attacked(4, o) && !this.attacked(3, o) && !this.attacked(2, o)) add(4, 2, pc, 2);
+            }
+          }
+        } else {
+          for (let d = a === 3 ? 4 : 0, e = a === 4 ? 4 : 8; d < e; d++) for (const t of RAYS[f][d]) {
+            const p = b[t]; if (!p) { if (!caps) add(f, t, pc); continue; } if ((p > 0) !== (s > 0)) add(f, t, pc); break;
+          }
+        }
+      }
+      return out;
+    }
+    legal() { return this.gen(false).filter((m) => { this.make(m); const bad = this.illegal(); this.unmake(m); return !bad; }); }
+    make(m) {
+      const b = this.b, s = this.side; this.st.push([this.castle, this.ep, this.half]);
+      b[m.f] = 0; if (m.fl & 1) b[m.t + (s === 1 ? 8 : -8)] = 0; b[m.t] = m.pr ? m.pr * s : m.pc;
+      if (m.fl & 2) { if (m.t === 62) { b[63] = 0; b[61] = 4; } else if (m.t === 58) { b[56] = 0; b[59] = 4; } else if (m.t === 6) { b[7] = 0; b[5] = -4; } else { b[0] = 0; b[3] = -4; } }
+      if (m.pc === 6) this.k[0] = m.t; else if (m.pc === -6) this.k[1] = m.t;
+      this.castle &= CR[m.f] & CR[m.t]; this.ep = m.fl & 4 ? (m.f + m.t) >> 1 : -1;
+      this.half = m.pc === 1 || m.pc === -1 || m.cap ? 0 : this.half + 1; if (s === -1) this.full++; this.side = -s;
+    }
+    unmake(m) {
+      const b = this.b, s = -this.side; this.side = s; [this.castle, this.ep, this.half] = this.st.pop(); if (s === -1) this.full--;
+      b[m.f] = m.pc; if (m.fl & 1) { b[m.t] = 0; b[m.t + (s === 1 ? 8 : -8)] = m.cap; } else b[m.t] = m.cap;
+      if (m.fl & 2) { if (m.t === 62) { b[61] = 0; b[63] = 4; } else if (m.t === 58) { b[59] = 0; b[56] = 4; } else if (m.t === 6) { b[5] = 0; b[7] = -4; } else { b[3] = 0; b[0] = -4; } }
+      if (m.pc === 6) this.k[0] = m.f; else if (m.pc === -6) this.k[1] = m.f;
+    }
+    eval() {   // material + square tables, from the side to move's point of view
+      const b = this.b; let sc = 0, mat = 0, kw = 0, kb = 0;
+      for (let s = 0; s < 64; s++) {
+        const p = b[s]; if (!p) continue; const a = p > 0 ? p : -p, i = p > 0 ? s : s ^ 56;
+        if (a === 6) { if (p > 0) kw = i; else kb = i; continue; }
+        if (a > 1) mat += VAL[a]; sc += (p > 0 ? 1 : -1) * (VAL[a] + PST[a][i]);
+      }
+      const K = mat <= 2600 ? KEND : PST[6]; sc += K[kw] - K[kb];
+      return sc * this.side;
+    }
+  }
+  const NAMES = "abcdefgh", sqName = (s) => NAMES[COL(s)] + (8 - ROW(s));
+  function san(p, m, legal) {
+    let out;
+    if (m.fl & 2) out = COL(m.t) === 6 ? "O-O" : "O-O-O";
+    else {
+      const a = Math.abs(m.pc), cap = m.cap || m.fl & 1; out = a === 1 ? (cap ? NAMES[COL(m.f)] : "") : " NBRQK"[a - 1];
+      if (a > 1) {
+        const oth = legal.filter((x) => x.pc === m.pc && x.t === m.t && x.f !== m.f);
+        if (oth.length) out += oth.every((x) => COL(x.f) !== COL(m.f)) ? NAMES[COL(m.f)] : oth.every((x) => ROW(x.f) !== ROW(m.f)) ? 8 - ROW(m.f) : sqName(m.f);
+      }
+      out += (cap ? "x" : "") + sqName(m.t) + (m.pr ? "=" + " NBRQ"[m.pr - 1] : "");
+    }
+    p.make(m); if (p.inCheck()) out += p.legal().length ? "+" : "#"; p.unmake(m);
+    return out;
+  }
+  // Levels: 1 looks one move ahead and picks loosely, 2 looks two moves ahead and finishes the captures, 3 thinks for
+  // up to ~1.8 s (usually 4–5 moves deep on the Pi).
+  const LEVELS = [null, { d: 1, q: false, noise: 150 }, { d: 2, q: true, noise: 30 }, { d: 6, q: true, noise: 0, ms: 1800 }];
+  function search(p, level) {
+    const cfg = LEVELS[level] || LEVELS[2], MATE = 100000, t0 = performance.now(); let nodes = 0, stop = false;
+    const score = (m) => (m.cap ? 10 * VAL[Math.abs(m.cap) || 1] - VAL[Math.abs(m.pc)] / 10 + 1000 : 0) + (m.pr ? 800 * (m.pr === 5) : 0);
+    const order = (ms) => ms.sort((a, b) => score(b) - score(a));
+    const tick = () => { if ((++nodes & 1023) === 0 && cfg.ms && performance.now() - t0 > cfg.ms) stop = true; return stop; };
+    function q(alpha, beta, depth) {
+      if (tick()) return 0; const sp = p.eval(); if (sp >= beta || depth > 8) return sp; if (sp > alpha) alpha = sp;
+      for (const m of order(p.gen(true))) { p.make(m); if (p.illegal()) { p.unmake(m); continue; } const s = -q(-beta, -alpha, depth + 1); p.unmake(m); if (stop) return 0; if (s >= beta) return s; if (s > alpha) alpha = s; }
+      return alpha;
+    }
+    function nega(depth, alpha, beta, ply) {
+      const chk = p.inCheck(); if (chk && ply < 10) depth++;
+      if (depth <= 0) return cfg.q ? q(alpha, beta, 0) : p.eval();
+      if (tick()) return 0; let best = -Infinity, n = 0;
+      for (const m of order(p.gen(false))) {
+        p.make(m); if (p.illegal()) { p.unmake(m); continue; } n++;
+        const s = -nega(depth - 1, -beta, -alpha, ply + 1); p.unmake(m); if (stop) return 0;
+        if (s > best) best = s; if (s > alpha) alpha = s; if (alpha >= beta) break;
+      }
+      return n ? best : chk ? -MATE + ply : 0;
+    }
+    let root = order(p.legal()); if (!root.length) return null; if (root.length === 1) return root[0];
+    let best = root[0], scores = new Map();
+    for (let d = 1; d <= cfg.d; d++) {
+      const sc = new Map(); let alpha = -Infinity;
+      for (const m of root) {
+        p.make(m); const s = -nega(d - 1, -Infinity, cfg.noise ? Infinity : -alpha, 1); p.unmake(m);
+        if (stop) break; sc.set(m, s); if (s > alpha) alpha = s;
+      }
+      if (stop && sc.size < root.length) { if (sc.size) { const top = [...sc].sort((a, b) => b[1] - a[1])[0]; if (top[1] > (scores.get(best) ?? -Infinity)) best = top[0]; } break; }
+      scores = sc; root = [...root].sort((a, b) => sc.get(b) - sc.get(a)); best = root[0];
+      if (sc.get(best) > MATE - 100) break;   // found a mate
+    }
+    if (cfg.noise) { let top = -Infinity; for (const m of root) { const v = (scores.get(m) ?? -Infinity) + Math.random() * cfg.noise; if (v > top) { top = v; best = m; } } }
+    return best;
+  }
+  return { Pos, START, san, search, sqName };
+}
+const CH = chessCore();
+const CH_GLYPH = ["", "♟", "♞", "♝", "♜", "♛", "♚"].map((g) => g && g + "\uFE0E");
+const CH_LEVEL = ["", "Easy", "Medium", "Hard"];
+class Chess {
+  constructor(card) {
+    this.card = card; const s = store.get("chess", null);
+    if (s?.hist?.length) Object.assign(this, s); else { this.lvl = 1; this.two = false; this.reset(); }
+    this.pos = new CH.Pos(this.hist[this.hist.length - 1]); this.legal = this.pos.legal(); this.sel = -1; this.token = 0;
+  }
+  reset() { Object.assign(this, { hist: [CH.START], sans: [], mv: [], over: null, hsDone: false }); }
+  save() { const { lvl, two, hist, sans, mv, over, hsDone } = this; store.set("chess", { lvl, two, hist, sans, mv, over, hsDone }); }
+  destroy() { this._gone = true; this.token++; clearTimeout(this._t); this.worker?.terminate(); }
+  acts() { return [1, 2, 3].map((n) => ({ id: "l" + n, label: CH_LEVEL[n], on: !this.two && this.lvl === n })).concat([{ id: "two", label: "2 players", on: this.two }, { id: "undo", label: "Undo" }, { id: "new", label: "New game" }]); }
+  boards() { const b = "chess-" + this.lvl; return [b, ...["chess-1", "chess-2", "chess-3"].filter((x) => x !== b)]; }
+  act(id) {
+    if (id === "undo") return this.undo();
+    if (id[0] === "l") { this.two = false; this.lvl = +id[1]; } else if (id === "two") this.two = true;
+    this.newGame(); this.card.acts();
+  }
+  newGame() { this.token++; this.reset(); this.pos = new CH.Pos(); this.legal = this.pos.legal(); this.sel = -1; this.thinking = false; this.save(); this.draw(); }
+  wallTurn() { return !this.two && this.pos.side === -1; }
+  undo() {
+    if (this.hist.length < 2) return;
+    this.token++; this.thinking = false;
+    let n = 1; if (!this.two && this.pos.side === 1 && this.hist.length > 2) n = 2;   // take back the wall's reply and your move
+    this.hist.length -= n; this.sans.length -= n; this.mv.length -= n; this.over = null;
+    this.pos = new CH.Pos(this.hist[this.hist.length - 1]); this.legal = this.pos.legal(); this.sel = -1; this.save(); this.render();
+  }
+  draw() {
+    this.card.stage(`<div class="chw"><div class="chb"></div></div><div class="side gside chside"></div>`);
+    this.render(); if (this.wallTurn() && !this.over) this.think();
+  }
+  render() {
+    const root = this.card.root, bd = root.querySelector(".chb"); if (!bd) return;
+    const p = this.pos, last = this.mv[this.mv.length - 1], chk = p.inCheck() ? p.kingSq(p.side) : -1;
+    const tg = new Map(); if (this.sel >= 0) for (const m of this.legal) if (m.f === this.sel) tg.set(m.t, m.cap || m.fl & 1);
+    let h = "";
+    for (let s = 0; s < 64; s++) {
+      const pc = p.b[s], r = s >> 3, c = s & 7, cls = ["sq", (r + c) % 2 ? "d" : "l"];
+      if (last && (s === last[0] || s === last[1])) cls.push("last"); if (s === this.sel) cls.push("sel"); if (s === chk) cls.push("chk");
+      if (tg.has(s)) cls.push(tg.get(s) ? "tgc" : "tg");
+      h += `<div class="${cls.join(" ")}" data-sq="${s}">${c === 0 ? `<i class="crd r">${8 - r}</i>` : ""}${r === 7 ? `<i class="crd f">${"abcdefgh"[c]}</i>` : ""}${pc ? `<span class="pc ${pc > 0 ? "cw" : "cb"}">${CH_GLYPH[Math.abs(pc)]}</span>` : ""}</div>`;
+    }
+    bd.innerHTML = h + (this.promo ? `<div class="chpromo">${[5, 4, 3, 2].map((pr) => `<button data-pr="${pr}"><span class="pc ${p.side > 0 ? "cw" : "cb"}">${CH_GLYPH[pr]}</span></button>`).join("")}</div>` : "");
+    const side = root.querySelector(".chside"); if (side) { side.innerHTML = this.sideHtml(); const ml = side.querySelector(".chmoves"); if (ml) ml.scrollTop = ml.scrollHeight; }
+    this.status();
+  }
+  name(c) { return this.two ? (c > 0 ? "White" : "Black") : c > 0 ? "You · White" : `The wall · ${CH_LEVEL[this.lvl]}`; }
+  sideHtml() {
+    const cnt = (v) => this.pos.b.filter((x) => x === v).length, full = [0, 8, 2, 2, 2, 1];
+    const took = (c) => [5, 4, 3, 2, 1].map((a) => CH_GLYPH[a].repeat(Math.max(0, full[a] - cnt(-c * a)))).join("");   // pieces of the other colour gone
+    const row = (c) => `<div class="prow ${this.pos.side === c && !this.over ? "on" : ""}"><b>${esc(this.name(c))}</b><div class="chtook ${c > 0 ? "cb" : "cw"}">${took(c) || "&nbsp;"}</div></div>`;
+    let ml = ""; for (let i = 0; i < this.sans.length; i += 2) ml += `<div><i>${i / 2 + 1}.</i><span>${this.sans[i]}</span><span>${this.sans[i + 1] || ""}</span></div>`;
+    return `${row(-1)}<div class="chmoves">${ml || `<div class="info">Tap a piece, then where it should go.</div>`}</div>${row(1)}
+      ${this.over ? `<div class="info pnote">${esc(this.over)}</div><button class="pill on" data-chess="again">Play again</button>` : ""}`;
+  }
+  status() {
+    if (this.over) return this.card.msg(this.over);
+    const p = this.pos, chk = p.inCheck() ? " · Check!" : "";
+    this.card.msg(this.thinking ? `The wall is thinking…${chk}` : this.two ? `${p.side > 0 ? "White" : "Black"} to move${chk}` : `Your move${chk}`);
+  }
+  click(e) {
+    const pr = e.target.closest("[data-pr]"); if (pr) { const m = this.promo.find((x) => x.pr === +pr.dataset.pr); this.promo = null; return this.play(m); }
+    if (this.promo) { this.promo = null; this.render(); return; }
+    if (e.target.closest("[data-chess=again]")) return this.newGame();
+    const sq = e.target.closest("[data-sq]"); if (sq) this.tap(+sq.dataset.sq);
+  }
+  tap(s) {
+    if (this.over || this.thinking || this.wallTurn()) return;
+    const p = this.pos, ms = this.legal.filter((m) => m.f === this.sel && m.t === s);
+    if (this.sel >= 0 && ms.length) { if (ms.length > 1) { this.promo = ms; this.render(); } else this.play(ms[0]); return; }
+    this.sel = p.b[s] && (p.b[s] > 0) === (p.side > 0) && s !== this.sel ? s : -1; this.render();
+  }
+  play(m) {
+    const p = this.pos; this.sans.push(CH.san(p, m, this.legal)); this.mv.push([m.f, m.t]);
+    p.make(m); p.st.length = 0; this.hist.push(p.state()); this.legal = p.legal(); this.sel = -1;
+    this.checkEnd(); this.save(); this.render();
+    if (!this.over && this.wallTurn()) this.think();
+  }
+  checkEnd() {
+    const p = this.pos, key = p.key(), win = (c) => (this.two ? `${c > 0 ? "White" : "Black"} wins by checkmate!` : c > 0 ? "🎉 Checkmate, you win!" : "Checkmate: the wall wins");
+    if (!this.legal.length) this.over = p.inCheck() ? win(-p.side) : "Stalemate: it's a draw";
+    else if (p.half >= 100) this.over = "Draw: 50 moves with no capture or pawn move";
+    else if (this.hist.filter((h) => new CH.Pos(h).key() === key).length >= 3) this.over = "Draw: same position three times";
+    else { const rest = Array.from(p.b).filter((x) => x && Math.abs(x) !== 6); if (!rest.length || (rest.length === 1 && [2, 3].includes(Math.abs(rest[0])))) this.over = "Draw: not enough pieces left to checkmate"; }
+    if (this.over && !this.two && !this.hsDone && !this.legal.length && p.inCheck() && p.side === -1) {
+      this.hsDone = true; this.save(); const moves = Math.ceil(this.sans.length / 2);
+      this._t = setTimeout(() => this.card.highScore("chess-" + this.lvl, moves, `vs ${CH_LEVEL[this.lvl]}`, () => this.draw()), 1500);
+    }
+  }
+  think() {
+    const tok = ++this.token, t0 = performance.now(), state = this.pos.state(), lvl = this.lvl; this.thinking = true; this.status();
+    const done = (mv) => {
+      if (tok !== this.token || this._gone) return;
+      const m = mv && this.legal.find((x) => x.f === mv.f && x.t === mv.t && (x.pr || 0) === (mv.pr || 0)); if (!m) { this.thinking = false; return; }
+      this._t = setTimeout(() => { if (tok !== this.token) return; this.thinking = false; this.play(m); }, Math.max(0, 600 - (performance.now() - t0)));
+    };
+    try {
+      if (!this.worker) {
+        const src = `const E=(${chessCore.toString()})();onmessage=(e)=>{const m=E.search(new E.Pos(e.data.s),e.data.lvl);postMessage({tok:e.data.tok,m:m&&{f:m.f,t:m.t,pr:m.pr||0}})};`;
+        this.worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+        this.worker.onmessage = (e) => this._onWorker?.(e.data);
+      }
+      this._onWorker = (d) => d.tok === tok && done(d.m); this.worker.postMessage({ s: state, lvl, tok });
+    } catch (err) {   // no worker: think on the page (the screen pauses for a moment)
+      this._t = setTimeout(() => { const m = CH.search(new CH.Pos(state), lvl); done(m && { f: m.f, t: m.t, pr: m.pr || 0 }); }, 50);
+    }
+  }
+}
+
+const MAKERS = { chess: Chess, pool: Pool, golf: MiniGolf, hang: Hangman, sol: Solitaire, poople: Poople, wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship, globle: Globle };
 
 class WallGames extends HTMLElement {
   setConfig(c) { this._c = c || {}; }
