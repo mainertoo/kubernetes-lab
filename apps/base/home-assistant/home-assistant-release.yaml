@@ -57,7 +57,7 @@ spec:
                 memory: 6Gi
             image:
               repository: homeassistant/home-assistant
-              tag: 2026.12.3
+              tag: 2026.12.4
             env:
               TZ: America/Los_Angeles
 
