@@ -24,6 +24,7 @@ resources:
 
   # PVE host metrics (node exporter on the hosts) + alert: pve-guests not armed
   - pve-hosts.yaml
+  - hermes-ops.yaml
 
   # QNAS RAID state (node-exporter container on the QNAS) + alert: array degraded
   - qnas.yaml

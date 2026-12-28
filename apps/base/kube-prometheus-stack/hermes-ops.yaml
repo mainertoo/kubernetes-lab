@@ -1,0 +1,59 @@
+---
+# Host metrics from hermes-ops (VM 704 on pve-ugreen, 192.168.1.240), the
+# always-on Claude Code / ops VM, and the alerts for it being down or full.
+#
+# The exporter is Ubuntu's prometheus-node-exporter, installed by
+# ansible/fleet/playbooks/hermes_ops_vm.yml, which also opens port 9100 to the
+# K3s node VLAN in the VM's firewall. The job is named `hermes-ops-node`, not
+# `node-exporter`, so the chart's node rules and dashboards (all keyed on
+# job="node-exporter") do not pick the VM up.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: hermes-ops-node
+  namespace: kube-prometheus-stack
+  labels:
+    app.kubernetes.io/name: hermes-ops-node
+spec:
+  jobName: hermes-ops-node
+  scrapeInterval: 60s
+  scrapeTimeout: 20s
+  staticConfigs:
+    - targets: ["192.168.1.240:9100"]
+      labels:
+        instance: hermes-ops
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: hermes-ops
+  namespace: kube-prometheus-stack
+  labels:
+    app: hermes-ops
+spec:
+  groups:
+    - name: hosts.hermes-ops
+      rules:
+        - alert: HermesOpsDown
+          expr: up{job="hermes-ops-node"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "hermes-ops is not answering"
+            description: "Prometheus has not scraped the node exporter on hermes-ops (192.168.1.240:9100) for 15 minutes. The VM is down or unreachable, or `prometheus-node-exporter` is stopped. Every Claude Code session on it is stopped while it is down, and it holds the only Terraform state. Check VM 704 on pve-ugreen (`qm status 704`); its disk is on that host's `local` storage and it does not migrate."
+            runbook_url: "https://wiki.lab.mainertoo.com/infrastructure/hermes-ops"
+
+        - alert: HermesOpsDiskFilling
+          # 80 GB root disk on pve-ugreen's small boot disk; session history,
+          # checkouts and the Terraform state all live on it.
+          expr: |
+            node_filesystem_avail_bytes{job="hermes-ops-node", mountpoint="/"}
+              / node_filesystem_size_bytes{job="hermes-ops-node", mountpoint="/"} < 0.15
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "hermes-ops root disk is {{ $value | humanizePercentage }} free"
+            description: "Less than 15% of the root filesystem on hermes-ops is free. Usual growth: Claude Code session history in `~/.claude/projects`, git worktrees next to `~/kubernetes-lab`, and `.terraform` provider caches. The disk can be grown, but it sits on pve-ugreen's 226 GB boot disk, so clean up first."
+            runbook_url: "https://wiki.lab.mainertoo.com/infrastructure/hermes-ops"
