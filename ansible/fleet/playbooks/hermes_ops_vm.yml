@@ -19,6 +19,9 @@
 #     path, and the skill symlinks point into ~/kubernetes-lab/scripts, so both
 #     carry over unchanged. Do not "fix" the home directory to /home.
 #
+# Also here: prometheus-node-exporter for the cluster's Prometheus, and the hook
+# that reopens Claude sessions after a reboot.
+#
 # NOT done here (secrets and logins never pass through this repo): copying the
 # SOPS age key, kubeconfig, SSH keys and ~/.claude from the Mac; `claude` login;
 # `gh auth login`; `tailscale up`. See the wiki page.
@@ -105,12 +108,21 @@
         validate: sshd -t -f %s
       notify: Reload ssh
 
+    # Host metrics for the cluster's Prometheus (job hermes-ops-node, alerts in
+    # apps/base/kube-prometheus-stack/hermes-ops.yaml). Port 9100 is opened for the
+    # K3s node VLAN only, in nftables.conf.
+    - name: Node exporter
+      ansible.builtin.apt:
+        name: prometheus-node-exporter
+        state: present
+        install_recommends: false
+
     - name: Enable services
       ansible.builtin.systemd:
         name: "{{ item }}"
         enabled: true
         state: started
-      loop: [qemu-guest-agent, nftables]
+      loop: [qemu-guest-agent, nftables, prometheus-node-exporter]
 
     # ── apt repositories: GitHub CLI, Tailscale, Node.js ────────────────
     - name: Keyring directory
@@ -252,6 +264,53 @@
         content: |
           IgnoreUnknown UseKeychain
           Include ~/.ssh/config.mac
+
+    # ── Claude sessions come back after a reboot ────────────────────────
+    # Herdr restores each kept terminal after a reboot, but as a plain shell:
+    # Claude Code does not register a resume command with it. The hook notes
+    # which session is open in which terminal; the ~/.bashrc block reopens it
+    # in the restored shell. Wiki: infrastructure/hermes-ops, "Reboots".
+    - name: Claude hooks directory
+      ansible.builtin.file:
+        path: "{{ ops_home }}/.claude/hooks"
+        state: directory
+        owner: "{{ ops_user }}"
+        group: "{{ ops_user }}"
+        mode: "0755"
+
+    - name: Session marker hook
+      ansible.builtin.copy:
+        src: ../files/hermes-ops/hc-resume-marker.sh
+        dest: "{{ ops_home }}/.claude/hooks/hc-resume-marker.sh"
+        owner: "{{ ops_user }}"
+        group: "{{ ops_user }}"
+        mode: "0755"
+
+    # settings.json is copied from the Mac and edited by Claude Code itself, so
+    # only this one entry is merged in, and only when it is missing.
+    - name: Register the hook as SessionStart in Claude's settings
+      become_user: "{{ ops_user }}"
+      ansible.builtin.shell:
+        cmd: |
+          set -eu
+          f="{{ ops_home }}/.claude/settings.json"
+          [ -s "$f" ] || echo '{}' > "$f"
+          if jq -e '[.hooks.SessionStart[]?.hooks[]?.command] | any(test("hc-resume-marker"))' "$f" >/dev/null; then
+            exit 0
+          fi
+          jq '.hooks.SessionStart = ((.hooks.SessionStart // []) + [{hooks: [{type: "command", command: "$HOME/.claude/hooks/hc-resume-marker.sh"}]}])' "$f" > "$f.new"
+          mv "$f.new" "$f"
+          echo changed
+        executable: /bin/bash
+      register: hook_settings
+      changed_when: "'changed' in hook_settings.stdout"
+
+    - name: Reopen the session in a restored shell
+      ansible.builtin.blockinfile:
+        path: "{{ ops_home }}/.bashrc"
+        insertafter: EOF
+        marker: "# {mark} claude-hc-resume (ansible/fleet/playbooks/hermes_ops_vm.yml)"
+        block: "{{ lookup('ansible.builtin.file', '../files/hermes-ops/claude-hc-resume.bashrc') }}"
 
   handlers:
     - name: Reload nftables
