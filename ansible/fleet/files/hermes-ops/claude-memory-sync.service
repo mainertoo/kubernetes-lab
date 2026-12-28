@@ -1,0 +1,6 @@
+[Unit]
+Description=Sync Claude Code memory between hermes-ops and the Mac
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/claude-memory-sync
