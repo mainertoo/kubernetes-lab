@@ -16,14 +16,14 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const SWATCH = [["Warm", [255, 170, 90]], ["White", [255, 244, 229]], ["Red", [255, 50, 40]], ["Pink", [255, 70, 170]], ["Purple", [150, 70, 255]], ["Blue", [50, 110, 255]], ["Green", [60, 220, 100]]];
 
 class HouseMapCard extends HTMLElement {
-  setConfig(c) { this._c = { base: "/api/house_map/", idle_reset: 90, ...c }; this._img = {}; this._floor = 0; this._ang = 0; this._hold = {}; this._dimHold = {}; }
+  setConfig(c) { this._c = { base: "/api/house_map/", idle_reset: 90, ...c }; this._img = {}; this._dec = {}; this._warm = new Set(); this._floor = 0; this._ang = 0; this._hold = {}; this._dimHold = {}; }
   getCardSize() { return 12; }
   set hass(h) { const first = !this._h; this._h = h; if (first) this._load(); else this._sync(); }
   // HA keeps a view's cards when the wall goes to another page and re-attaches them on the way back. disconnectedCallback
   // frees the pictures and stops syncing (_drawn = null), so a re-attached card must redraw its floor, or the map, the
   // "N on" count and an open panel stay frozen at the moment it left.
   connectedCallback() { this._tick = setInterval(() => this._clock(), 5000); if (this._m && this.$) this._setFloor(this._floor); else if (this._h && !this._m && this.shadowRoot) this._load(); }
-  disconnectedCallback() { clearInterval(this._tick); clearTimeout(this._idle); clearTimeout(this._retry); Object.values(this._img).forEach((u) => URL.revokeObjectURL(u)); this._img = {}; if (this._m) { this._drawn = null; } }
+  disconnectedCallback() { clearInterval(this._tick); clearTimeout(this._idle); clearTimeout(this._retry); Object.values(this._img).forEach((u) => URL.revokeObjectURL(u)); this._img = {}; this._dec = {}; this._warm = new Set(); if (this._m) { this._drawn = null; } }
 
   async _get(p) { const r = await this._h.fetchWithAuth(this._c.base + p); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r; }
   async _url(p) { return (this._img[p] ??= URL.createObjectURL(await (await this._get(p)).blob())); }
@@ -147,8 +147,13 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
   get F() { return this._m.floors[this._floor]; }
   get V() { const v = this.F._v, n = v.length; return v[((this._ang % n) + n) % n]; }
   async _setFloor(i) { this._floor = i; this._ang = 0; this._close(); await this._draw(); this._preload(); }
-  async _preload() {   // the other views' pictures, one at a time, so turning doesn't wait on the network
-    const f = this.F; for (const v of f._v) { if (f !== this.F) return; try { await this._url(v.base); } catch { /* fetched again when shown */ } }
+  async _pre(p) {   // fetched and decoded ahead, and kept decoded (the Pi has memory to spare; decoding while turning is what stutters)
+    if (this._dec[p]) return; const i = new Image(); i.src = await this._url(p);
+    try { await i.decode(); } catch { return; } this._dec[p] = i;
+  }
+  async _preload() {   // every view of this floor, one at a time, then the glows of the lights that are on
+    const f = this.F; for (const v of f._v) { if (f !== this.F) return; try { await this._pre(v.base); } catch { /* fetched again when shown */ } }
+    for (const e of Object.keys(f.layers).filter((x) => this._on(x))) { this._warm.add(e); for (const v of f._v) { if (f !== this.F) return; if (v.layers[e]) try { await this._pre(v.layers[e]); } catch { /* later */ } } }
   }
   _snapBack() {   // back to the first view, one step at a time the short way round
     clearInterval(this._snap); const n = this.F?._v?.length || 1, m = ((this._ang % n) + n) % n;
@@ -163,13 +168,17 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     const f = this.V, tok = (this._tok = {});
     const base = this._img[f.base] || await this._url(f.base); if (tok !== this._tok) return;
     const pts = (p) => p.map(([x, y]) => `${x * 1600},${y * 900}`).join(" ");
-    this.$.stage.innerHTML = `<img src="${base}" alt="">` + Object.keys(f.layers).map((e) => `<div class="glow" data-g="${esc(e)}"></div>`).join("") +
+    const box = document.createElement("div");   // built off-screen; swapped in once its picture is decoded, so a turn never shows a blank frame
+    box.innerHTML = `<img src="${base}" alt="">` + Object.keys(f.layers).map((e) => `<div class="glow" data-g="${esc(e)}"></div>`).join("") +
       `<svg viewBox="0 0 1600 900" preserveAspectRatio="none">${Object.entries(f.rooms).map(([k, r]) => `<polygon data-room="${esc(k)}" points="${pts(r.poly)}"/>`).join("")}</svg><svg id="ops" viewBox="0 0 1600 900" preserveAspectRatio="none">${Object.entries(f.openings || {}).map(([e, o], i) => {
         const P = (q) => `M${pts(q)}Z`, solid = o.kind === "hinge" || o.kind === "garage";
         return `<svg data-op="${esc(e)}" class="na"><clipPath id="cp${i}"><path d="${P(o.hole)}"/></clipPath><g class="c">${o.kind === "hinge" ? `<path d="${P(o.hole)}"/>` : ""}</g><g class="n"><path d="${P(o.hole)}"/></g>` +
           `<g class="o"><path class="hole" d="${P(o.hole)}"/><path class="leaf ${solid ? "solid" : ""}" ${o.near ? `clip-path="url(#cp${i})"` : ""} d="${P(o.leaf)}"/></g></svg>`;
       }).join("")}</svg>` +
       Object.entries(f.rooms).map(([k, r]) => `<button class="pill ${r.small ? "mini" : ""}" data-room="${esc(k)}" aria-label="${esc(r.name)}" style="left:${(r.label || r.anchor)[0] * 100}%;top:${(r.label || r.anchor)[1] * 100}%"></button>`).join("");
+    try { await box.querySelector("img").decode(); } catch { /* show it anyway */ }
+    if (tok !== this._tok) return;
+    this.$.stage.replaceChildren(...box.childNodes);
     this._drawn = {}; this._fit(); this._sync();
   }
   _fit() {
@@ -199,8 +208,12 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--hot);touch-
     for (const [e, file] of Object.entries(f.layers)) {
       const el = this.$.stage.querySelector(`[data-g="${e}"]`), on = this._on(e); if (!el) continue;
       const b = this._s(e)?.attributes.brightness, key = on ? `${b}|${this._rgb(e)}` : "off"; if (this._drawn[e] === key) continue; this._drawn[e] = key;
-      if (on && !el.style.backgroundImage && this._img[file]) el.style.backgroundImage = `url(${this._img[file]})`;
-      if (on && !el.style.backgroundImage) this._url(file).then((u) => (el.style.backgroundImage = `url(${u})`)).catch(() => {});
+      if (on && !this._warm.has(e)) { this._warm.add(e); for (const v of this.F._v) if (v.layers[e]) this._pre(v.layers[e]).catch(() => {}); }   // this light at every angle
+      if (on && !el.style.backgroundImage) {
+        // the glow's colour multiplies its picture: without the picture it would be a solid sheet of colour, so stay hidden until it's here
+        if (this._img[file]) el.style.backgroundImage = `url(${this._img[file]})`;
+        else { this._drawn[e] = null; el.style.opacity = 0; this._url(file).then(() => this._sync()).catch(() => {}); continue; }
+      }
       if (on) el.style.backgroundColor = `rgb(${this._rgb(e)})`;
       el.style.opacity = on ? (b == null ? 1 : 0.25 + 0.75 * (b / 255)) : 0;
     }
