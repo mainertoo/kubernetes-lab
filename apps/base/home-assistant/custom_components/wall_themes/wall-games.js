@@ -2394,26 +2394,29 @@ class Chess {
   constructor(card) {
     this.card = card; const s = store.get("chess", null);
     if (s?.hist?.length) Object.assign(this, s); else { this.lvl = 1; this.two = false; this.reset(); }
-    this.pos = new CH.Pos(this.hist[this.hist.length - 1]); this.legal = this.pos.legal(); this.sel = -1; this.token = 0;
+    this.you ??= 1; this.pos = new CH.Pos(this.hist[this.hist.length - 1]); this.legal = this.pos.legal(); this.sel = -1; this.token = 0;
   }
   reset() { Object.assign(this, { hist: [CH.START], sans: [], mv: [], over: null, hsDone: false }); }
-  save() { const { lvl, two, hist, sans, mv, over, hsDone } = this; store.set("chess", { lvl, two, hist, sans, mv, over, hsDone }); }
+  save() { const { lvl, two, you, hist, sans, mv, over, hsDone } = this; store.set("chess", { lvl, two, you, hist, sans, mv, over, hsDone }); }
   destroy() { this._gone = true; this.token++; clearTimeout(this._t); this.worker?.terminate(); }
-  acts() { return [1, 2, 3].map((n) => ({ id: "l" + n, label: CH_LEVEL[n], on: !this.two && this.lvl === n })).concat([{ id: "two", label: "2 players", on: this.two }, { id: "undo", label: "Undo" }, { id: "new", label: "New game" }]); }
+  acts() { return [1, 2, 3].map((n) => ({ id: "l" + n, label: CH_LEVEL[n], on: !this.two && this.lvl === n })).concat(this.two ? [] : [{ id: "side", label: this.you > 0 ? "You: White" : "You: Black" }], [{ id: "two", label: "2 players", on: this.two }, { id: "undo", label: "Undo" }, { id: "new", label: "New game" }]); }
   boards() { const b = "chess-" + this.lvl; return [b, ...["chess-1", "chess-2", "chess-3"].filter((x) => x !== b)]; }
   act(id) {
     if (id === "undo") return this.undo();
-    if (id[0] === "l") { this.two = false; this.lvl = +id[1]; } else if (id === "two") this.two = true;
+    if (id[0] === "l") { this.two = false; this.lvl = +id[1]; } else if (id === "two") this.two = true; else if (id === "side") this.you = -this.you;
     this.newGame(); this.card.acts();
   }
   newGame() { this.token++; this.reset(); this.pos = new CH.Pos(); this.legal = this.pos.legal(); this.sel = -1; this.thinking = false; this.save(); this.draw(); }
-  wallTurn() { return !this.two && this.pos.side === -1; }
+  wallTurn() { return !this.two && this.pos.side === -this.you; }
+  flip() { return !this.two && this.you < 0; }   // playing black: black at the bottom
   undo() {
     if (this.hist.length < 2) return;
     this.token++; this.thinking = false;
-    let n = 1; if (!this.two && this.pos.side === 1 && this.hist.length > 2) n = 2;   // take back the wall's reply and your move
+    const n = !this.two && this.pos.side === this.you ? 2 : 1;   // take back the wall's reply and your move
+    if (this.hist.length - n < 1) return;
     this.hist.length -= n; this.sans.length -= n; this.mv.length -= n; this.over = null;
     this.pos = new CH.Pos(this.hist[this.hist.length - 1]); this.legal = this.pos.legal(); this.sel = -1; this.save(); this.render();
+    if (this.wallTurn()) this.think();
   }
   draw() {
     this.card.stage(`<div class="chw"><div class="chb"></div></div><div class="side gside chside"></div>`);
@@ -2424,23 +2427,25 @@ class Chess {
     const p = this.pos, last = this.mv[this.mv.length - 1], chk = p.inCheck() ? p.kingSq(p.side) : -1;
     const tg = new Map(); if (this.sel >= 0) for (const m of this.legal) if (m.f === this.sel) tg.set(m.t, m.cap || m.fl & 1);
     let h = "";
-    for (let s = 0; s < 64; s++) {
-      const pc = p.b[s], r = s >> 3, c = s & 7, cls = ["sq", (r + c) % 2 ? "d" : "l"];
+    const fl = this.flip();
+    for (let d = 0; d < 64; d++) {
+      const s = fl ? 63 - d : d, pc = p.b[s], r = s >> 3, c = s & 7, dr = d >> 3, dc = d & 7, cls = ["sq", (r + c) % 2 ? "d" : "l"];
       if (last && (s === last[0] || s === last[1])) cls.push("last"); if (s === this.sel) cls.push("sel"); if (s === chk) cls.push("chk");
       if (tg.has(s)) cls.push(tg.get(s) ? "tgc" : "tg");
-      h += `<div class="${cls.join(" ")}" data-sq="${s}">${c === 0 ? `<i class="crd r">${8 - r}</i>` : ""}${r === 7 ? `<i class="crd f">${"abcdefgh"[c]}</i>` : ""}${pc ? `<span class="pc ${pc > 0 ? "cw" : "cb"}">${CH_GLYPH[Math.abs(pc)]}</span>` : ""}</div>`;
+      h += `<div class="${cls.join(" ")}" data-sq="${s}">${dc === 0 ? `<i class="crd r">${8 - r}</i>` : ""}${dr === 7 ? `<i class="crd f">${"abcdefgh"[c]}</i>` : ""}${pc ? `<span class="pc ${pc > 0 ? "cw" : "cb"}">${CH_GLYPH[Math.abs(pc)]}</span>` : ""}</div>`;
     }
     bd.innerHTML = h + (this.promo ? `<div class="chpromo">${[5, 4, 3, 2].map((pr) => `<button data-pr="${pr}"><span class="pc ${p.side > 0 ? "cw" : "cb"}">${CH_GLYPH[pr]}</span></button>`).join("")}</div>` : "");
     const side = root.querySelector(".chside"); if (side) { side.innerHTML = this.sideHtml(); const ml = side.querySelector(".chmoves"); if (ml) ml.scrollTop = ml.scrollHeight; }
     this.status();
   }
-  name(c) { return this.two ? (c > 0 ? "White" : "Black") : c > 0 ? "You · White" : `The wall · ${CH_LEVEL[this.lvl]}`; }
+  name(c) { const col = c > 0 ? "White" : "Black"; return this.two ? col : c === this.you ? `You · ${col}` : `The wall · ${CH_LEVEL[this.lvl]}`; }
   sideHtml() {
     const cnt = (v) => this.pos.b.filter((x) => x === v).length, full = [0, 8, 2, 2, 2, 1];
     const took = (c) => [5, 4, 3, 2, 1].map((a) => CH_GLYPH[a].repeat(Math.max(0, full[a] - cnt(-c * a)))).join("");   // pieces of the other colour gone
     const row = (c) => `<div class="prow ${this.pos.side === c && !this.over ? "on" : ""}"><b>${esc(this.name(c))}</b><div class="chtook ${c > 0 ? "cb" : "cw"}">${took(c) || "&nbsp;"}</div></div>`;
     let ml = ""; for (let i = 0; i < this.sans.length; i += 2) ml += `<div><i>${i / 2 + 1}.</i><span>${this.sans[i]}</span><span>${this.sans[i + 1] || ""}</span></div>`;
-    return `${row(-1)}<div class="chmoves">${ml || `<div class="info">Tap a piece, then where it should go.</div>`}</div>${row(1)}
+    const top = this.flip() ? 1 : -1;
+    return `${row(top)}<div class="chmoves">${ml || `<div class="info">Tap a piece, then where it should go.</div>`}</div>${row(-top)}
       ${this.over ? `<div class="info pnote">${esc(this.over)}</div><button class="pill on" data-chess="again">Play again</button>` : ""}`;
   }
   status() {
@@ -2467,12 +2472,12 @@ class Chess {
     if (!this.over && this.wallTurn()) this.think();
   }
   checkEnd() {
-    const p = this.pos, key = p.key(), win = (c) => (this.two ? `${c > 0 ? "White" : "Black"} wins by checkmate!` : c > 0 ? "🎉 Checkmate, you win!" : "Checkmate: the wall wins");
+    const p = this.pos, key = p.key(), win = (c) => (this.two ? `${c > 0 ? "White" : "Black"} wins by checkmate!` : c === this.you ? "🎉 Checkmate, you win!" : "Checkmate: the wall wins");
     if (!this.legal.length) this.over = p.inCheck() ? win(-p.side) : "Stalemate: it's a draw";
     else if (p.half >= 100) this.over = "Draw: 50 moves with no capture or pawn move";
     else if (this.hist.filter((h) => new CH.Pos(h).key() === key).length >= 3) this.over = "Draw: same position three times";
     else { const rest = Array.from(p.b).filter((x) => x && Math.abs(x) !== 6); if (!rest.length || (rest.length === 1 && [2, 3].includes(Math.abs(rest[0])))) this.over = "Draw: not enough pieces left to checkmate"; }
-    if (this.over && !this.two && !this.hsDone && !this.legal.length && p.inCheck() && p.side === -1) {
+    if (this.over && !this.two && !this.hsDone && !this.legal.length && p.inCheck() && p.side === -this.you) {
       this.hsDone = true; this.save(); const moves = Math.ceil(this.sans.length / 2);
       this._t = setTimeout(() => this.card.highScore("chess-" + this.lvl, moves, `vs ${CH_LEVEL[this.lvl]}`, () => this.draw()), 1500);
     }
