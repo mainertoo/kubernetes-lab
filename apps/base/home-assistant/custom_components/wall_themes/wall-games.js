@@ -2735,7 +2735,7 @@ function cribScore(hand, st, crib) {
   for (let r = 1; r <= 13; r++) if (h[r] >= 2) items.push([h[r] === 2 ? `Pair of ${RANKS[r]}s` : h[r] === 3 ? `Three ${RANKS[r]}s` : `Four ${RANKS[r]}s`, [0, 0, 2, 6, 12][h[r]]]);
   for (let r = 1; r <= 13;) { if (!h[r]) { r++; continue; } let e = r, mult = 1; while (e <= 13 && h[e]) { mult *= h[e]; e++; } const L = e - r; if (L >= 3) items.push([mult === 1 ? `Run of ${L}` : `${mult} runs of ${L}`, L * mult]); r = e; }
   if (hand.length === 4 && hand.every((c) => c.s === hand[0].s)) { if (st && st.s === hand[0].s) items.push(["Flush of 5", 5]); else if (!crib) items.push(["Flush", 4]); }
-  if (st && hand.some((c) => c.r === 11 && c.s === st.s)) items.push(["Nobs (jack of the starter's suit)", 1]);
+  if (st && hand.some((c) => c.r === 11 && c.s === st.s)) items.push(["Nobs (jack of the cut card's suit)", 1]);
   return { total: items.reduce((a, x) => a + x[1], 0), items };
 }
 function pegPoints(seq, count) {
@@ -2808,13 +2808,13 @@ class Cribbage {
   }
   cut() {
     this.starter = this.deck[Math.floor(Math.random() * this.deck.length)]; this.phase = "play"; this.turn = 1 - this.dealer;
-    this.note(`Starter: ${cribName(this.starter)}`); if (this.starter.r === 11) this.peg(this.dealer, 2, "His heels (a jack turned up)");
+    this.note(`Cut: ${cribName(this.starter)}`); if (this.starter.r === 11) this.peg(this.dealer, 2, "His heels (a jack turned up)");
   }
   resetCount() { this.old = this.seq; this.count = 0; this.seq = []; this.said = [false, false]; }
   step() {
     clearTimeout(this._t); if (this.over || this.phase !== "play") return this.render();
     if (!this.hands[0].length && !this.hands[1].length) {
-      if (this.count > 0 && this.count < 31) this.peg(this.lastP, 1, "Last card");
+      if (this.count > 0 && this.count < 31) this.peg(this.lastP, 1, `Last card (${this.count})`);
       if (!this.over) { this.phase = "show"; this.shown = -1; this.reveal = null; this.nextShow(); }
       this.save(); return this.render();
     }
@@ -2824,14 +2824,15 @@ class Cribbage {
       else { this.save(); this.render(); }
       return;
     }
-    if (this.canPlay(1 - p)) { if (this.hands[p].length && !this.said[p]) { this.said[p] = true; this.note(`${this.name(p)}: Go`); } this.turn = 1 - p; return this.step(); }
-    if (this.count > 0 && this.count < 31) this.peg(this.lastP, 1, "Go");
+    if (this.canPlay(1 - p)) { if (this.hands[p].length && !this.said[p]) { this.said[p] = true; this.note(`${this.name(p)}: Go (nothing fits on ${this.count})`); } this.turn = 1 - p; return this.step(); }
+    if (this.count > 0 && this.count < 31) this.peg(this.lastP, 1, `Go: neither can play on ${this.count}`);
     this.resetCount(); this.turn = 1 - this.lastP; this.step();
   }
   playCard(p, i) {
     if (this._gone || i < 0) return;
     const c = this.hands[p].splice(i, 1)[0]; this.count += cribVal(c); this.seq.push(c); this.old = []; this.lastP = p;
-    for (const [l, n] of pegPoints(this.seq, this.count)) this.peg(p, n, `${l} (${this.count})`);
+    this.note(`${this.name(p)} ${this.two || p ? "plays" : "play"} ${cribName(c)} · count ${this.count}`);
+    for (const [l, n] of pegPoints(this.seq, this.count)) this.peg(p, n, l);
     if (this.over) { this.save(); return this.finish(); }
     if (this.count === 31) this.resetCount();
     this.turn = 1 - p; this.reveal = this.two ? this.reveal : null; this.step();
@@ -2885,7 +2886,7 @@ class Cribbage {
         <div class="crsc">${sc.items.map(([l, n]) => `<div><span>${esc(l)}</span><b>${n}</b></div>`).join("") || `<div><span>Nineteen (nothing)</span><b>0</b></div>`}<div class="tot"><span>Total</span><b>${sc.total}</b></div></div></div>`;
     } else {
       const pile = this.seq.length ? this.seq : this.old;
-      mid = `<div class="crmid"><div class="crdeck"><div class="crlbl">Starter</div>${this.starter ? this.cardEl(this.starter, "", "st") : `<div class="scd dn crc"></div>`}</div>
+      mid = `<div class="crmid"><div class="crdeck"><div class="crlbl">Cut</div>${this.starter ? this.cardEl(this.starter, "", "st") : `<div class="scd dn crc"></div>`}</div>
         <div class="crpile"><div class="crlbl">${this.phase === "play" ? "The play" : "&nbsp;"}</div><div class="crrow pile ${this.seq.length ? "" : "old"}">${pile.map((c) => this.cardEl(c)).join("")}</div><div class="crcount">${this.phase === "play" ? this.count : ""}</div></div>
         <div class="crdeck"><div class="crlbl">Crib · ${esc(this.whose(this.dealer))}</div>${this.crib.length ? `<div class="scd dn crc"></div><small>${this.crib.length} cards</small>` : `<div class="crslot"></div>`}</div></div>`;
     }
@@ -2905,7 +2906,7 @@ class Cribbage {
     if (this.over) btn = `<button class="pill on" data-cr="again">Play again</button>`;
     else if (this.phase === "discard" && !hidden) btn = `<button class="pill ${this.sel.length === 2 ? "on" : ""}" data-cr="crib" ${this.sel.length === 2 ? "" : "disabled"}>Put 2 in ${esc(this.whose(this.dealer) === "yours" ? "your" : this.whose(this.dealer))} crib</button>`;
     else if (this.phase === "show") btn = `<button class="pill on" data-cr="next">${this.shown < 2 ? "Next count" : "Next hand"}</button>`;
-    return `${track(0)}${track(1)}${btn}<div class="crlog">${this.log.slice(0, 12).map((l) => `<div>${esc(l)}</div>`).join("")}</div>`;
+    return `${track(0)}${track(1)}${btn}<div class="crlog">${this.log.slice(0, 16).map((l) => `<div>${esc(l)}</div>`).join("")}</div>`;
   }
   status(me, hidden) {
     if (this.over) return this.card.msg(this.over);
