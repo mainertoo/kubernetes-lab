@@ -233,7 +233,7 @@
         mode: "0700"
       loop: [.ssh, .kube, .config, .config/sops, .config/sops/age, .claude]
 
-    # Same three exports as the Mac's ~/.zshrc. In /etc/profile.d for login
+    # Same exports as the Mac's ~/.zshrc. In /etc/profile.d for login
     # shells and at the top of ~/.bashrc (before its "not interactive" return)
     # so non-interactive shells started by Claude Code and hc see them too.
     - name: Environment (login shells)
@@ -243,7 +243,6 @@
         content: |
           export KUBECONFIG="$HOME/.kube/config"
           export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
-          export OLLAMA_HOST=100.105.173.8:11434
           case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 
     - name: Environment (every bash)
