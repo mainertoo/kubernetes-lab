@@ -39,6 +39,7 @@ const BOARDS = {
   "ck-2": { title: "Checkers · beat the Medium wall", unit: "moves", high: false },
   "ck-3": { title: "Checkers · beat the Hard wall", unit: "moves", high: false },
   crib: { title: "Cribbage · biggest win over the wall", unit: "points", high: true },
+  crib3: { title: "Cribbage 3-handed · biggest win", unit: "points", high: true },
 };
 const hs = {
   list: (b) => store.get("hs-" + b, []),
@@ -146,7 +147,7 @@ const GAMES = [
   { id: "golf", name: "Mini golf", icon: "mdi:golf", color: "#65a30d", blurb: "Nine holes with sand, water and a windmill; 1 or 2 players" },
   { id: "chess", name: "Chess", icon: "mdi:chess-knight", color: "#44403c", blurb: "Against the wall (easy, medium, hard) or a friend" },
   { id: "checkers", name: "Checkers", icon: "mdi:checkerboard", color: "#b91c1c", blurb: "Jump and crown; red or black, against the wall or a friend" },
-  { id: "crib", name: "Cribbage", icon: "mdi:cards-outline", color: "#0f766e", blurb: "Peg to 121 against the wall or a friend; the counting is done for you" },
+  { id: "crib", name: "Cribbage", icon: "mdi:cards-outline", color: "#0f766e", blurb: "Peg to 121 against the wall, two walls or a friend; pick your board" },
 ];
 
 const CSS = `
@@ -291,7 +292,8 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .crcol{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;max-width:1400px}.crboard{width:100%;max-width:1120px;height:auto;display:block}
 .crpeg{transition:transform .8s ease;}.still .crpeg{transition:none}.crpeg{filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}.crpeg.b{opacity:.6}.crlab text{font:600 12px system-ui;fill:#fde9c4;text-anchor:middle;opacity:.8}
 .crsk{font:700 13px system-ui;fill:#fde68a;text-anchor:middle}.crdot{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:8px;vertical-align:-1px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
-.crdot.p0{background:#2563eb}.crdot.p1{background:#dc2626}
+.crdot.p0{background:#2563eb}.crdot.p1{background:#dc2626}.crdot.p2{background:#16a34a}.crlbl .crdot{width:12px;height:12px;margin-right:6px}
+.crtop{display:flex;gap:40px}.crboard{max-height:250px}.crn.sk{font-weight:800;font-size:14px}.crn.st{font-size:12px;letter-spacing:1px;font-weight:700}
 .crlog{font:17px/1.5 system-ui;max-height:360px;overflow:auto;background:var(--wt-card, #fff);border-radius:16px;padding:10px 14px}.crlog div:first-child{font-weight:700}
 /* Chess */
 .chw{flex:none;position:relative}.chb{position:relative;display:grid;grid-template-columns:repeat(8,102px);grid-template-rows:repeat(8,102px);border:7px solid #5b3a1e;border-radius:12px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.25)}
@@ -2746,45 +2748,144 @@ function pegPoints(seq, count) {
   for (let n = L; n >= 3; n--) { const rs = seq.slice(L - n).map((c) => c.r).sort((a, b) => a - b); if (rs.every((r, i) => !i || r === rs[i - 1] + 1)) { items.push([`Run of ${n}`, n]); break; } }
   return items;
 }
+/* Pegboards. "classic" is the straight three-street board. The others follow a centreline traced with turtle steps,
+   ["L", length] or ["A", radius, degrees] (+ turns clockwise on screen), fitted into the box, one lane per player.
+   Holes sit at the same distance along the centreline in every lane, so they line up across curves like a real board. */
+const CRIB_COL = ["#2563eb", "#dc2626", "#16a34a"];
+const CRIB_HAIRPIN = [["L", 900], ["A", 90, -180], ["L", 900], ["A", 45, -180], ["L", 760]];
+const CRIB_BOARDS = {
+  classic: { name: "Classic" },
+  hairpin: { name: "Hairpin", path: CRIB_HAIRPIN, H: 300, lw: 15, look: "painted", side: -1 },
+  "29": { name: "29", path: [["L", 60], ["A", 70, 130], ["L", 120], ["A", 40, -130], ["L", 700], ["A", 125, -270], ["A", 65, -180], ["L", 40]], H: 330, lw: 13, look: "29", side: 1, fill: 2, card: 3 },
+  oval: { name: "Oval · pine", path: [["L", 860], ["A", 110, -180], ["L", 860], ["A", 110, -180]], H: 280, lw: 14, look: "oval", side: -1 },
+};
+const CRIB_BOARD_KEYS = Object.keys(CRIB_BOARDS);
+function cribLayout(key, n) {
+  const B = CRIB_BOARDS[key]; if (!B?.path) return null;
+  let x = 0, y = 0, hd = 0; const pts = [[0, 0]], arcs = [];
+  for (const [t, a, b] of B.path) {
+    if (t === "L") { x += a * Math.cos(hd); y += a * Math.sin(hd); pts.push([x, y]); continue; }
+    const turn = (b * Math.PI) / 180, sg = Math.sign(turn), cx = x - sg * a * Math.sin(hd), cy = y + sg * a * Math.cos(hd), p0 = Math.atan2(y - cy, x - cx);
+    const steps = Math.max(10, Math.ceil((Math.abs(turn) * a) / 4));
+    for (let i = 1; i <= steps; i++) { const ph = p0 + (turn * i) / steps; pts.push([cx + a * Math.cos(ph), cy + a * Math.sin(ph)]); }
+    [x, y] = pts[pts.length - 1]; hd += turn; arcs.push({ cx, cy, r: a });
+  }
+  const W = 1290, H = B.H, LW = B.lw, band = n * LW, pad = band / 2 + 26;
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
+  const s = Math.min((W - 2 * pad) / bw, (H - 2 * pad) / bh), ox = (W - bw * s) / 2 - x0 * s, oy = (H - bh * s) / 2 - y0 * s;
+  const P = pts.map(([px, py]) => [px * s + ox, py * s + oy]), cum = [0];
+  for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const Lt = cum[cum.length - 1], sp = Lt / (3 + 119 + 23 * 0.6 + 2);
+  const at = (S) => {
+    S = Math.max(0, Math.min(Lt, S)); let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= S) lo = m; else hi = m; }
+    const [ax, ay] = P[lo], [bx, by] = P[hi], L = cum[hi] - cum[lo] || 1, t = (S - cum[lo]) / L, dx = (bx - ax) / L, dy = (by - ay) / L;
+    return [ax + (bx - ax) * t, ay + (by - ay) * t, -dy, dx];
+  };
+  const nAt = (i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [P[i][0], P[i][1], -(b[1] - a[1]) / L, (b[0] - a[0]) / L]; };
+  const S = (k) => (3 + (k - 1) + Math.floor((k - 1) / 5) * 0.6) * sp;
+  const off = (p) => (p - (n - 1) / 2) * LW;
+  const hole = (p, k) => { if (k >= 121) { const [hx, hy] = at(Lt - sp); return [hx, hy]; } const [hx, hy, nx, ny] = at(k === -1 ? sp : k <= 0 ? 2 * sp : S(k)), d = off(p); return [hx + nx * d, hy + ny * d]; };
+  return { B, W, H, n, LW, band, s, ox, oy, P, Lt, sp, at, nAt, S, off, hole, arcs: arcs.map((a) => ({ cx: a.cx * s + ox, cy: a.cy * s + oy, r: a.r * s })) };
+}
+const CRIB_LOOKS = {
+  painted: { wood: ["#efd5a3", "#d8ae70"], edge: "#9a6b34", hole: "#24170c", line: "#3b2412", num: "#3b2412", lanes: ["#c62f35", "#f4f1e8", "#203a6b"] },
+  "29": { wood: ["#ebc893", "#cf9f62"], edge: "#8a5a2b", hole: "#3b2412", line: "#fffaf0", num: "#d32f2f" },
+  oval: { wood: ["#dda46a", "#b87640"], edge: "#7a4a22", hole: "#2a1a0e", line: "", num: "#5b3a1e", inlay: "#4a3324", etch: "#d8b083" },
+};
+function cribShapedSvg(L) {
+  const { B, n, band, at, S, off, hole, LW } = L, K = CRIB_LOOKS[B.look], f = (v) => v.toFixed(1);
+  const poly = (d) => L.P.map((_, i) => { const [x, y, nx, ny] = L.nAt(i); return `${f(x + nx * d)},${f(y + ny * d)}`; }).join(" ");
+  let bg = "", lanes = "", marks = "", holes = "", txt = "";
+  const mid = poly(0);
+  if (B.look === "29" || B.look === "oval") {
+    if (B.look === "oval") bg += `<polygon points="${mid}" fill="${K.inlay}"/>`;
+    if (B.fill != null) { const a = L.arcs[B.fill]; bg += `<circle cx="${f(a.cx)}" cy="${f(a.cy)}" r="${f(a.r)}" fill="url(#crw2)" stroke="${K.edge}" stroke-width="3"/>`; }
+    bg += `<polyline points="${mid}" fill="none" stroke="${K.edge}" stroke-width="${band + 46}" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${mid}" fill="none" stroke="url(#crw2)" stroke-width="${band + 40}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (B.fill != null) { const a = L.arcs[B.fill]; bg += `<circle cx="${f(a.cx)}" cy="${f(a.cy)}" r="${f(Math.max(0, a.r - band / 2 - 19))}" fill="url(#crw2)"/>`; }
+    if (B.card != null) { const a = L.arcs[B.card], w = 46, h = 64; bg += `<g transform="translate(${f(a.cx - 8)},${f(a.cy - 52)}) rotate(-8)"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="5" fill="#fff" stroke="#555" stroke-width="1.2"/><text x="${-w / 2 + 5}" y="${-h / 2 + 14}" fill="#d32f2f" style="font:800 13px system-ui">5</text><text x="0" y="8" fill="#d32f2f" text-anchor="middle" style="font:24px 'DejaVu Sans'">♦&#xFE0E;</text></g>`; }
+    if (B.look === "oval") {
+      const xs = L.P.map((p) => p[0]), ys = L.P.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      bg += `<g fill="${K.etch}" opacity=".85" transform="translate(${f(cx)},${f(cy)})"><polygon points="-260,38 -190,-14 -150,10 -90,-40 -30,14 10,-6 70,-46 140,6 190,-20 260,38"/>`
+        + `<rect x="-5" y="20" width="10" height="20"/><polygon points="0,-62 -26,-22 -14,-22 -34,4 -18,4 -40,26 40,26 18,4 34,4 14,-22 26,-22"/>`
+        + `<polygon points="-110,40 -100,10 -90,40" /><polygon points="110,40 120,6 130,40"/></g>`;
+    }
+  } else {
+    const xs = L.P.map((p) => p[0]), ys = L.P.map((p) => p[1]), m = band / 2 + 30, x1 = Math.min(...xs) - m, y1 = Math.min(...ys) - m;
+    bg += `<rect x="${f(x1)}" y="${f(y1)}" width="${f(Math.max(...xs) + m - x1)}" height="${f(Math.max(...ys) + m - y1)}" rx="22" fill="url(#crw2)" stroke="${K.edge}" stroke-width="3"/>`;
+  }
+  if (K.lanes) for (let p = 0; p < n; p++) lanes += `<polyline points="${poly(off(p))}" fill="none" stroke="${K.lanes[n === 2 ? [0, 2][p] : p]}" stroke-width="${LW - 1}" stroke-linejoin="round"/>`;
+  if (K.line) {
+    const edges = K.lanes ? Array.from({ length: n + 1 }, (_, i) => -band / 2 + i * LW) : [-band / 2 - 3, band / 2 + 3];
+    for (const d of edges) lanes += `<polyline points="${poly(d)}" fill="none" stroke="${K.line}" stroke-width="1.3" stroke-linejoin="round" opacity=".85"/>`;
+    for (let k = 5; k < 120; k += 5) { const [x, y, nx, ny] = at((S(k) + S(k + 1)) / 2), e = band / 2 + 3; marks += `<line x1="${f(x - nx * e)}" y1="${f(y - ny * e)}" x2="${f(x + nx * e)}" y2="${f(y + ny * e)}" stroke="${K.line}" stroke-width="1.3" opacity=".85"/>`; }
+  }
+  const r = L.sp < 15 ? 2.9 : 3.4;
+  for (let p = 0; p < n; p++) for (let k = -1; k <= 120; k++) { const [x, y] = hole(p, k); holes += `<circle cx="${f(x)}" cy="${f(y)}" r="${r}"/>`; }
+  const [fx, fy] = hole(0, 121); holes += `<circle cx="${f(fx)}" cy="${f(fy)}" r="6"/>`;
+  const side = B.side || 1, put = (Sx, d, t, cls) => { const [x, y, nx, ny] = at(Sx); return `<text x="${f(x + nx * d)}" y="${f(y + ny * d)}" ${cls}>${t}</text>`; };
+  if (B.look !== "oval") for (let k = 5; k <= 120; k += 5) txt += put(S(k), side * (band / 2 + 13), k, `class="crn"`);
+  txt += put((S(90) + S(91)) / 2, -side * (band / 2 + 13), "S", `class="crn sk"`);
+  txt += put(1.5 * L.sp, -side * (band / 2 + 16), "START", `class="crn st"`) + put(L.Lt - L.sp, (B.look === "oval" ? side : -side) * (band / 2 + 16), "FINISH", `class="crn st"`);
+  return `<defs><linearGradient id="crw2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${K.wood[0]}"/><stop offset="1" stop-color="${K.wood[1]}"/></linearGradient></defs>
+    ${bg}${lanes}${marks}<g fill="${K.hole}">${holes}</g><g fill="${K.num}" style="font:600 11px system-ui;text-anchor:middle;dominant-baseline:middle">${txt}</g>`;
+}
 class Cribbage {
-  constructor(card) { this.card = card; const s = store.get("crib", null); if (s?.hands) Object.assign(this, s); else { this.two = false; this.newGame(true); } }
-  static KEYS = ["two", "score", "dealer", "over", "log", "hands", "kept", "deck", "crib", "starter", "phase", "sel", "count", "seq", "old", "said", "lastP", "turn", "shown", "reveal", "discarded", "hsDone", "gain"];
+  constructor(card) {
+    this.card = card; const s = store.get("crib", null);
+    if (s?.hands) Object.assign(this, s); else { this.two = false; this.n = 2; this.newGame(true); }
+    this.n ??= 2; this.bkey = store.get("crib-board", "classic"); if (!CRIB_BOARDS[this.bkey]) this.bkey = "classic";
+  }
+  static KEYS = ["two", "n", "score", "dealer", "over", "log", "hands", "kept", "deck", "crib", "starter", "phase", "sel", "count", "seq", "old", "said", "lastP", "turn", "shown", "reveal", "discarded", "hsDone", "gain"];
   save() { const o = {}; for (const k of Cribbage.KEYS) o[k] = this[k]; store.set("crib", o); }
   destroy() { this._gone = true; clearTimeout(this._t); clearTimeout(this._hsT); }
-  acts() { return [{ id: "one", label: "vs Wall", on: !this.two }, { id: "two", label: "2 players", on: this.two }, { id: "new", label: "New game" }]; }
-  boards() { return ["crib"]; }
-  act(id) { clearTimeout(this._t); if (id !== "new") this.two = id === "two"; this.newGame(); this.card.acts(); }
-  newGame(quiet) { Object.assign(this, { score: [0, 0], gain: [0, 0], dealer: Math.random() < 0.5 ? 0 : 1, over: null, log: [], hsDone: false }); this.deal(); if (!quiet) this.draw(); }
-  name(p) { return this.two ? `Player ${p + 1}` : p ? "The wall" : "You"; }
-  wall(p) { return !this.two && p === 1; }
+  acts() {
+    return [{ id: "one", label: "vs Wall", on: !this.two && this.n === 2 }, { id: "three", label: "3 players", on: this.n === 3 }, { id: "two", label: "2 players", on: this.two },
+      { id: "board", label: `Board: ${CRIB_BOARDS[this.bkey].name}` }, { id: "new", label: "New game" }];
+  }
+  boards() { return this.n === 3 ? ["crib3", "crib"] : ["crib", "crib3"]; }
+  act(id) {
+    if (id === "board") { this.bkey = CRIB_BOARD_KEYS[(CRIB_BOARD_KEYS.indexOf(this.bkey) + 1) % CRIB_BOARD_KEYS.length]; store.set("crib-board", this.bkey); this.card.acts(); return this.draw(); }
+    clearTimeout(this._t); if (id !== "new") { this.two = id === "two"; this.n = id === "three" ? 3 : 2; }
+    this.newGame(); this.card.acts();
+  }
+  newGame(quiet) { const n = this.n; Object.assign(this, { score: Array(n).fill(0), gain: Array(n).fill(0), dealer: Math.floor(Math.random() * n), over: null, log: [], hsDone: false }); this.deal(); if (!quiet) this.draw(); }
+  nx(p) { return (p + 1) % this.n; }
+  name(p) { return this.two ? `Player ${p + 1}` : this.n === 3 ? ["You", "Wall 1", "Wall 2"][p] : p ? "The wall" : "You"; }
+  whose(p) { return this.two ? `Player ${p + 1}'s` : p === 0 ? "yours" : this.n === 3 ? `${this.name(p)}'s` : "the wall's"; }
+  your(p) { const w = this.whose(p); return w === "yours" ? "your" : w; }
+  wall(p) { return !this.two && p > 0; }
+  disc() { return this.n === 3 ? 1 : 2; }
   deal() {
-    const d = shuffle(Array.from({ length: 52 }, (_, i) => ({ r: (i % 13) + 1, s: Math.floor(i / 13) }))), by = (a, b) => a.r - b.r || a.s - b.s;
-    Object.assign(this, { hands: [d.slice(0, 6).sort(by), d.slice(6, 12).sort(by)], deck: d.slice(12), kept: [[], []], crib: [], starter: null, phase: "discard", sel: [], count: 0, seq: [], old: [], said: [false, false], lastP: null, turn: 1 - this.dealer, shown: -1, reveal: null, discarded: [false, false] });
-    this.note(`${this.name(this.dealer)} ${this.dealer || this.two ? "deals" : "deal"}; the crib is ${this.whose(this.dealer)}.`);
-    if (!this.two) { const c = this.wallDiscard(this.hands[1], this.dealer === 1); this.discard(1, c); }
+    const n = this.n, d = shuffle(Array.from({ length: 52 }, (_, i) => ({ r: (i % 13) + 1, s: Math.floor(i / 13) }))), by = (a, b) => a.r - b.r || a.s - b.s, k = n === 3 ? 5 : 6;
+    const hands = Array.from({ length: n }, (_, p) => d.slice(p * k, p * k + k).sort(by)), rest = d.slice(n * k);
+    Object.assign(this, { hands, deck: rest, kept: hands.map(() => []), crib: n === 3 ? [rest.shift()] : [], starter: null, phase: "discard", sel: [], count: 0, seq: [], old: [], said: Array(n).fill(false), lastP: null, turn: this.nx(this.dealer), shown: -1, reveal: null, discarded: Array(n).fill(false) });
+    this.note(`${this.name(this.dealer)} ${this.dealer || this.two ? "deals" : "deal"}; the crib is ${this.whose(this.dealer)}.${n === 3 ? " One card went straight to the crib." : ""}`);
+    for (let p = 1; p < n; p++) if (this.wall(p)) this.discard(p, this.wallDiscard(this.hands[p], this.dealer === p));
     this.save();
   }
-  whose(p) { return this.two ? `Player ${p + 1}'s` : p ? "the wall's" : "yours"; }
   note(t) { this.log.unshift(t); this.log.length = Math.min(this.log.length, 40); }
   peg(p, n, label) {
     if (this.over || !n) return; this.score[p] = Math.min(121, this.score[p] + n); this.gain[p] = n; this.note(`${this.name(p)}: ${label} · ${n}`);
-    if (this.score[p] >= 121) {
-      const lose = this.score[1 - p], skunk = lose < 91 ? (lose < 61 ? " Double skunk!" : " Skunk!") : "";
+    if (this.score[p] < 121) return;
+    const others = this.score.map((v, q) => [q, v]).filter(([q]) => q !== p), best = Math.max(...others.map((o) => o[1]));
+    if (this.n === 2) {
+      const lose = best, skunk = lose < 91 ? (lose < 61 ? " Double skunk!" : " Skunk!") : "";
       this.over = (this.two ? `🎉 Player ${p + 1} wins, 121 to ${lose}.` : p ? `The wall wins, 121 to ${lose}.` : `🎉 You win, 121 to ${lose}!`) + skunk;
-      if (!this.two && !p && !this.hsDone) { this.hsDone = true; this._hs = 121 - lose; }
-    }
+    } else this.over = `${p ? `${this.name(p)} wins` : "🎉 You win"}! ${others.map(([q, v]) => `${this.name(q)} ${v}`).join(", ")}.`;
+    if (!this.two && !p && !this.hsDone) { this.hsDone = true; this._hs = [this.n === 3 ? "crib3" : "crib", 121 - best]; }
   }
   // ── the wall's choices ──
-  wallDiscard(h6, own) {
-    const seen = new Set(h6.map(cribName)), rest = []; for (let i = 0; i < 52; i++) { const c = { r: (i % 13) + 1, s: Math.floor(i / 13) }; if (!seen.has(cribName(c))) rest.push(c); }
+  wallDiscard(h, own) {
+    const seen = new Set(h.map(cribName)), rest = []; for (let i = 0; i < 52; i++) { const c = { r: (i % 13) + 1, s: Math.floor(i / 13) }; if (!seen.has(cribName(c))) rest.push(c); }
+    const k = h.length - 4, combos = []; for (let i = 0; i < h.length; i++) { if (k === 1) combos.push([i]); else for (let j = i + 1; j < h.length; j++) combos.push([i, j]); }
     let best = null;
-    for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) {
-      const keep = h6.filter((_, k) => k !== i && k !== j), disc = [h6[i], h6[j]];
+    for (const idx of combos) {
+      const keep = h.filter((_, q) => !idx.includes(q)), disc = idx.map((q) => h[q]);
       let ev = 0; for (const st of rest) ev += cribScore(keep, st, false).total; ev /= rest.length;
-      const cv = cribScore(disc, null, true).total + disc.filter((c) => c.r === 5).length * 1.5 + (Math.abs(disc[0].r - disc[1].r) === 1 ? 0.6 : 0);
-      ev += own ? cv : -cv; if (!best || ev > best.ev) best = { ev, disc: [i, j] };
+      const cv = cribScore(disc, null, true).total + disc.filter((c) => c.r === 5).length * 1.5 + (disc.length === 2 && Math.abs(disc[0].r - disc[1].r) === 1 ? 0.6 : 0);
+      ev += own ? cv : -cv; if (!best || ev > best.ev) best = { ev, idx };
     }
-    return best.disc;
+    return best.idx;
   }
   wallPeg(p) {
     const h = this.hands[p]; let best = -1, top = -Infinity;
@@ -2800,20 +2901,21 @@ class Cribbage {
   }
   // ── flow ──
   canPlay(p) { return this.hands[p].some((c) => this.count + cribVal(c) <= 31); }
-  actor() { return this.phase === "discard" ? [1 - this.dealer, this.dealer].find((p) => !this.discarded[p]) : this.phase === "play" ? this.turn : null; }
+  order() { return Array.from({ length: this.n }, (_, k) => (this.dealer + 1 + k) % this.n); }   // left of the dealer first, dealer last
+  actor() { return this.phase === "discard" ? this.order().find((p) => !this.discarded[p]) : this.phase === "play" ? this.turn : null; }
   discard(p, idx) {
     const disc = idx.map((i) => this.hands[p][i]); this.crib.push(...disc); this.kept[p] = this.hands[p].filter((_, i) => !idx.includes(i)); this.hands[p] = this.kept[p].slice();
     this.discarded[p] = true; this.sel = []; this.reveal = null;
-    if (this.discarded[0] && this.discarded[1]) this.cut();
+    if (this.discarded.every(Boolean)) this.cut();
   }
   cut() {
-    this.starter = this.deck[Math.floor(Math.random() * this.deck.length)]; this.phase = "play"; this.turn = 1 - this.dealer;
+    this.starter = this.deck[Math.floor(Math.random() * this.deck.length)]; this.phase = "play"; this.turn = this.nx(this.dealer);
     this.note(`Cut: ${cribName(this.starter)}`); if (this.starter.r === 11) this.peg(this.dealer, 2, "His heels (a jack turned up)");
   }
-  resetCount() { this.old = this.seq; this.count = 0; this.seq = []; this.said = [false, false]; }
+  resetCount() { this.old = this.seq; this.count = 0; this.seq = []; this.said = Array(this.n).fill(false); }
   step() {
     clearTimeout(this._t); if (this.over || this.phase !== "play") return this.render();
-    if (!this.hands[0].length && !this.hands[1].length) {
+    if (this.hands.every((h) => !h.length)) {
       if (this.count > 0 && this.count < 31) this.peg(this.lastP, 1, `Last card (${this.count})`);
       if (!this.over) { this.phase = "show"; this.shown = -1; this.reveal = null; this.nextShow(); }
       this.save(); return this.render();
@@ -2824,50 +2926,58 @@ class Cribbage {
       else { this.save(); this.render(); }
       return;
     }
-    if (this.canPlay(1 - p)) { if (this.hands[p].length && !this.said[p]) { this.said[p] = true; this.note(`${this.name(p)}: Go (nothing fits on ${this.count})`); } this.turn = 1 - p; return this.step(); }
-    if (this.count > 0 && this.count < 31) this.peg(this.lastP, 1, `Go: neither can play on ${this.count}`);
-    this.resetCount(); this.turn = 1 - this.lastP; this.step();
+    if (this.hands.some((_, q) => q !== p && this.canPlay(q))) {
+      if (this.hands[p].length && !this.said[p]) { this.said[p] = true; this.note(`${this.name(p)}: Go (nothing fits on ${this.count})`); }
+      this.turn = this.nx(p); return this.step();
+    }
+    if (this.count > 0 && this.count < 31) this.peg(this.lastP, 1, `Go: nobody can play on ${this.count}`);
+    this.resetCount(); this.turn = this.nx(this.lastP); this.step();
   }
   playCard(p, i) {
     if (this._gone || i < 0) return;
     const c = this.hands[p].splice(i, 1)[0]; this.count += cribVal(c); this.seq.push(c); this.old = []; this.lastP = p;
     this.note(`${this.name(p)} ${this.two || p ? "plays" : "play"} ${cribName(c)} · count ${this.count}`);
     for (const [l, n] of pegPoints(this.seq, this.count)) this.peg(p, n, l);
-    if (this.over) { this.save(); return this.finish(); }
+    if (this.over) { this.save(); return this.render(); }
     if (this.count === 31) this.resetCount();
-    this.turn = 1 - p; this.reveal = this.two ? this.reveal : null; this.step();
+    this.turn = this.nx(p); this.reveal = this.two ? this.reveal : null; this.step();
   }
-  showList() { const nd = 1 - this.dealer; return [[nd, this.kept[nd], false], [this.dealer, this.kept[this.dealer], false], [this.dealer, this.crib, true]]; }
+  showList() { return [...this.order().map((p) => [p, this.kept[p], false]), [this.dealer, this.crib, true]]; }
   nextShow() {
-    this.shown++; if (this.shown > 2) { this.dealer = 1 - this.dealer; this.deal(); return; }
+    this.shown++; if (this.shown > this.n) { this.dealer = this.nx(this.dealer); this.deal(); return; }
     const [p, h, crib] = this.showList()[this.shown], sc = cribScore(h, this.starter, crib);
-    this.peg(p, sc.total, `${crib ? "crib" : "hand"} ${sc.total}`); if (this.over) this.finish();
+    this.peg(p, sc.total, `${crib ? "crib" : "hand"} ${sc.total}`);
   }
-  finish() { this.render(); }
   // ── drawing ──
-  draw() { this.card.stage(`<div class="crcol"><div class="crw"></div>${this.boardSvg()}</div><div class="side gside crside"></div>`); if (this.phase === "play" && !this.over) this.step(); else this.render(); }
-  // The pegboard: three streets per player (out, back, out), holes in fives, two leapfrogging pegs each.
-  hole(p, n) {
-    const X0 = 104, row = (st) => 34 + st * 58 + p * 20;
-    if (n === -1) return [X0 - 66, row(0)]; if (n <= 0) return [X0 - 44, row(0)]; if (n >= 121) return [1256, 102];
-    const st = Math.floor((n - 1) / 40), i = (n - 1) % 40, k = st === 1 ? 39 - i : i;
-    return [X0 + k * 26 + Math.floor(k / 5) * 14, row(st)];
+  draw() {
+    this.lay = cribLayout(this.bkey, this.n);
+    this.card.stage(`<div class="crcol"><div class="crw"></div>${this.boardSvg()}</div><div class="side gside crside"></div>`);
+    if (this.phase === "play" && !this.over) this.step(); else this.render();
+  }
+  hole(p, k) {
+    if (this.lay) return this.lay.hole(p, k);
+    const X0 = 104, G = this.n === 2 ? 58 : 80, row = (st) => 34 + st * G + p * 20;
+    if (k === -1) return [X0 - 66, row(0)]; if (k <= 0) return [X0 - 44, row(0)];
+    if (k >= 121) return [1256, 34 + G + ((this.n - 1) * 20) / 2];
+    const st = Math.floor((k - 1) / 40), i = (k - 1) % 40, c = st === 1 ? 39 - i : i;
+    return [X0 + c * 26 + Math.floor(c / 5) * 14, row(st)];
   }
   boardSvg() {
-    let h = ""; const col = ["#2563eb", "#dc2626"];
-    for (let p = 0; p < 2; p++) for (let n = -1; n <= 120; n++) { const [x, y] = this.hole(p, n); h += `<circle cx="${x}" cy="${y}" r="3.8"/>`; }
-    let lab = ""; for (let st = 0; st < 3; st++) for (let k = 4; k < 40; k += 5) { const n = st * 40 + (st === 1 ? 40 - k : k + 1), [x, y] = this.hole(1, n); lab += `<text x="${x}" y="${y + 17}">${n}</text>`; }
-    const [a] = this.hole(0, 90), [b] = this.hole(0, 91), sx = (a + b) / 2, [gx, gy] = this.hole(0, 121);
-    const pegs = [0, 1].map((p) => ["b", "f"].map((k) => `<g class="crpeg ${k}" data-peg="${p}${k}"><circle r="9.5" fill="${col[p]}" stroke="#fff" stroke-width="2.5"/></g>`).join("")).join("");
-    return `<svg class="crboard" viewBox="0 0 1290 200"><defs><linearGradient id="crwood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07c45"/><stop offset="1" stop-color="#83562a"/></linearGradient></defs>
-      <rect x="2" y="2" width="1286" height="196" rx="28" fill="url(#crwood)" stroke="#5b3a1e" stroke-width="3"/>
-      <line x1="${sx}" y1="140" x2="${sx}" y2="176" stroke="#fde68a" stroke-width="2" stroke-dasharray="4 3"/><text class="crsk" x="${sx + 5}" y="136" style="text-anchor:start">skunk</text>
+    const n = this.n, pegs = Array.from({ length: n }, (_, p) => ["b", "f"].map((k) => `<g class="crpeg ${k}" data-peg="${p}${k}"><circle r="9.5" fill="${CRIB_COL[p]}" stroke="#fff" stroke-width="2.5"/></g>`).join("")).join("");
+    if (this.lay) return `<svg class="crboard" viewBox="0 0 ${this.lay.W} ${this.lay.H}">${cribShapedSvg(this.lay)}${pegs}</svg>`;
+    const H = n === 2 ? 200 : 268, G = n === 2 ? 58 : 80, rowY = (st, p) => 34 + st * G + p * 20;
+    let h = ""; for (let p = 0; p < n; p++) for (let k = -1; k <= 120; k++) { const [x, y] = this.hole(p, k); h += `<circle cx="${x}" cy="${y}" r="3.8"/>`; }
+    let lab = ""; for (let st = 0; st < 3; st++) for (let c = 4; c < 40; c += 5) { const k = st * 40 + (st === 1 ? 40 - c : c + 1), [x, y] = this.hole(n - 1, k); lab += `<text x="${x}" y="${y + 17}">${k}</text>`; }
+    const [a] = this.hole(0, 90), [b] = this.hole(0, 91), sx = (a + b) / 2, [gx, gy] = this.hole(0, 121), y1 = rowY(2, 0) - 10, y2 = rowY(2, n - 1) + 6;
+    return `<svg class="crboard" viewBox="0 0 1290 ${H}"><defs><linearGradient id="crwood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07c45"/><stop offset="1" stop-color="#83562a"/></linearGradient></defs>
+      <rect x="2" y="2" width="1286" height="${H - 4}" rx="28" fill="url(#crwood)" stroke="#5b3a1e" stroke-width="3"/>
+      <line x1="${sx}" y1="${y1}" x2="${sx}" y2="${y2}" stroke="#fde68a" stroke-width="2" stroke-dasharray="4 3"/><text class="crsk" x="${sx + 5}" y="${y1 - 4}" style="text-anchor:start">skunk</text>
       <g fill="#3b2412">${h}<circle cx="${gx}" cy="${gy}" r="7"/></g><text class="crsk" x="${gx}" y="${gy - 14}">121</text><g class="crlab">${lab}</g>${pegs}</svg>`;
   }
   pegs() {
     const svg = this.card.root.querySelector(".crboard"); if (!svg) return; const fresh = !svg.dataset.set;
     if (fresh) svg.classList.add("still");   // a new board: put the pegs straight in their holes, slide only later moves
-    for (let p = 0; p < 2; p++) {
+    for (let p = 0; p < this.n; p++) {
       const f = this.score[p], b = f - (this.gain?.[p] || 0);
       for (const [k, n] of [["f", f], ["b", b > 0 ? b : -1]]) { const [x, y] = this.hole(p, n), g = svg.querySelector(`[data-peg="${p}${k}"]`); if (g) g.style.transform = `translate(${x}px,${y}px)`; }
     }
@@ -2877,44 +2987,44 @@ class Cribbage {
   backs(n, cls = "sm") { return Array.from({ length: n }, () => `<div class="scd dn crc ${cls}"></div>`).join(""); }
   render() {
     const root = this.card.root, w = root.querySelector(".crw"); if (!w) return;
-    const a = this.actor(), me = this.two ? (a ?? 0) : 0, hidden = this.two && a != null && this.reveal !== a && !this.over;
-    const other = 1 - me, H = this.hands[me];
+    const a = this.actor(), me = this.two ? (a ?? 0) : 0, hidden = this.two && a != null && this.reveal !== a && !this.over, H = this.hands[me];
     let mid;
-    if (this.phase === "show" || (this.over && this.phase !== "play" && this.shown >= 0)) {
-      const [p, h, crib] = this.showList()[Math.max(0, Math.min(2, this.shown))], sc = cribScore(h, this.starter, crib);
+    if (this.phase === "show") {
+      const [p, h, crib] = this.showList()[Math.max(0, Math.min(this.n, this.shown))], sc = cribScore(h, this.starter, crib);
       mid = `<div class="crshow"><div class="crlbl">${esc(this.name(p))}: ${crib ? "crib" : "hand"}</div><div class="crrow">${h.map((c) => this.cardEl(c)).join("")}<div class="crgap"></div>${this.cardEl(this.starter, "", "st")}</div>
         <div class="crsc">${sc.items.map(([l, n]) => `<div><span>${esc(l)}</span><b>${n}</b></div>`).join("") || `<div><span>Nineteen (nothing)</span><b>0</b></div>`}<div class="tot"><span>Total</span><b>${sc.total}</b></div></div></div>`;
     } else {
       const pile = this.seq.length ? this.seq : this.old;
       mid = `<div class="crmid"><div class="crdeck"><div class="crlbl">Cut</div>${this.starter ? this.cardEl(this.starter, "", "st") : `<div class="scd dn crc"></div>`}</div>
         <div class="crpile"><div class="crlbl">${this.phase === "play" ? "The play" : "&nbsp;"}</div><div class="crrow pile ${this.seq.length ? "" : "old"}">${pile.map((c) => this.cardEl(c)).join("")}</div><div class="crcount">${this.phase === "play" ? this.count : ""}</div></div>
-        <div class="crdeck"><div class="crlbl">Crib · ${esc(this.whose(this.dealer))}</div>${this.crib.length ? `<div class="scd dn crc"></div><small>${this.crib.length} cards</small>` : `<div class="crslot"></div>`}</div></div>`;
+        <div class="crdeck"><div class="crlbl">Crib · ${esc(this.whose(this.dealer))}</div>${this.crib.length ? `<div class="scd dn crc"></div><small>${this.crib.length} card${this.crib.length === 1 ? "" : "s"}</small>` : `<div class="crslot"></div>`}</div></div>`;
     }
     const playable = (c) => this.phase === "play" && this.turn === me && !this.busy && this.count + cribVal(c) <= 31;
     const handHtml = hidden ? `${this.backs(H.length, "")}<button class="pill on crreveal" data-cr="reveal">${esc(this.name(a))}: show my cards</button>`
       : H.map((c, i) => this.cardEl(c, `data-ci="${i}"`, (this.sel.includes(i) ? "pick " : "") + (this.phase === "play" && !playable(c) ? "dim" : ""))).join("");
-    w.innerHTML = `<div class="crtop"><div class="crlbl">${esc(this.name(other))}${this.dealer === other ? " · dealer" : ""}</div><div class="crrow">${this.backs(this.hands[other].length)}</div></div>${mid}
+    const opp = this.hands.map((_, q) => q).filter((q) => q !== me).map((q) => `<div><div class="crlbl"><i class="crdot p${q}"></i>${esc(this.name(q))}${this.dealer === q ? " · dealer" : ""}${this.phase === "play" && this.turn === q ? " · to play" : ""}</div><div class="crrow">${this.backs(this.hands[q].length)}</div></div>`).join("");
+    w.innerHTML = `<div class="crtop">${opp}</div>${mid}
       ${this.phase === "show" ? "" : `<div class="crhand"><div class="crlbl">${esc(this.two ? this.name(me) : "Your cards")}${this.dealer === me ? " · dealer" : ""}</div><div class="crrow">${handHtml}</div></div>`}`;
-    const side = root.querySelector(".crside"); if (side) side.innerHTML = this.sideHtml(me, hidden);
+    const side = root.querySelector(".crside"); if (side) side.innerHTML = this.sideHtml(hidden);
     this.status(me, hidden); this.pegs();
-    if (this._hs != null) { const m = this._hs; this._hs = null; this._hsT = setTimeout(() => this.card.highScore("crib", m, "points ahead", () => this.draw()), 1800); }
+    if (this._hs) { const [bd, m] = this._hs; this._hs = null; this._hsT = setTimeout(() => this.card.highScore(bd, m, "points ahead", () => this.draw()), 1800); }
   }
-  sideHtml(me, hidden) {
+  sideHtml(hidden) {
     const track = (p) => `<div class="prow ${this.actor() === p ? "on" : ""}"><b><i class="crdot p${p}"></i>${esc(this.name(p))}<span class="crpts">${this.score[p]}</span></b>
       <small>${this.gain[p] ? `last peg +${this.gain[p]} · ` : ""}${121 - this.score[p]} to go</small></div>`;
-    let btn = "";
+    const k = this.disc(); let btn = "";
     if (this.over) btn = `<button class="pill on" data-cr="again">Play again</button>`;
-    else if (this.phase === "discard" && !hidden) btn = `<button class="pill ${this.sel.length === 2 ? "on" : ""}" data-cr="crib" ${this.sel.length === 2 ? "" : "disabled"}>Put 2 in ${esc(this.whose(this.dealer) === "yours" ? "your" : this.whose(this.dealer))} crib</button>`;
-    else if (this.phase === "show") btn = `<button class="pill on" data-cr="next">${this.shown < 2 ? "Next count" : "Next hand"}</button>`;
-    return `${track(0)}${track(1)}${btn}<div class="crlog">${this.log.slice(0, 16).map((l) => `<div>${esc(l)}</div>`).join("")}</div>`;
+    else if (this.phase === "discard" && !hidden) btn = `<button class="pill ${this.sel.length === k ? "on" : ""}" data-cr="crib" ${this.sel.length === k ? "" : "disabled"}>Put ${k} in ${esc(this.your(this.dealer))} crib</button>`;
+    else if (this.phase === "show") btn = `<button class="pill on" data-cr="next">${this.shown < this.n ? "Next count" : "Next hand"}</button>`;
+    return `${this.hands.map((_, p) => track(p)).join("")}${btn}<div class="crlog">${this.log.slice(0, 16).map((l) => `<div>${esc(l)}</div>`).join("")}</div>`;
   }
   status(me, hidden) {
     if (this.over) return this.card.msg(this.over);
     if (hidden) return this.card.msg(`Pass to ${this.name(this.actor())}`);
-    const you = this.two ? this.name(me) : "You";
-    if (this.phase === "discard") return this.card.msg(`${you}: choose 2 cards for ${this.whose(this.dealer) === "yours" ? "your" : this.whose(this.dealer)} crib`);
-    if (this.phase === "play") return this.card.msg(this.wall(this.turn) ? `The wall is playing… count ${this.count}` : `${you}: play a card · count ${this.count}`);
-    if (this.phase === "show") { const [p, , crib] = this.showList()[this.shown]; return this.card.msg(`Counting ${this.two ? this.name(p) + "'s" : p ? "the wall's" : "your"} ${crib ? "crib" : "hand"}`); }
+    const you = this.two ? this.name(me) : "You", k = this.disc();
+    if (this.phase === "discard") return this.card.msg(`${you}: choose ${k} card${k > 1 ? "s" : ""} for ${this.your(this.dealer)} crib`);
+    if (this.phase === "play") return this.card.msg(this.wall(this.turn) ? `${this.name(this.turn)} is playing… count ${this.count}` : `${you}: play a card · count ${this.count}`);
+    if (this.phase === "show") { const [p, , crib] = this.showList()[this.shown]; return this.card.msg(`Counting ${p === 0 && !this.two ? "your" : this.name(p) + "'s"} ${crib ? "crib" : "hand"}`.replace("The wall's", "the wall's")); }
   }
   click(e) {
     const b = e.target.closest("[data-cr]"), act = b?.dataset.cr;
@@ -2922,10 +3032,10 @@ class Cribbage {
     if (this.over) return;
     if (act === "reveal") { this.reveal = this.actor(); return this.render(); }
     if (act === "next") { this.nextShow(); this.save(); return this.draw(); }
-    const a = this.actor(), me = this.two ? a : 0;
-    if (act === "crib" && this.sel.length === 2) { this.discard(me, this.sel); this.save(); return this.phase === "play" ? this.step() : this.render(); }
+    const a = this.actor(), me = this.two ? a : 0, k = this.disc();
+    if (act === "crib" && this.sel.length === k) { this.discard(me, this.sel); this.save(); return this.phase === "play" ? this.step() : this.render(); }
     const ce = e.target.closest("[data-ci]"); if (!ce || (this.two && this.reveal !== a)) return; const i = +ce.dataset.ci;
-    if (this.phase === "discard" && a === me) { this.sel = this.sel.includes(i) ? this.sel.filter((x) => x !== i) : this.sel.length < 2 ? [...this.sel, i] : [this.sel[1], i]; return this.render(); }
+    if (this.phase === "discard" && a === me) { this.sel = this.sel.includes(i) ? this.sel.filter((x) => x !== i) : this.sel.length < k ? [...this.sel, i] : [...this.sel.slice(1), i]; return this.render(); }
     if (this.phase === "play" && this.turn === me && !this.busy && this.count + cribVal(this.hands[me][i]) <= 31) this.playCard(me, i);
   }
 }
