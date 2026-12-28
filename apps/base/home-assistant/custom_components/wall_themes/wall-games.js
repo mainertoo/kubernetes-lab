@@ -4,7 +4,8 @@
  * redder the closer they are; outlines from Natural Earth, public domain, in wall-games-globle.js), Hangman,
  * Solitaire (Klondike, draw 1 or 3), Poople (a daily word ladder to POOP, after poople.io), Pool (8-ball or 9-ball) and
  * Mini golf (nine holes drawn here), both top-down on a canvas with simple ball physics, and Chess (full rules; the
- * wall plays at three levels with its own small search engine, run in a Web Worker so the screen keeps responding).
+ * wall plays at three levels with its own small search engine, run in a Web Worker so the screen keeps responding),
+ * Checkers (same idea, American rules) and Cribbage (to 121, hands counted automatically).
  * Rare Finds is our own take on rarity trivia like Krillion, with its own questions.
  * Everything runs in the page: puzzles are generated here (Sudoku with one solution, crosswords
  * laid out from the clue list below), games in progress are kept in this browser's localStorage.
@@ -34,6 +35,10 @@ const BOARDS = {
   "chess-1": { title: "Chess · beat the Easy wall", unit: "moves", high: false },
   "chess-2": { title: "Chess · beat the Medium wall", unit: "moves", high: false },
   "chess-3": { title: "Chess · beat the Hard wall", unit: "moves", high: false },
+  "ck-1": { title: "Checkers · beat the Easy wall", unit: "moves", high: false },
+  "ck-2": { title: "Checkers · beat the Medium wall", unit: "moves", high: false },
+  "ck-3": { title: "Checkers · beat the Hard wall", unit: "moves", high: false },
+  crib: { title: "Cribbage · biggest win over the wall", unit: "points", high: true },
 };
 const hs = {
   list: (b) => store.get("hs-" + b, []),
@@ -140,6 +145,8 @@ const GAMES = [
   { id: "pool", name: "Pool", icon: "mdi:billiards", color: "#166534", blurb: "8-ball or 9-ball, against the wall or a friend" },
   { id: "golf", name: "Mini golf", icon: "mdi:golf", color: "#65a30d", blurb: "Nine holes with sand, water and a windmill; 1 or 2 players" },
   { id: "chess", name: "Chess", icon: "mdi:chess-knight", color: "#44403c", blurb: "Against the wall (easy, medium, hard) or a friend" },
+  { id: "checkers", name: "Checkers", icon: "mdi:checkerboard", color: "#b91c1c", blurb: "Jump and crown; red or black, against the wall or a friend" },
+  { id: "crib", name: "Cribbage", icon: "mdi:cards-outline", color: "#0f766e", blurb: "Peg to 121 against the wall or a friend; the counting is done for you" },
 ];
 
 const CSS = `
@@ -165,7 +172,7 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .back{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--wt-column, #eef0f3)}
 .back ha-icon{--mdc-icon-size:32px}
 .stage{flex:1;min-height:0;padding:6px 28px 110px;display:flex;justify-content:center;align-items:flex-start;gap:36px;overflow:hidden}
-.menu{display:grid;grid-template-columns:repeat(5,minmax(240px,340px));gap:20px;align-content:start;padding-top:20px}
+.menu{display:grid;grid-template-columns:repeat(6,minmax(220px,1fr));gap:18px;align-content:start;padding-top:20px}
 .tile{display:flex;flex-direction:column;gap:10px;padding:22px 24px;border-radius:var(--wt-radius, 22px);background:var(--wt-card, var(--ha-card-background, #fff));box-shadow:var(--wt-shadow, 0 2px 10px rgba(0,0,0,.08));min-height:176px}
 .tile:active{transform:scale(.98)}
 .tile .ic{display:grid;place-items:center;width:72px;height:72px;border-radius:20px;color:#fff}
@@ -266,6 +273,26 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .hs td:first-child{width:36px;opacity:.6;font-weight:800}.hs td.n{font-weight:800;white-space:nowrap}.hs td.d{opacity:.6;font-size:16px}
 .hs tr.me td{background:color-mix(in srgb, #facc15 30%, transparent)}.hsname .kr .pill{margin:0 4px}
 .side{display:flex;flex-direction:column;gap:18px;width:440px}
+/* Checkers */
+.ckb .sq.d{background:#2f6b45}.ckb .sq.l{background:#f1e6c8}.ckb .sq.last.d{background:#4f8f5a}.ckb .sq.tg::after{background:rgba(255,255,255,.45)}
+.ck{width:80px;height:80px;border-radius:50%;display:grid;place-items:center;font:46px/1 "DejaVu Sans",serif;color:#facc15;pointer-events:none;box-shadow:0 4px 6px rgba(0,0,0,.4),inset 0 -5px 0 rgba(0,0,0,.25),inset 0 0 0 8px rgba(255,255,255,.1)}
+.ck.kb{background:radial-gradient(circle at 40% 35%,#555,#141414)}.ck.kr{background:radial-gradient(circle at 40% 35%,#f05252,#991b1b)}
+.ckb .sq.must .ck{box-shadow:0 0 0 5px #facc15,0 4px 6px rgba(0,0,0,.4)}
+/* Cribbage */
+.crw{display:flex;flex-direction:column;gap:8px;min-width:0}.crlbl{font:700 18px system-ui;opacity:.7;margin-bottom:6px}
+.crrow{display:flex;gap:14px;align-items:center}.scd.crc{position:relative;flex:none}.scd.crc.sm{width:58px;height:80px;border-width:4px}.crtop .crrow{gap:8px;min-height:80px}
+.crmid{display:flex;gap:40px;align-items:flex-start;min-height:250px}.crdeck{display:flex;flex-direction:column;align-items:center;width:170px;gap:4px}.crdeck small{opacity:.6}
+.crpile{flex:1}.crrow.pile{gap:0;min-height:184px}.crrow.pile .scd.crc{margin-right:-62px}.crrow.pile.old{opacity:.35}.scd.crcount{font:800 52px/1.1 system-ui;margin-top:4px}
+.crslot{width:132px;height:184px;border:3px dashed rgba(0,0,0,.18);border-radius:12px}.crhand .scd.crc{cursor:pointer;transition:transform .15s}
+.scd.crc.pick{transform:translateY(-16px);box-shadow:0 0 0 4px var(--wt-accent, #2563eb),0 8px 18px rgba(0,0,0,.3)}.scd.crc.dim{opacity:.45}.crhand .crrow{min-height:200px;padding-top:16px}
+.crreveal{margin-left:22px;font-size:22px;padding:16px 26px}.crshow{display:flex;flex-direction:column;gap:10px;min-height:250px}.crgap{width:24px}
+.scd.crc.st{box-shadow:0 0 0 4px #f59e0b,0 1px 4px rgba(0,0,0,.3)}.crsc{display:grid;width:460px;gap:4px;font:21px system-ui;padding:12px 18px;border-radius:16px;background:var(--wt-card, #fff)}
+.crsc div{display:flex;justify-content:space-between}.crsc .tot{font-weight:800;border-top:1px solid var(--wt-track, #e5e7eb);padding-top:4px}.crside{width:380px;gap:12px}.crpts{float:right;font-size:26px}
+.crcol{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;max-width:1400px}.crboard{width:100%;max-width:1120px;height:auto;display:block}
+.crpeg{transition:transform .8s ease;}.still .crpeg{transition:none}.crpeg{filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}.crpeg.b{opacity:.6}.crlab text{font:600 12px system-ui;fill:#fde9c4;text-anchor:middle;opacity:.8}
+.crsk{font:700 13px system-ui;fill:#fde68a;text-anchor:middle}.crdot{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:8px;vertical-align:-1px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.crdot.p0{background:#2563eb}.crdot.p1{background:#dc2626}
+.crlog{font:17px/1.5 system-ui;max-height:360px;overflow:auto;background:var(--wt-card, #fff);border-radius:16px;padding:10px 14px}.crlog div:first-child{font-weight:700}
 /* Chess */
 .chw{flex:none;position:relative}.chb{position:relative;display:grid;grid-template-columns:repeat(8,102px);grid-template-rows:repeat(8,102px);border:7px solid #5b3a1e;border-radius:12px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .sq{position:relative;display:grid;place-items:center}.sq.l{background:#eedcb3}.sq.d{background:#b58863}.sq.last.l{background:#f1e28a}.sq.last.d{background:#cdb04c}
@@ -2502,7 +2529,407 @@ class Chess {
   }
 }
 
-const MAKERS = { chess: Chess, pool: Pool, golf: MiniGolf, hang: Hangman, sol: Solitaire, poople: Poople, wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship, globle: Globle };
+/* ───────── Checkers (American rules): forced jumps, multi-jumps, crowning ends the move ─────────
+   checkersCore() is self-contained so it also runs in a Web Worker. Squares 0–63, row 0 at the top; dark squares only.
+   1 black man, 2 black king (black starts at the top and moves first), -1 red man, -2 red king. */
+function checkersCore() {
+  const D = [[1, -1], [1, 1], [-1, -1], [-1, 1]];
+  const START = () => { const b = new Array(64).fill(0); for (let s = 0; s < 64; s++) { const r = s >> 3, c = s & 7; if ((r + c) % 2) b[s] = r < 3 ? 1 : r > 4 ? -1 : 0; } return { b, side: 1, quiet: 0 }; };
+  class Pos {
+    constructor(s) { s = s || START(); this.b = Int8Array.from(s.b); this.side = s.side; this.quiet = s.quiet || 0; this.st = []; }
+    state() { return { b: Array.from(this.b), side: this.side, quiet: this.quiet }; }
+    key() { return this.b.join("") + this.side; }
+    jumps(sq, pc, path, caps, out) {
+      const b = this.b, r = sq >> 3, c = sq & 7, king = pc === 2 || pc === -2, s = pc > 0 ? 1 : -1; let found = false;
+      for (const [dr, dc] of D) {
+        if (!king && dr !== s) continue;
+        const r2 = r + 2 * dr, c2 = c + 2 * dc; if (r2 < 0 || r2 > 7 || c2 < 0 || c2 > 7) continue;
+        const m = (r + dr) * 8 + c + dc, t = r2 * 8 + c2;
+        if (b[m] && (b[m] > 0) !== (s > 0) && !caps.includes(m) && !b[t]) {
+          found = true; const np = [...path, t], nc = [...caps, m];
+          if (!king && r2 === (s > 0 ? 7 : 0)) out.push({ path: np, caps: nc, crown: true }); else this.jumps(t, pc, np, nc, out);
+        }
+      }
+      if (!found && caps.length) out.push({ path, caps, crown: false });
+    }
+    gen() {
+      const b = this.b, s = this.side, out = [];
+      for (let f = 0; f < 64; f++) { const pc = b[f]; if (!pc || (pc > 0) !== (s > 0)) continue; b[f] = 0; this.jumps(f, pc, [f], [], out); b[f] = pc; }
+      if (!out.length) for (let f = 0; f < 64; f++) {
+        const pc = b[f]; if (!pc || (pc > 0) !== (s > 0)) continue; const r = f >> 3, c = f & 7, king = pc === 2 || pc === -2;
+        for (const [dr, dc] of D) {
+          if (!king && dr !== s) continue; const r1 = r + dr, c1 = c + dc; if (r1 < 0 || r1 > 7 || c1 < 0 || c1 > 7) continue;
+          const t = r1 * 8 + c1; if (!b[t]) out.push({ path: [f, t], caps: [], crown: !king && r1 === (s > 0 ? 7 : 0) });
+        }
+      }
+      for (const m of out) { m.f = m.path[0]; m.t = m.path[m.path.length - 1]; }
+      return out;
+    }
+    make(m) {
+      const b = this.b, pc = b[m.f]; m.pc = pc; m.cv = m.caps.map((x) => b[x]); this.st.push(this.quiet);
+      b[m.f] = 0; for (const x of m.caps) b[x] = 0; b[m.t] = m.crown ? pc * 2 : pc;
+      this.quiet = m.caps.length || pc === 1 || pc === -1 ? 0 : this.quiet + 1; this.side = -this.side;
+    }
+    unmake(m) {
+      const b = this.b; this.side = -this.side; this.quiet = this.st.pop();
+      b[m.t] = 0; b[m.f] = m.pc; m.caps.forEach((x, i) => (b[x] = m.cv[i]));
+    }
+    eval() {
+      const b = this.b; let sc = 0;
+      for (let s = 0; s < 64; s++) {
+        const pc = b[s]; if (!pc) continue; const r = s >> 3, c = s & 7, own = pc > 0 ? 1 : -1;
+        let v;
+        if (pc === 2 || pc === -2) v = 165 + (7 - Math.abs(c - 3.5) - Math.abs(r - 3.5)) * 2;
+        else { const adv = pc > 0 ? r : 7 - r; v = 100 + adv * 4 + (adv === 0 ? 8 : 0) + (c === 0 || c === 7 ? -3 : 0); }
+        sc += own * v;
+      }
+      return sc * this.side;
+    }
+  }
+  const LEVELS = [null, { d: 2, noise: 70 }, { d: 4, noise: 12 }, { d: 14, noise: 0, ms: 1200 }];
+  function search(p, level) {
+    const cfg = LEVELS[level] || LEVELS[2], WIN = 100000, t0 = performance.now(); let nodes = 0, stop = false;
+    const tick = () => { if ((++nodes & 1023) === 0 && cfg.ms && performance.now() - t0 > cfg.ms) stop = true; return stop; };
+    function nega(depth, alpha, beta, ply) {
+      if (tick()) return 0;
+      const ms = p.gen(); if (!ms.length) return -WIN + ply;
+      if (depth <= 0 && (!ms[0].caps.length || ply > 40)) return p.eval();   // jumps are forced: keep going through them
+      if (ms.length > 1) ms.sort((a, b) => b.caps.length - a.caps.length || b.crown - a.crown);
+      let best = -Infinity;
+      for (const m of ms) {
+        p.make(m); const s = -nega(depth - 1, -beta, -alpha, ply + 1); p.unmake(m); if (stop) return 0;
+        if (s > best) best = s; if (s > alpha) alpha = s; if (alpha >= beta) break;
+      }
+      return best;
+    }
+    let root = p.gen(); if (!root.length) return null; if (root.length === 1) return root[0];
+    let best = root[0], scores = new Map();
+    for (let d = 1; d <= cfg.d; d++) {
+      const sc = new Map(); let alpha = -Infinity;
+      for (const m of root) { p.make(m); const s = -nega(d - 1, -Infinity, cfg.noise ? Infinity : -alpha, 1); p.unmake(m); if (stop) break; sc.set(m, s); if (s > alpha) alpha = s; }
+      if (stop && sc.size < root.length) { if (sc.size) { const top = [...sc].sort((a, b) => b[1] - a[1])[0]; if (top[1] > (scores.get(best) ?? -Infinity)) best = top[0]; } break; }
+      scores = sc; root = [...root].sort((a, b) => sc.get(b) - sc.get(a)); best = root[0];
+      if (sc.get(best) > WIN - 200) break;
+    }
+    if (cfg.noise) { let top = -Infinity; for (const m of root) { const v = (scores.get(m) ?? -Infinity) + Math.random() * cfg.noise; if (v > top) { top = v; best = m; } } }
+    return best;
+  }
+  return { Pos, START, search };
+}
+const CK = checkersCore();
+const CK_LEVEL = ["", "Easy", "Medium", "Hard"];
+class Checkers {
+  constructor(card) {
+    this.card = card; const s = store.get("checkers", null);
+    if (s?.hist?.length) Object.assign(this, s); else { this.lvl = 1; this.two = false; this.you = 1; this.reset(); }
+    this.pos = new CK.Pos(this.hist[this.hist.length - 1]); this.legal = this.pos.gen(); this.path = []; this.token = 0;
+  }
+  reset() { Object.assign(this, { hist: [CK.START()], mv: [], over: null, hsDone: false }); }
+  save() { const { lvl, two, you, hist, mv, over, hsDone } = this; store.set("checkers", { lvl, two, you, hist, mv, over, hsDone }); }
+  destroy() { this._gone = true; this.token++; clearTimeout(this._t); this.worker?.terminate(); }
+  acts() {
+    return [1, 2, 3].map((n) => ({ id: "l" + n, label: CK_LEVEL[n], on: !this.two && this.lvl === n }))
+      .concat(this.two ? [] : [{ id: "side", label: this.you > 0 ? "You: Black" : "You: Red" }], [{ id: "two", label: "2 players", on: this.two }, { id: "undo", label: "Undo" }, { id: "new", label: "New game" }]);
+  }
+  boards() { const b = "ck-" + this.lvl; return [b, ...["ck-1", "ck-2", "ck-3"].filter((x) => x !== b)]; }
+  act(id) {
+    if (id === "undo") return this.undo();
+    if (id[0] === "l") { this.two = false; this.lvl = +id[1]; } else if (id === "two") this.two = true; else if (id === "side") this.you = -this.you;
+    this.newGame(); this.card.acts();
+  }
+  newGame() { this.token++; this.reset(); this.pos = new CK.Pos(); this.legal = this.pos.gen(); this.path = []; this.thinking = false; this.save(); this.draw(); }
+  wallTurn() { return !this.two && this.pos.side === -this.you; }
+  flip() { return !this.two && this.you > 0; }   // black starts at the top: turn the board when you play black
+  colour(c) { return c > 0 ? "Black" : "Red"; }
+  name(c) { return this.two ? this.colour(c) : c === this.you ? `You · ${this.colour(c)}` : `The wall · ${CK_LEVEL[this.lvl]}`; }
+  undo() {
+    if (this.hist.length < 2) return;
+    this.token++; this.thinking = false;
+    const n = !this.two && this.pos.side === this.you ? 2 : 1; if (this.hist.length - n < 1) return;
+    this.hist.length -= n; this.mv.length -= n; this.over = null;
+    this.pos = new CK.Pos(this.hist[this.hist.length - 1]); this.legal = this.pos.gen(); this.path = []; this.save(); this.render();
+    if (this.wallTurn()) this.think();
+  }
+  draw() { this.card.stage(`<div class="chw"><div class="chb ckb"></div></div><div class="side gside chside"></div>`); this.render(); if (this.wallTurn() && !this.over) this.think(); }
+  render() {
+    const root = this.card.root, bd = root.querySelector(".ckb"); if (!bd) return;
+    const p = this.pos, last = this.mv[this.mv.length - 1] || [], fl = this.flip(), n = this.path.length;
+    const next = new Set(), movable = new Set();
+    if (n) for (const m of this.legal) if (this.path.every((x, i) => m.path[i] === x)) next.add(m.path[n]);
+    if (!this.over && !this.wallTurn() && this.legal[0]?.caps.length) for (const m of this.legal) movable.add(m.f);
+    let h = "";
+    for (let d = 0; d < 64; d++) {
+      const s = fl ? 63 - d : d, r = s >> 3, c = s & 7, pc = p.b[s], dark = (r + c) % 2, cls = ["sq", dark ? "d" : "l"];
+      if (last.includes(s)) cls.push("last"); if (this.path.includes(s)) cls.push("sel"); if (next.has(s)) cls.push("tg"); if (movable.has(s) && !n) cls.push("must");
+      h += `<div class="${cls.join(" ")}" ${dark ? `data-sq="${s}"` : ""}>${pc ? `<span class="ck ${pc > 0 ? "kb" : "kr"}">${Math.abs(pc) === 2 ? "♔\uFE0E" : ""}</span>` : ""}</div>`;
+    }
+    bd.innerHTML = h;
+    const side = root.querySelector(".chside"); if (side) side.innerHTML = this.sideHtml();
+    this.status();
+  }
+  sideHtml() {
+    const cnt = (c) => Array.from(this.pos.b).filter((x) => x && (x > 0) === (c > 0)), top = this.flip() ? -1 : 1;
+    const row = (c) => { const ps = cnt(c), k = ps.filter((x) => Math.abs(x) === 2).length; return `<div class="prow ${this.pos.side === c && !this.over ? "on" : ""}"><b>${esc(this.name(c))}</b><small>${ps.length} piece${ps.length === 1 ? "" : "s"}${k ? ` · ${k} king${k > 1 ? "s" : ""}` : ""} · took ${12 - cnt(-c).length}</small></div>`; };
+    return `${row(top)}<div class="info">${this.over ? "" : "Tap a piece, then where it goes. For a double jump, tap each landing square in turn. Jumps are a must."}</div>${row(-top)}
+      ${this.over ? `<div class="info pnote">${esc(this.over)}</div><button class="pill on" data-ck="again">Play again</button>` : ""}`;
+  }
+  status() {
+    if (this.over) return this.card.msg(this.over);
+    const jump = this.legal[0]?.caps.length ? " · you must jump" : "";
+    this.card.msg(this.thinking ? "The wall is thinking…" : this.two ? `${this.colour(this.pos.side)} to move${jump}` : `Your move${jump}`);
+  }
+  click(e) {
+    if (e.target.closest("[data-ck=again]")) return this.newGame();
+    const sq = e.target.closest("[data-sq]"); if (sq) this.tap(+sq.dataset.sq);
+  }
+  tap(s) {
+    if (this.over || this.thinking || this.wallTurn()) return;
+    const n = this.path.length;
+    if (n) {
+      const nx = this.legal.filter((m) => this.path.every((x, i) => m.path[i] === x) && m.path[n] === s);
+      if (nx.length) { this.path = [...this.path, s]; const done = nx.find((m) => m.path.length === n + 1); if (done) return this.play(done); return this.render(); }
+      if (n > 1 && s !== this.path[0]) return;   // mid-jump: keep going (tap the first piece again to start over)
+    }
+    this.path = this.legal.some((m) => m.f === s) && this.path[0] !== s ? [s] : []; this.render();
+  }
+  play(m) {
+    const p = this.pos; p.make(m); p.st.length = 0; this.mv.push(m.path.concat(m.caps)); this.hist.push(p.state());
+    this.legal = p.gen(); this.path = []; this.checkEnd(); this.save(); this.render();
+    if (!this.over && this.wallTurn()) this.think();
+  }
+  checkEnd() {
+    const p = this.pos;
+    if (!this.legal.length) {
+      const w = -p.side; this.over = this.two ? `${this.colour(w)} wins!` : w === this.you ? "🎉 You win!" : "The wall wins";
+      if (!this.two && w === this.you && !this.hsDone) { this.hsDone = true; const moves = Math.ceil((this.hist.length - 1) / 2); this._t = setTimeout(() => this.card.highScore("ck-" + this.lvl, moves, `vs ${CK_LEVEL[this.lvl]}`, () => this.draw()), 1500); }
+    } else if (p.quiet >= 80) this.over = "Draw: 40 moves each with only kings moving and no jumps";
+    else { const key = p.key(); if (this.hist.filter((h) => new CK.Pos(h).key() === key).length >= 3) this.over = "Draw: same position three times"; }
+  }
+  think() {
+    const tok = ++this.token, t0 = performance.now(), state = this.pos.state(), lvl = this.lvl; this.thinking = true; this.status();
+    const done = (path) => {
+      if (tok !== this.token || this._gone) return;
+      const m = path && this.legal.find((x) => x.path.join() === path.join()); if (!m) { this.thinking = false; return; }
+      this._t = setTimeout(() => { if (tok !== this.token) return; this.thinking = false; this.play(m); }, Math.max(0, 600 - (performance.now() - t0)));
+    };
+    try {
+      if (!this.worker) {
+        const src = `const E=(${checkersCore.toString()})();onmessage=(e)=>{const m=E.search(new E.Pos(e.data.s),e.data.lvl);postMessage({tok:e.data.tok,m:m&&m.path})};`;
+        this.worker = new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+        this.worker.onmessage = (e) => this._onWorker?.(e.data);
+      }
+      this._onWorker = (d) => d.tok === tok && done(d.m); this.worker.postMessage({ s: state, lvl, tok });
+    } catch (err) { this._t = setTimeout(() => { const m = CK.search(new CK.Pos(state), lvl); done(m && m.path); }, 50); }
+  }
+}
+
+/* ───────── Cribbage: two hands to 121, scored automatically with the breakdown shown ───────── */
+const cardFace = (c) => `<div class="sc1 ${red(c) ? "r" : ""}"><b>${RANKS[c.r]}<br>${SUITS[c.s]}</b><i>${SUITS[c.s]}</i><b class="br">${RANKS[c.r]}<br>${SUITS[c.s]}</b></div>`;
+const cribVal = (c) => Math.min(c.r, 10);
+const cribName = (c) => `${RANKS[c.r]}${SUITS[c.s]}`;
+function cribScore(hand, st, crib) {
+  const cards = st ? [...hand, st] : [...hand], n = cards.length, items = [];
+  let fif = 0; for (let m = 1; m < 1 << n; m++) { let s = 0; for (let i = 0; i < n; i++) if ((m >> i) & 1) s += cribVal(cards[i]); if (s === 15) fif++; }
+  if (fif) items.push([fif === 1 ? "Fifteen" : `${fif} fifteens`, fif * 2]);
+  const h = new Array(15).fill(0); for (const c of cards) h[c.r]++;
+  for (let r = 1; r <= 13; r++) if (h[r] >= 2) items.push([h[r] === 2 ? `Pair of ${RANKS[r]}s` : h[r] === 3 ? `Three ${RANKS[r]}s` : `Four ${RANKS[r]}s`, [0, 0, 2, 6, 12][h[r]]]);
+  for (let r = 1; r <= 13;) { if (!h[r]) { r++; continue; } let e = r, mult = 1; while (e <= 13 && h[e]) { mult *= h[e]; e++; } const L = e - r; if (L >= 3) items.push([mult === 1 ? `Run of ${L}` : `${mult} runs of ${L}`, L * mult]); r = e; }
+  if (hand.length === 4 && hand.every((c) => c.s === hand[0].s)) { if (st && st.s === hand[0].s) items.push(["Flush of 5", 5]); else if (!crib) items.push(["Flush", 4]); }
+  if (st && hand.some((c) => c.r === 11 && c.s === st.s)) items.push(["Nobs (jack of the starter's suit)", 1]);
+  return { total: items.reduce((a, x) => a + x[1], 0), items };
+}
+function pegPoints(seq, count) {
+  const items = [], L = seq.length;
+  if (count === 15) items.push(["Fifteen", 2]); if (count === 31) items.push(["Thirty-one", 2]);
+  let k = 1; while (k < L && seq[L - 1 - k].r === seq[L - 1].r) k++;
+  if (k >= 2) items.push([k === 2 ? "Pair" : k === 3 ? "Three of a kind" : "Four of a kind", [0, 0, 2, 6, 12][k]]);
+  for (let n = L; n >= 3; n--) { const rs = seq.slice(L - n).map((c) => c.r).sort((a, b) => a - b); if (rs.every((r, i) => !i || r === rs[i - 1] + 1)) { items.push([`Run of ${n}`, n]); break; } }
+  return items;
+}
+class Cribbage {
+  constructor(card) { this.card = card; const s = store.get("crib", null); if (s?.hands) Object.assign(this, s); else { this.two = false; this.newGame(true); } }
+  static KEYS = ["two", "score", "dealer", "over", "log", "hands", "kept", "deck", "crib", "starter", "phase", "sel", "count", "seq", "old", "said", "lastP", "turn", "shown", "reveal", "discarded", "hsDone", "gain"];
+  save() { const o = {}; for (const k of Cribbage.KEYS) o[k] = this[k]; store.set("crib", o); }
+  destroy() { this._gone = true; clearTimeout(this._t); clearTimeout(this._hsT); }
+  acts() { return [{ id: "one", label: "vs Wall", on: !this.two }, { id: "two", label: "2 players", on: this.two }, { id: "new", label: "New game" }]; }
+  boards() { return ["crib"]; }
+  act(id) { clearTimeout(this._t); if (id !== "new") this.two = id === "two"; this.newGame(); this.card.acts(); }
+  newGame(quiet) { Object.assign(this, { score: [0, 0], gain: [0, 0], dealer: Math.random() < 0.5 ? 0 : 1, over: null, log: [], hsDone: false }); this.deal(); if (!quiet) this.draw(); }
+  name(p) { return this.two ? `Player ${p + 1}` : p ? "The wall" : "You"; }
+  wall(p) { return !this.two && p === 1; }
+  deal() {
+    const d = shuffle(Array.from({ length: 52 }, (_, i) => ({ r: (i % 13) + 1, s: Math.floor(i / 13) }))), by = (a, b) => a.r - b.r || a.s - b.s;
+    Object.assign(this, { hands: [d.slice(0, 6).sort(by), d.slice(6, 12).sort(by)], deck: d.slice(12), kept: [[], []], crib: [], starter: null, phase: "discard", sel: [], count: 0, seq: [], old: [], said: [false, false], lastP: null, turn: 1 - this.dealer, shown: -1, reveal: null, discarded: [false, false] });
+    this.note(`${this.name(this.dealer)} ${this.dealer || this.two ? "deals" : "deal"}; the crib is ${this.whose(this.dealer)}.`);
+    if (!this.two) { const c = this.wallDiscard(this.hands[1], this.dealer === 1); this.discard(1, c); }
+    this.save();
+  }
+  whose(p) { return this.two ? `Player ${p + 1}'s` : p ? "the wall's" : "yours"; }
+  note(t) { this.log.unshift(t); this.log.length = Math.min(this.log.length, 40); }
+  peg(p, n, label) {
+    if (this.over || !n) return; this.score[p] = Math.min(121, this.score[p] + n); this.gain[p] = n; this.note(`${this.name(p)}: ${label} · ${n}`);
+    if (this.score[p] >= 121) {
+      const lose = this.score[1 - p], skunk = lose < 91 ? (lose < 61 ? " Double skunk!" : " Skunk!") : "";
+      this.over = (this.two ? `🎉 Player ${p + 1} wins, 121 to ${lose}.` : p ? `The wall wins, 121 to ${lose}.` : `🎉 You win, 121 to ${lose}!`) + skunk;
+      if (!this.two && !p && !this.hsDone) { this.hsDone = true; this._hs = 121 - lose; }
+    }
+  }
+  // ── the wall's choices ──
+  wallDiscard(h6, own) {
+    const seen = new Set(h6.map(cribName)), rest = []; for (let i = 0; i < 52; i++) { const c = { r: (i % 13) + 1, s: Math.floor(i / 13) }; if (!seen.has(cribName(c))) rest.push(c); }
+    let best = null;
+    for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) {
+      const keep = h6.filter((_, k) => k !== i && k !== j), disc = [h6[i], h6[j]];
+      let ev = 0; for (const st of rest) ev += cribScore(keep, st, false).total; ev /= rest.length;
+      const cv = cribScore(disc, null, true).total + disc.filter((c) => c.r === 5).length * 1.5 + (Math.abs(disc[0].r - disc[1].r) === 1 ? 0.6 : 0);
+      ev += own ? cv : -cv; if (!best || ev > best.ev) best = { ev, disc: [i, j] };
+    }
+    return best.disc;
+  }
+  wallPeg(p) {
+    const h = this.hands[p]; let best = -1, top = -Infinity;
+    h.forEach((c, i) => {
+      const n = this.count + cribVal(c); if (n > 31) return;
+      const pts = pegPoints([...this.seq, c], n).reduce((a, x) => a + x[1], 0); let v = pts * 3 + cribVal(c) * 0.04;
+      if (n === 5 || n === 21) v -= 2; else if (n < 15 && n > 4) v -= 0.6;
+      if (!this.seq.length) { if (cribVal(c) <= 4) v += 1; if (c.r === 5) v -= 2; }
+      if (this.seq.length && this.seq[this.seq.length - 1].r === c.r) v -= 0.4;
+      if (v > top) { top = v; best = i; }
+    });
+    return best;
+  }
+  // ── flow ──
+  canPlay(p) { return this.hands[p].some((c) => this.count + cribVal(c) <= 31); }
+  actor() { return this.phase === "discard" ? [1 - this.dealer, this.dealer].find((p) => !this.discarded[p]) : this.phase === "play" ? this.turn : null; }
+  discard(p, idx) {
+    const disc = idx.map((i) => this.hands[p][i]); this.crib.push(...disc); this.kept[p] = this.hands[p].filter((_, i) => !idx.includes(i)); this.hands[p] = this.kept[p].slice();
+    this.discarded[p] = true; this.sel = []; this.reveal = null;
+    if (this.discarded[0] && this.discarded[1]) this.cut();
+  }
+  cut() {
+    this.starter = this.deck[Math.floor(Math.random() * this.deck.length)]; this.phase = "play"; this.turn = 1 - this.dealer;
+    this.note(`Starter: ${cribName(this.starter)}`); if (this.starter.r === 11) this.peg(this.dealer, 2, "His heels (a jack turned up)");
+  }
+  resetCount() { this.old = this.seq; this.count = 0; this.seq = []; this.said = [false, false]; }
+  step() {
+    clearTimeout(this._t); if (this.over || this.phase !== "play") return this.render();
+    if (!this.hands[0].length && !this.hands[1].length) {
+      if (this.count > 0 && this.count < 31) this.peg(this.lastP, 1, "Last card");
+      if (!this.over) { this.phase = "show"; this.shown = -1; this.reveal = null; this.nextShow(); }
+      this.save(); return this.render();
+    }
+    const p = this.turn;
+    if (this.canPlay(p)) {
+      if (this.wall(p)) { this.busy = true; this.render(); this._t = setTimeout(() => { this.busy = false; this.playCard(p, this.wallPeg(p)); }, 1000); }
+      else { this.save(); this.render(); }
+      return;
+    }
+    if (this.canPlay(1 - p)) { if (this.hands[p].length && !this.said[p]) { this.said[p] = true; this.note(`${this.name(p)}: Go`); } this.turn = 1 - p; return this.step(); }
+    if (this.count > 0 && this.count < 31) this.peg(this.lastP, 1, "Go");
+    this.resetCount(); this.turn = 1 - this.lastP; this.step();
+  }
+  playCard(p, i) {
+    if (this._gone || i < 0) return;
+    const c = this.hands[p].splice(i, 1)[0]; this.count += cribVal(c); this.seq.push(c); this.old = []; this.lastP = p;
+    for (const [l, n] of pegPoints(this.seq, this.count)) this.peg(p, n, `${l} (${this.count})`);
+    if (this.over) { this.save(); return this.finish(); }
+    if (this.count === 31) this.resetCount();
+    this.turn = 1 - p; this.reveal = this.two ? this.reveal : null; this.step();
+  }
+  showList() { const nd = 1 - this.dealer; return [[nd, this.kept[nd], false], [this.dealer, this.kept[this.dealer], false], [this.dealer, this.crib, true]]; }
+  nextShow() {
+    this.shown++; if (this.shown > 2) { this.dealer = 1 - this.dealer; this.deal(); return; }
+    const [p, h, crib] = this.showList()[this.shown], sc = cribScore(h, this.starter, crib);
+    this.peg(p, sc.total, `${crib ? "crib" : "hand"} ${sc.total}`); if (this.over) this.finish();
+  }
+  finish() { this.render(); }
+  // ── drawing ──
+  draw() { this.card.stage(`<div class="crcol"><div class="crw"></div>${this.boardSvg()}</div><div class="side gside crside"></div>`); if (this.phase === "play" && !this.over) this.step(); else this.render(); }
+  // The pegboard: three streets per player (out, back, out), holes in fives, two leapfrogging pegs each.
+  hole(p, n) {
+    const X0 = 104, row = (st) => 34 + st * 58 + p * 20;
+    if (n === -1) return [X0 - 66, row(0)]; if (n <= 0) return [X0 - 44, row(0)]; if (n >= 121) return [1256, 102];
+    const st = Math.floor((n - 1) / 40), i = (n - 1) % 40, k = st === 1 ? 39 - i : i;
+    return [X0 + k * 26 + Math.floor(k / 5) * 14, row(st)];
+  }
+  boardSvg() {
+    let h = ""; const col = ["#2563eb", "#dc2626"];
+    for (let p = 0; p < 2; p++) for (let n = -1; n <= 120; n++) { const [x, y] = this.hole(p, n); h += `<circle cx="${x}" cy="${y}" r="3.8"/>`; }
+    let lab = ""; for (let st = 0; st < 3; st++) for (let k = 4; k < 40; k += 5) { const n = st * 40 + (st === 1 ? 40 - k : k + 1), [x, y] = this.hole(1, n); lab += `<text x="${x}" y="${y + 17}">${n}</text>`; }
+    const [a] = this.hole(0, 90), [b] = this.hole(0, 91), sx = (a + b) / 2, [gx, gy] = this.hole(0, 121);
+    const pegs = [0, 1].map((p) => ["b", "f"].map((k) => `<g class="crpeg ${k}" data-peg="${p}${k}"><circle r="9.5" fill="${col[p]}" stroke="#fff" stroke-width="2.5"/></g>`).join("")).join("");
+    return `<svg class="crboard" viewBox="0 0 1290 200"><defs><linearGradient id="crwood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07c45"/><stop offset="1" stop-color="#83562a"/></linearGradient></defs>
+      <rect x="2" y="2" width="1286" height="196" rx="28" fill="url(#crwood)" stroke="#5b3a1e" stroke-width="3"/>
+      <line x1="${sx}" y1="140" x2="${sx}" y2="176" stroke="#fde68a" stroke-width="2" stroke-dasharray="4 3"/><text class="crsk" x="${sx + 5}" y="136" style="text-anchor:start">skunk</text>
+      <g fill="#3b2412">${h}<circle cx="${gx}" cy="${gy}" r="7"/></g><text class="crsk" x="${gx}" y="${gy - 14}">121</text><g class="crlab">${lab}</g>${pegs}</svg>`;
+  }
+  pegs() {
+    const svg = this.card.root.querySelector(".crboard"); if (!svg) return; const fresh = !svg.dataset.set;
+    if (fresh) svg.classList.add("still");   // a new board: put the pegs straight in their holes, slide only later moves
+    for (let p = 0; p < 2; p++) {
+      const f = this.score[p], b = f - (this.gain?.[p] || 0);
+      for (const [k, n] of [["f", f], ["b", b > 0 ? b : -1]]) { const [x, y] = this.hole(p, n), g = svg.querySelector(`[data-peg="${p}${k}"]`); if (g) g.style.transform = `translate(${x}px,${y}px)`; }
+    }
+    if (fresh) { svg.getBoundingClientRect(); svg.dataset.set = 1; requestAnimationFrame(() => svg.classList.remove("still")); }
+  }
+  cardEl(c, attrs = "", cls = "") { return `<div class="scd up crc ${cls}" ${attrs}>${cardFace(c)}</div>`; }
+  backs(n, cls = "sm") { return Array.from({ length: n }, () => `<div class="scd dn crc ${cls}"></div>`).join(""); }
+  render() {
+    const root = this.card.root, w = root.querySelector(".crw"); if (!w) return;
+    const a = this.actor(), me = this.two ? (a ?? 0) : 0, hidden = this.two && a != null && this.reveal !== a && !this.over;
+    const other = 1 - me, H = this.hands[me];
+    let mid;
+    if (this.phase === "show" || (this.over && this.phase !== "play" && this.shown >= 0)) {
+      const [p, h, crib] = this.showList()[Math.max(0, Math.min(2, this.shown))], sc = cribScore(h, this.starter, crib);
+      mid = `<div class="crshow"><div class="crlbl">${esc(this.name(p))}: ${crib ? "crib" : "hand"}</div><div class="crrow">${h.map((c) => this.cardEl(c)).join("")}<div class="crgap"></div>${this.cardEl(this.starter, "", "st")}</div>
+        <div class="crsc">${sc.items.map(([l, n]) => `<div><span>${esc(l)}</span><b>${n}</b></div>`).join("") || `<div><span>Nineteen (nothing)</span><b>0</b></div>`}<div class="tot"><span>Total</span><b>${sc.total}</b></div></div></div>`;
+    } else {
+      const pile = this.seq.length ? this.seq : this.old;
+      mid = `<div class="crmid"><div class="crdeck"><div class="crlbl">Starter</div>${this.starter ? this.cardEl(this.starter, "", "st") : `<div class="scd dn crc"></div>`}</div>
+        <div class="crpile"><div class="crlbl">${this.phase === "play" ? "The play" : "&nbsp;"}</div><div class="crrow pile ${this.seq.length ? "" : "old"}">${pile.map((c) => this.cardEl(c)).join("")}</div><div class="crcount">${this.phase === "play" ? this.count : ""}</div></div>
+        <div class="crdeck"><div class="crlbl">Crib · ${esc(this.whose(this.dealer))}</div>${this.crib.length ? `<div class="scd dn crc"></div><small>${this.crib.length} cards</small>` : `<div class="crslot"></div>`}</div></div>`;
+    }
+    const playable = (c) => this.phase === "play" && this.turn === me && !this.busy && this.count + cribVal(c) <= 31;
+    const handHtml = hidden ? `${this.backs(H.length, "")}<button class="pill on crreveal" data-cr="reveal">${esc(this.name(a))}: show my cards</button>`
+      : H.map((c, i) => this.cardEl(c, `data-ci="${i}"`, (this.sel.includes(i) ? "pick " : "") + (this.phase === "play" && !playable(c) ? "dim" : ""))).join("");
+    w.innerHTML = `<div class="crtop"><div class="crlbl">${esc(this.name(other))}${this.dealer === other ? " · dealer" : ""}</div><div class="crrow">${this.backs(this.hands[other].length)}</div></div>${mid}
+      ${this.phase === "show" ? "" : `<div class="crhand"><div class="crlbl">${esc(this.two ? this.name(me) : "Your cards")}${this.dealer === me ? " · dealer" : ""}</div><div class="crrow">${handHtml}</div></div>`}`;
+    const side = root.querySelector(".crside"); if (side) side.innerHTML = this.sideHtml(me, hidden);
+    this.status(me, hidden); this.pegs();
+    if (this._hs != null) { const m = this._hs; this._hs = null; this._hsT = setTimeout(() => this.card.highScore("crib", m, "points ahead", () => this.draw()), 1800); }
+  }
+  sideHtml(me, hidden) {
+    const track = (p) => `<div class="prow ${this.actor() === p ? "on" : ""}"><b><i class="crdot p${p}"></i>${esc(this.name(p))}<span class="crpts">${this.score[p]}</span></b>
+      <small>${this.gain[p] ? `last peg +${this.gain[p]} · ` : ""}${121 - this.score[p]} to go</small></div>`;
+    let btn = "";
+    if (this.over) btn = `<button class="pill on" data-cr="again">Play again</button>`;
+    else if (this.phase === "discard" && !hidden) btn = `<button class="pill ${this.sel.length === 2 ? "on" : ""}" data-cr="crib" ${this.sel.length === 2 ? "" : "disabled"}>Put 2 in ${esc(this.whose(this.dealer) === "yours" ? "your" : this.whose(this.dealer))} crib</button>`;
+    else if (this.phase === "show") btn = `<button class="pill on" data-cr="next">${this.shown < 2 ? "Next count" : "Next hand"}</button>`;
+    return `${track(0)}${track(1)}${btn}<div class="crlog">${this.log.slice(0, 12).map((l) => `<div>${esc(l)}</div>`).join("")}</div>`;
+  }
+  status(me, hidden) {
+    if (this.over) return this.card.msg(this.over);
+    if (hidden) return this.card.msg(`Pass to ${this.name(this.actor())}`);
+    const you = this.two ? this.name(me) : "You";
+    if (this.phase === "discard") return this.card.msg(`${you}: choose 2 cards for ${this.whose(this.dealer) === "yours" ? "your" : this.whose(this.dealer)} crib`);
+    if (this.phase === "play") return this.card.msg(this.wall(this.turn) ? `The wall is playing… count ${this.count}` : `${you}: play a card · count ${this.count}`);
+    if (this.phase === "show") { const [p, , crib] = this.showList()[this.shown]; return this.card.msg(`Counting ${this.two ? this.name(p) + "'s" : p ? "the wall's" : "your"} ${crib ? "crib" : "hand"}`); }
+  }
+  click(e) {
+    const b = e.target.closest("[data-cr]"), act = b?.dataset.cr;
+    if (act === "again") return this.newGame();
+    if (this.over) return;
+    if (act === "reveal") { this.reveal = this.actor(); return this.render(); }
+    if (act === "next") { this.nextShow(); this.save(); return this.draw(); }
+    const a = this.actor(), me = this.two ? a : 0;
+    if (act === "crib" && this.sel.length === 2) { this.discard(me, this.sel); this.save(); return this.phase === "play" ? this.step() : this.render(); }
+    const ce = e.target.closest("[data-ci]"); if (!ce || (this.two && this.reveal !== a)) return; const i = +ce.dataset.ci;
+    if (this.phase === "discard" && a === me) { this.sel = this.sel.includes(i) ? this.sel.filter((x) => x !== i) : this.sel.length < 2 ? [...this.sel, i] : [this.sel[1], i]; return this.render(); }
+    if (this.phase === "play" && this.turn === me && !this.busy && this.count + cribVal(this.hands[me][i]) <= 31) this.playCard(me, i);
+  }
+}
+
+const MAKERS = { checkers: Checkers, crib: Cribbage, chess: Chess, pool: Pool, golf: MiniGolf, hang: Hangman, sol: Solitaire, poople: Poople, wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship, globle: Globle };
 
 class WallGames extends HTMLElement {
   setConfig(c) { this._c = c || {}; }
