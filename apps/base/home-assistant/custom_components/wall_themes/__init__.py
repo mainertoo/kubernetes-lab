@@ -12,6 +12,7 @@
 - wall_clock/* WebSocket API    cities, alarms and timers behind it (clock.py)
 - wall_music/* WebSocket API    song lists and queue editing for the Music page (music.py)
 - wall_snow/* WebSocket API     mountains and snow reports, and the snow_report action (snow.py)
+- wall_sports/tsn WebSocket API  World Juniors (and other IIHF) games from TSN for the Sports page; TSN sends no CORS header (sports.py)
 - /wall_themes/wall-whiteboard.js + /api/wall_whiteboard/*  the Draw page and its saved boards (whiteboard.py)
 - /wall_themes/wall-news.js + wall_news/* WebSocket API    the News page: feeds in tabs, read every 15 min (news.py)
 - /wall_themes/wall-games.js     Games page: Wordle, Sudoku, Tic-tac-toe, Crossword, Word finder (all in the page)
@@ -49,6 +50,7 @@ from .media_source import async_setup_photos
 from .news import async_setup_news
 from .music import async_setup_music
 from .snow import async_setup_snow
+from .sports import async_setup_sports
 from .whiteboard import async_setup_whiteboard
 
 DOMAIN = "wall_themes"
@@ -113,5 +115,6 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     await async_setup_photos(hass)
     async_setup_whiteboard(hass)
     await async_setup_news(hass)
+    async_setup_sports(hass)
     async_setup_intercom(hass, DOMAIN)
     return True
