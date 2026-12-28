@@ -2,7 +2,8 @@
  * A menu of simple touch games: Wordle (daily, practice or 2 players), Sudoku, Tic-tac-toe, Crossword, Word finder,
  * Rare Finds, Mastermind, Battleship (both against the wall or 2 players), Globle (find the country; guesses turn
  * redder the closer they are; outlines from Natural Earth, public domain, in wall-games-globle.js), Hangman,
- * Solitaire (Klondike, draw 1 or 3) and Poople (a daily word ladder to POOP, after poople.io).
+ * Solitaire (Klondike, draw 1 or 3), Poople (a daily word ladder to POOP, after poople.io), Pool (8-ball or 9-ball) and
+ * Mini golf (nine holes drawn here), both top-down on a canvas with simple ball physics.
  * Rare Finds is our own take on rarity trivia like Krillion, with its own questions.
  * Everything runs in the page: puzzles are generated here (Sudoku with one solution, crosswords
  * laid out from the clue list below), games in progress are kept in this browser's localStorage.
@@ -28,6 +29,7 @@ const BOARDS = {
   poople: { title: "Poople (no hints)", unit: "over par", high: false },
   "sol-1": { title: "Solitaire · Draw 1", unit: "moves", high: false },
   "sol-3": { title: "Solitaire · Draw 3", unit: "moves", high: false },
+  golf: { title: "Mini golf (9 holes)", unit: "strokes", high: false },
 };
 const hs = {
   list: (b) => store.get("hs-" + b, []),
@@ -131,6 +133,8 @@ const GAMES = [
   { id: "hang", name: "Hangman", icon: "mdi:human-handsup", color: "#7c3aed", blurb: "Guess the word one letter at a time, or say it" },
   { id: "sol", name: "Solitaire", icon: "mdi:cards-playing-spade-multiple", color: "#15803d", blurb: "Klondike: tap or drag the cards, draw one or three" },
   { id: "poople", name: "Poople", icon: "mdi:emoticon-poop", color: "#a16207", blurb: "Turn today's word into POOP, one letter at a time" },
+  { id: "pool", name: "Pool", icon: "mdi:billiards", color: "#166534", blurb: "8-ball or 9-ball, against the wall or a friend" },
+  { id: "golf", name: "Mini golf", icon: "mdi:golf", color: "#65a30d", blurb: "Nine holes with sand, water and a windmill; 1 or 2 players" },
 ];
 
 const CSS = `
@@ -156,8 +160,8 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .back{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--wt-column, #eef0f3)}
 .back ha-icon{--mdc-icon-size:32px}
 .stage{flex:1;min-height:0;padding:6px 28px 110px;display:flex;justify-content:center;align-items:flex-start;gap:36px;overflow:hidden}
-.menu{display:grid;grid-template-columns:repeat(4,minmax(280px,360px));gap:22px;align-content:start;padding-top:20px}
-.tile{display:flex;flex-direction:column;gap:12px;padding:26px;border-radius:var(--wt-radius, 22px);background:var(--wt-card, var(--ha-card-background, #fff));box-shadow:var(--wt-shadow, 0 2px 10px rgba(0,0,0,.08));min-height:200px}
+.menu{display:grid;grid-template-columns:repeat(5,minmax(240px,340px));gap:20px;align-content:start;padding-top:20px}
+.tile{display:flex;flex-direction:column;gap:10px;padding:22px 24px;border-radius:var(--wt-radius, 22px);background:var(--wt-card, var(--ha-card-background, #fff));box-shadow:var(--wt-shadow, 0 2px 10px rgba(0,0,0,.08));min-height:176px}
 .tile:active{transform:scale(.98)}
 .tile .ic{display:grid;place-items:center;width:72px;height:72px;border-radius:20px;color:#fff}
 .tile .ic ha-icon{--mdc-icon-size:44px}
@@ -257,6 +261,14 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .hs td:first-child{width:36px;opacity:.6;font-weight:800}.hs td.n{font-weight:800;white-space:nowrap}.hs td.d{opacity:.6;font-size:16px}
 .hs tr.me td{background:color-mix(in srgb, #facc15 30%, transparent)}.hsname .kr .pill{margin:0 4px}
 .side{display:flex;flex-direction:column;gap:18px;width:440px}
+/* Pool + Mini golf */
+.cvw{flex:none}.cvw canvas{display:block;width:min(1390px,calc(100vw - 470px));height:auto;border-radius:18px;touch-action:none;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.gside{width:360px;gap:12px}.prow{padding:12px 16px;border-radius:16px;background:var(--wt-card, #fff);box-shadow:var(--wt-shadow, 0 2px 10px rgba(0,0,0,.08))}
+.prow.on{box-shadow:0 0 0 3px var(--wt-accent, #3b82f6) inset}.prow b{font-size:22px;display:block}.prow small{font-size:16px;opacity:.7}
+.pdots{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;min-height:30px}.pdot{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c);color:#111;font:800 12px system-ui;font-style:normal;box-shadow:inset 0 0 0 7px var(--c),inset 0 0 0 30px #fff}
+.pdot.st{background:#fff;box-shadow:inset 0 7px 0 #fff,inset 0 -7px 0 #fff,inset 0 0 0 30px var(--c)}.pnote{text-align:left;min-height:52px;max-width:none}
+.gcard{border-collapse:collapse;font-size:15px;width:100%}.gcard th,.gcard td{padding:5px 3px;text-align:center;border-bottom:1px solid var(--wt-track, #e5e7eb)}.gcard td:first-child{text-align:left;font-weight:700}
+.gcard td.cur{background:color-mix(in srgb, var(--wt-accent, #3b82f6) 18%, transparent)}.gcard tr.me td:first-child{color:var(--wt-accent, #3b82f6)}
 /* Hangman */
 .hg{display:flex;gap:40px;align-items:center}
 .hgw{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:900px}
@@ -1752,7 +1764,456 @@ class Solitaire {
 }
 const fmtSecs = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-const MAKERS = { hang: Hangman, sol: Solitaire, poople: Poople, wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship, globle: Globle };
+/* ───────── Pool and Mini golf: top-down canvas games with simple ball physics ───────── */
+const PH = {
+  seg(b, x1, y1, x2, y2, r, e) {   // ball against a wall segment: push out, bounce off its normal
+    const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy; let t = L2 ? ((b.x - x1) * dx + (b.y - y1) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+    const px = x1 + t * dx, py = y1 + t * dy; let nx = b.x - px, ny = b.y - py; const d = Math.hypot(nx, ny);
+    if (d >= r || d === 0) return false; nx /= d; ny /= d; b.x = px + nx * r; b.y = py + ny * r;
+    const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny; }
+    return true;
+  },
+  pair(a, b, d2, e) {   // two equal balls
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d >= d2 || d === 0) return false;
+    const nx = dx / d, ny = dy / d, ov = (d2 - d) / 2; a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
+    const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (rv < 0) { const j = -(1 + e) * rv / 2; a.vx -= j * nx; a.vy -= j * ny; b.vx += j * nx; b.vy += j * ny; }
+    return true;
+  },
+  roll(b, decel, dt) { const s = Math.hypot(b.vx, b.vy); if (!s) return; const n = Math.max(0, s - decel * dt); b.vx *= n / s; b.vy *= n / s; if (n < 5) b.vx = b.vy = 0; },
+};
+const toCanvas = (cv, e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+// Pull-back aiming: press anywhere and drag away from the ball. The shot goes from the finger through the ball, harder
+// the further the finger has moved since it touched down. Let go to shoot; slide back to the start to cancel.
+const PULL = 330;
+const aimFrom = (bx, by, a) => { const dx = bx - a.x, dy = by - a.y, d = Math.hypot(dx, dy); if (d > 6) { a.dx = dx / d; a.dy = dy / d; } a.p = Math.min(1, Math.hypot(a.x - a.sx, a.y - a.sy) / PULL); return a; };
+const powerBar = (g, x, y, p) => { g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(x, y, 220, 18); g.fillStyle = `hsl(${120 - 120 * p},85%,50%)`; g.fillRect(x, y, 220 * p, 18); g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(x, y, 220, 18); };
+
+/* Pool: 8-ball or 9-ball, vs the wall or 2 players */
+const POOL = { W: 1300, H: 650, RAIL: 45, R: 15, DEC: 230, MAXV: 2900, CJ: 38, SJ: 25 };
+const POOL_COL = ["#ffffff", "#f5c400", "#1d4ed8", "#dc2626", "#6d28d9", "#f97316", "#15803d", "#7f1d1d", "#111111"];
+const POOL_SEGS = (() => {
+  const { W, H, CJ, SJ } = POOL, m = W / 2;
+  return [[CJ, 0, m - SJ, 0], [m + SJ, 0, W - CJ, 0], [CJ, H, m - SJ, H], [m + SJ, H, W - CJ, H], [0, CJ, 0, H - CJ], [W, CJ, W, H - CJ],
+    [CJ, 0, CJ - 12, -26], [0, CJ, -26, CJ - 12], [W - CJ, 0, W - CJ + 12, -26], [W, CJ, W + 26, CJ - 12],
+    [CJ, H, CJ - 12, H + 26], [0, H - CJ, -26, H - CJ + 12], [W - CJ, H, W - CJ + 12, H + 26], [W, H - CJ, W + 26, H - CJ + 12],
+    [m - SJ, 0, m - SJ + 5, -24], [m + SJ, 0, m + SJ - 5, -24], [m - SJ, H, m - SJ + 5, H + 24], [m + SJ, H, m + SJ - 5, H + 24]];
+})();
+const POCKETS = (() => { const { W, H } = POOL; return [[-6, -6], [W / 2, -12], [W + 6, -6], [-6, H + 6], [W / 2, H + 12], [W + 6, H + 6]]; })();
+const poolGroup = (id) => (id >= 1 && id <= 7 ? "solid" : id >= 9 ? "stripe" : id === 8 ? "eight" : "cue");
+class Pool {
+  constructor(card) {
+    this.card = card; const s = store.get("pool", null);
+    if (s?.balls) Object.assign(this, s); else { Object.assign(this, { kind: "8", cpu: true, score: [0, 0], starter: 0 }); this.rack(); }
+    this.aim = null; this.moving = false;
+  }
+  save() { const { kind, cpu, score, starter, balls, turn, groups, inHand, over, broke, note } = this; store.set("pool", { kind, cpu, score, starter, balls, turn, groups, inHand, over, broke, note }); }
+  destroy() { cancelAnimationFrame(this._raf); clearTimeout(this._cpuT); this._gone = true; }
+  rack() {
+    const { W, H, R } = POOL, fx = W * 0.72, fy = H / 2, dx = R * Math.sqrt(3) + 0.8, sp = 2 * R + 0.8, pos = [];
+    const rows = this.kind === "8" ? [1, 2, 3, 4, 5] : [1, 2, 3, 2, 1];
+    rows.forEach((n, i) => { for (let j = 0; j < n; j++) pos.push([fx + i * dx, fy + (j - (n - 1) / 2) * sp]); });
+    let ids;
+    if (this.kind === "8") {   // 1 at the apex, 8 in the middle, a solid and a stripe in the back corners
+      const so = shuffle([2, 3, 4, 5, 6, 7]), st = shuffle([9, 10, 11, 12, 13, 14, 15]), back = Math.random() < 0.5 ? [so.pop(), st.pop()] : [st.pop(), so.pop()];
+      const rest = shuffle([...so, ...st]); ids = []; for (let k = 0; k < 15; k++) ids.push(k === 0 ? 1 : k === 4 ? 8 : k === 10 ? back[0] : k === 14 ? back[1] : rest.pop());
+    } else { const rest = shuffle([2, 3, 4, 5, 6, 7, 8]); ids = pos.map((_, k) => (k === 0 ? 1 : k === 4 ? 9 : rest.pop())); }
+    this.balls = [{ id: 0, x: W * 0.22, y: H / 2, vx: 0, vy: 0, in: false }, ...ids.map((id, k) => ({ id, x: pos[k][0] + (Math.random() - 0.5) * 0.6, y: pos[k][1] + (Math.random() - 0.5) * 0.6, vx: 0, vy: 0, in: false }))];
+    Object.assign(this, { turn: this.starter, groups: [null, null], inHand: "kitchen", over: null, broke: false, note: "Break! Drag the cue ball behind the line to move it, then pull back to shoot." });
+    this.save();
+  }
+  acts() { return [{ id: "k8", label: "8-ball", on: this.kind === "8" }, { id: "k9", label: "9-ball", on: this.kind === "9" }, { id: "cpu", label: "vs Wall", on: this.cpu }, { id: "two", label: "2 players", on: !this.cpu }, { id: "new", label: "New game" }]; }
+  act(id) {
+    if (this.moving) return;
+    if (id === "k8" || id === "k9") { this.kind = id[1]; this.score = [0, 0]; } else if (id === "cpu" || id === "two") { this.cpu = id === "cpu"; this.score = [0, 0]; }
+    clearTimeout(this._cpuT); this.starter = 0; this.rack(); this.card.acts(); this.draw();
+  }
+  name(p) { return this.cpu ? (p ? "The wall" : "You") : `Player ${p + 1}`; }
+  cue() { return this.balls[0]; }
+  live() { return this.balls.filter((b) => !b.in && b.id); }
+  targets(p) {   // balls the player may aim at first
+    const L = this.live();
+    if (this.kind === "9") { const lo = Math.min(...L.map((b) => b.id)); return L.filter((b) => b.id === lo); }
+    const g = this.groups[p]; if (!g) return L.filter((b) => b.id !== 8);
+    const mine = L.filter((b) => poolGroup(b.id) === g); return mine.length ? mine : L.filter((b) => b.id === 8);
+  }
+  myTurn() { return !this.over && !this.moving && !(this.cpu && this.turn === 1); }
+  free(x, y, skip) { const { W, H, R } = POOL; return x > R && x < W - R && y > R && y < H - R && this.balls.every((b) => b === skip || b.in || Math.hypot(b.x - x, b.y - y) > 2 * R + 1); }
+  // ── drawing ──
+  draw() {
+    const { W, H, RAIL } = POOL;
+    this.card.stage(`<div class="cvw"><canvas width="${W + 2 * RAIL}" height="${H + 2 * RAIL}"></canvas></div><div class="side gside">${this.sideHtml()}</div>`);
+    this.cv = this.card.root.querySelector("canvas"); this.g = this.cv.getContext("2d"); this.bg = null; this.bind(); this.paint(); this.status();
+    if (this.cpu && this.turn === 1 && !this.over && !this.moving) this.cpuSoon();
+  }
+  sideHtml() {
+    const dots = (p) => {
+      const L = this.live(); let ids;
+      if (this.kind === "9") ids = p === this.turn ? L.map((b) => b.id).sort((a, b) => a - b) : [];
+      else ids = this.groups[p] ? L.filter((b) => poolGroup(b.id) === this.groups[p]).map((b) => b.id).sort((a, b) => a - b) : [];
+      return ids.map((id) => `<i class="pdot ${id > 8 ? "st" : ""}" style="--c:${POOL_COL[id > 8 ? id - 8 : id]}">${id}</i>`).join("");
+    };
+    const row = (p) => `<div class="prow ${this.turn === p && !this.over ? "on" : ""}"><b>${esc(this.name(p))}</b><small>${this.kind === "8" ? (this.groups[p] ? (this.groups[p] === "solid" ? "Solids" : "Stripes") : "Open table") : "Lowest ball first"} · ${this.score[p]} won</small><div class="pdots">${dots(p)}</div></div>`;
+    return `${row(0)}${row(1)}<div class="info pnote">${esc(this.note || "")}</div>${this.over ? `<button class="pill on" data-pool="again">Play again</button>` : ""}
+      <div class="info">Pull back from the cue ball and let go to shoot; the further you pull, the harder.</div>`;
+  }
+  side() { const el = this.card.root.querySelector(".gside"); if (el) el.innerHTML = this.sideHtml(); }
+  status() {
+    if (this.over) { this.card.msg(this.over.w === 0 && this.cpu ? "🎉 You win!" : this.cpu ? "The wall wins" : `🎉 ${this.name(this.over.w)} wins!`); return; }
+    const g = this.groups[this.turn], who = this.name(this.turn);
+    this.card.msg(this.cpu && this.turn === 1 ? "The wall is lining up a shot…" : `${who}${this.cpu ? "r" : "'s"} turn${this.kind === "8" && g ? ` · ${g === "solid" ? "solids" : "stripes"}` : ""}${this.inHand ? " · ball in hand" : ""}`);
+  }
+  background() {
+    const { W, H, RAIL, CJ } = POOL, c = document.createElement("canvas"); c.width = W + 2 * RAIL; c.height = H + 2 * RAIL; const g = c.getContext("2d");
+    g.fillStyle = "#5b3418"; g.beginPath(); g.roundRect(0, 0, c.width, c.height, 26); g.fill();
+    g.fillStyle = "#0d5f34"; g.fillRect(RAIL - 14, RAIL - 14, W + 28, H + 28);
+    const fl = g.createRadialGradient(c.width / 2, c.height / 2, 80, c.width / 2, c.height / 2, W * 0.7); fl.addColorStop(0, "#1c9a57"); fl.addColorStop(1, "#11743f");
+    g.fillStyle = fl; g.fillRect(RAIL, RAIL, W, H);
+    g.fillStyle = "#050505"; for (const [x, y] of POCKETS) { g.beginPath(); g.arc(RAIL + x, RAIL + y, x === W / 2 ? 24 : 29, 0, 7); g.fill(); }
+    g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 2; g.beginPath(); g.moveTo(RAIL + W * 0.25, RAIL); g.lineTo(RAIL + W * 0.25, RAIL + H); g.stroke();
+    g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.arc(RAIL + W * 0.72, RAIL + H / 2, 3, 0, 7); g.fill();
+    g.fillStyle = "#e9d8a6"; for (let i = 1; i < 8; i++) if (i !== 4) for (const y of [RAIL / 2, H + RAIL * 1.5]) { g.beginPath(); g.arc(RAIL + (W * i) / 8, y, 3.5, 0, 7); g.fill(); }
+    for (let i = 1; i < 4; i++) for (const x of [RAIL / 2, W + RAIL * 1.5]) { g.beginPath(); g.arc(x, RAIL + (H * i) / 4, 3.5, 0, 7); g.fill(); }
+    void CJ; return c;
+  }
+  ball(g, b) {
+    const { R, RAIL } = POOL, x = RAIL + b.x, y = RAIL + b.y;
+    g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.arc(x + 3, y + 4, R, 0, 7); g.fill();
+    const col = POOL_COL[b.id > 8 ? b.id - 8 : b.id];
+    g.save(); g.beginPath(); g.arc(x, y, R, 0, 7); g.clip();
+    g.fillStyle = b.id > 8 ? "#f8f8f2" : col; g.fillRect(x - R, y - R, 2 * R, 2 * R);
+    if (b.id > 8) { g.fillStyle = col; g.fillRect(x - R, y - R * 0.55, 2 * R, R * 1.1); }
+    if (b.id) { g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, R * 0.48, 0, 7); g.fill(); g.fillStyle = "#111"; g.font = `800 ${b.id > 9 ? 10 : 12}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(b.id, x, y + 0.5); }
+    const sh = g.createRadialGradient(x - R * 0.4, y - R * 0.45, 1, x, y, R * 1.1); sh.addColorStop(0, "rgba(255,255,255,.55)"); sh.addColorStop(0.35, "rgba(255,255,255,0)"); sh.addColorStop(1, "rgba(0,0,0,.28)");
+    g.fillStyle = sh; g.fillRect(x - R, y - R, 2 * R, 2 * R); g.restore();
+  }
+  ray(ox, oy, dx, dy) {   // first ball the cue ball would touch along (dx,dy): distance and that ball
+    const { R, W, H } = POOL; let best = null;
+    for (const b of this.live()) {
+      const fx = b.x - ox, fy = b.y - oy, t = fx * dx + fy * dy; if (t <= 0) continue;
+      const d2 = fx * fx + fy * fy - t * t, rr = 4 * R * R; if (d2 > rr) continue;
+      const s = t - Math.sqrt(rr - d2); if (!best || s < best.s) best = { s, b };
+    }
+    if (best) return best;
+    const ts = [dx > 0 ? (W - R - ox) / dx : dx < 0 ? (R - ox) / dx : 1e9, dy > 0 ? (H - R - oy) / dy : dy < 0 ? (R - oy) / dy : 1e9];
+    return { s: Math.max(0, Math.min(...ts)), b: null };
+  }
+  paint() {
+    const g = this.g; if (!g) return; const { R, RAIL } = POOL;
+    if (!this.bg) this.bg = this.background(); g.drawImage(this.bg, 0, 0);
+    for (const b of this.balls) if (!b.in) this.ball(g, b);
+    const c = this.cue(), a = this.aim;
+    if (this.inHand && this.myTurn() && !c.in) { g.strokeStyle = "rgba(255,255,255,.7)"; g.setLineDash([6, 6]); g.lineWidth = 2; g.beginPath(); g.arc(RAIL + c.x, RAIL + c.y, R + 9, 0, 7); g.stroke(); g.setLineDash([]); }
+    if (a && a.mode === "aim" && a.dx != null) {
+      const hit = this.ray(c.x, c.y, a.dx, a.dy), gx = c.x + a.dx * hit.s, gy = c.y + a.dy * hit.s;
+      g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 2; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(RAIL + c.x, RAIL + c.y); g.lineTo(RAIL + gx, RAIL + gy); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(RAIL + gx, RAIL + gy, R, 0, 7); g.stroke();
+      if (hit.b) { const nx = hit.b.x - gx, ny = hit.b.y - gy, d = Math.hypot(nx, ny) || 1; g.strokeStyle = "rgba(255,230,120,.9)"; g.beginPath(); g.moveTo(RAIL + hit.b.x, RAIL + hit.b.y); g.lineTo(RAIL + hit.b.x + (nx / d) * 130, RAIL + hit.b.y + (ny / d) * 130); g.stroke(); }
+      const back = 26 + a.p * 90;   // the cue stick, drawn back by the power
+      g.strokeStyle = "#d9b77c"; g.lineWidth = 9; g.lineCap = "round"; g.beginPath(); g.moveTo(RAIL + c.x - a.dx * back, RAIL + c.y - a.dy * back); g.lineTo(RAIL + c.x - a.dx * (back + 380), RAIL + c.y - a.dy * (back + 380)); g.stroke(); g.lineCap = "butt";
+      powerBar(g, RAIL + 20, 12, a.p);
+    }
+  }
+  bind() {
+    const cv = this.cv;
+    cv.onpointerdown = (e) => {
+      if (!this.myTurn()) return; const [px, py] = toCanvas(cv, e), x = px - POOL.RAIL, y = py - POOL.RAIL, c = this.cue();
+      cv.setPointerCapture(e.pointerId);
+      if (this.inHand && Math.hypot(x - c.x, y - c.y) < POOL.R * 2.6) { this.aim = { mode: "place" }; return; }
+      this.aim = aimFrom(c.x, c.y, { mode: "aim", sx: x, sy: y, x, y });
+    };
+    cv.onpointermove = (e) => {
+      const a = this.aim; if (!a) return; const [px, py] = toCanvas(cv, e), x = px - POOL.RAIL, y = py - POOL.RAIL, c = this.cue();
+      if (a.mode === "place") { const nx = this.inHand === "kitchen" ? Math.min(x, POOL.W * 0.25) : x; if (this.free(nx, y, c)) { c.x = nx; c.y = y; } }
+      else { a.x = x; a.y = y; aimFrom(c.x, c.y, a); }
+      this.paint();
+    };
+    cv.onpointerup = () => {
+      const a = this.aim; this.aim = null; if (!a) return;
+      if (a.mode === "aim" && a.p > 0.04 && a.dx != null) this.shoot(a.dx, a.dy, a.p); else { this.save(); this.paint(); }
+    };
+    cv.onpointercancel = () => { this.aim = null; this.paint(); };
+  }
+  // ── the shot ──
+  shoot(dx, dy, p) {
+    const c = this.cue(), v = Math.max(0.06, p) ** 1.15 * POOL.MAXV;
+    c.vx = dx * v; c.vy = dy * v; this.inHand = false; this.moving = true; this.aim = null;
+    const L = this.live(); this.shot = { first: null, potted: [], low: L.length ? Math.min(...L.map((b) => b.id)) : 0 };
+    this.card.msg("…"); this._last = performance.now(); this._raf = requestAnimationFrame((t) => this.step(t));
+  }
+  step(t) {
+    if (this._gone) return;
+    const { R, DEC, W, H } = POOL, dt = Math.min(1 / 30, (t - this._last) / 1000); this._last = t;
+    const B = this.balls.filter((b) => !b.in), vmax = Math.max(...B.map((b) => Math.hypot(b.vx, b.vy)));
+    const n = Math.max(1, Math.ceil((vmax * dt) / (R * 0.4))), h = dt / n;
+    for (let k = 0; k < n; k++) {
+      for (const b of B) { if (b.in) continue; b.x += b.vx * h; b.y += b.vy * h; }
+      for (const b of B) {
+        if (b.in) continue;
+        for (const s of POOL_SEGS) PH.seg(b, s[0], s[1], s[2], s[3], R, 0.78);
+        if (b.x < -R * 1.6 || b.x > W + R * 1.6 || b.y < -R * 1.6 || b.y > H + R * 1.6 || POCKETS.some(([px, py]) => Math.hypot(b.x - px, b.y - py) < 14)) { b.in = true; b.vx = b.vy = 0; this.shot.potted.push(b.id); }
+      }
+      for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+        const a = B[i], b = B[j]; if (a.in || b.in) continue;
+        if (PH.pair(a, b, 2 * R, 0.95) && this.shot.first == null && (a.id === 0 || b.id === 0)) this.shot.first = a.id === 0 ? b.id : a.id;
+      }
+      for (const b of B) PH.roll(b, DEC, h);
+    }
+    this.paint();
+    if (this.balls.some((b) => !b.in && (b.vx || b.vy))) this._raf = requestAnimationFrame((x) => this.step(x)); else { this.moving = false; this.endShot(); }
+  }
+  spot(b) {   // back on the foot spot, or the nearest free place behind it
+    const { W, H, R } = POOL; let x = W * 0.72; while (!this.free(x, H / 2, b) && x < W - R) x += 2;
+    Object.assign(b, { x, y: H / 2, vx: 0, vy: 0, in: false });
+  }
+  endShot() {
+    const s = this.shot, me = this.turn, op = 1 - me, cueIn = s.potted.includes(0), pot = s.potted.filter((id) => id !== 0), c = this.cue();
+    let foul = "", end = null, keep = false;
+    if (cueIn) foul = "Scratch"; else if (s.first == null) foul = "No ball hit";
+    if (this.kind === "9") {
+      if (!foul && s.first !== s.low) foul = `Hit the ${s.first} before the ${s.low}`;
+      if (pot.includes(9)) { if (!foul) end = me; else this.spot(this.balls.find((b) => b.id === 9)); }
+      keep = !foul && pot.length > 0;
+    } else {
+      const mine = this.groups[me], left = (g) => this.live().filter((b) => poolGroup(b.id) === g).length;
+      if (!foul && this.broke) {
+        if (mine) { const cleared = left(mine) + pot.filter((id) => poolGroup(id) === mine).length === 0; if (cleared ? s.first !== 8 : poolGroup(s.first) !== mine) foul = "Wrong ball first"; }
+        else if (s.first === 8) foul = "Hit the 8 first";
+      }
+      if (pot.includes(8)) {
+        if (!this.broke) this.spot(this.balls.find((b) => b.id === 8));
+        else { const clearedBefore = mine && left(mine) === 0 && !pot.some((id) => poolGroup(id) === mine); end = clearedBefore && !foul ? me : op; }
+      }
+      if (!end && end !== 0 && !foul && this.broke && !mine) { const f = pot.find((id) => id !== 8); if (f) { const g = poolGroup(f); this.groups[me] = g; this.groups[op] = g === "solid" ? "stripe" : "solid"; } }
+      const g = this.groups[me]; keep = !foul && (g ? pot.some((id) => poolGroup(id) === g) : pot.some((id) => id !== 8));
+    }
+    this.broke = true;
+    if (cueIn) { c.in = false; const { W, H } = POOL; c.x = W * 0.22; c.y = H / 2; if (!this.free(c.x, c.y, c)) for (let y = 30; y < H; y += 20) if (this.free(c.x, y, c)) { c.y = y; break; } }
+    if (end != null) {
+      this.over = { w: end }; this.score[end]++; this.starter = 1 - this.starter;
+      this.note = end === me ? `${this.name(me)} sank the ${this.kind === "8" ? "8" : "9"}!` : `${this.name(me)} ${pot.includes(8) && !foul ? "sank the 8 too early" : "fouled on the 8"}.`;
+    } else if (foul) { this.turn = op; this.inHand = "any"; this.note = `${foul}: ${this.name(op)} ${this.cpu && op === 0 ? "have" : "has"} ball in hand (drag the cue ball anywhere).`; }
+    else if (keep) this.note = `${this.name(me)} potted ${pot.join(", ")}: ${this.cpu && me === 0 ? "go again" : "shoots again"}.`;
+    else { this.turn = op; this.note = pot.length ? `Potted ${pot.join(", ")}, but not ${this.cpu && me === 0 ? "yours" : "theirs"}.` : "Nothing went in."; }
+    this.save(); this.side(); this.paint(); this.status();
+    if (this.cpu && this.turn === 1 && !this.over) this.cpuSoon();
+  }
+  // ── the wall's shot: the straightest clear pot it can find, a little off now and then ──
+  cpuSoon() { clearTimeout(this._cpuT); this._cpuT = setTimeout(() => this.cpuShot(), 1100); }
+  clear(ax, ay, bx, by, skip) {
+    const { R } = POOL, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+    return this.live().concat(this.cue().in ? [] : [this.cue()]).every((b) => {
+      if (skip.includes(b)) return true; let t = ((b.x - ax) * dx + (b.y - ay) * dy) / L2; t = Math.max(0, Math.min(1, t));
+      return Math.hypot(b.x - (ax + t * dx), b.y - (ay + t * dy)) > 2 * R - 1;
+    });
+  }
+  plan(cx, cy) {
+    const { R, DEC, MAXV, W } = POOL, c = this.cue(); let best = null;
+    for (const b of this.targets(1)) for (const [px0, py0] of POCKETS) {
+      const px = px0 === W / 2 ? px0 : px0 + (px0 < 0 ? 14 : -14), py = py0 + (py0 < 0 ? 12 : -12);
+      const ox = px - b.x, oy = py - b.y, d2 = Math.hypot(ox, oy), ux = ox / d2, uy = oy / d2;
+      if (px0 === W / 2 && Math.abs(uy) < 0.5) continue;   // side pockets only take a ball coming at them
+      const gx = b.x - ux * 2 * R, gy = b.y - uy * 2 * R, vx = gx - cx, vy = gy - cy, d1 = Math.hypot(vx, vy); if (d1 < 1) continue;
+      const cos = (vx * ux + vy * uy) / d1; if (cos < 0.3) continue;
+      if (!this.clear(cx, cy, gx, gy, [c, b]) || !this.clear(b.x, b.y, px, py, [b, c])) continue;
+      const score = (cos * cos * 1000) / (d1 + d2 + 250);
+      if (!best || score > best.score) { const v = Math.min(MAXV, 1.18 * Math.sqrt(2 * DEC * d1 + (2 * DEC * (d2 + 140)) / (cos * cos))); best = { score, dx: vx / d1, dy: vy / d1, p: (v / MAXV) ** (1 / 1.15), gx, gy, ux, uy }; }
+    }
+    return best;
+  }
+  cpuShot() {
+    if (this._gone || this.over || this.turn !== 1 || this.moving) return;
+    const { W, H, R } = POOL, c = this.cue();
+    if (this.inHand) {   // put the cue ball where the best pot is straight on
+      let best = null;
+      for (const b of this.targets(1)) for (const [px, py] of POCKETS) {
+        const ox = px - b.x, oy = py - b.y, d = Math.hypot(ox, oy);
+        for (const back of [160, 240, 320]) {
+          let x = b.x - (ox / d) * (2 * R + back), y = b.y - (oy / d) * (2 * R + back); if (this.inHand === "kitchen") x = Math.min(x, W * 0.25);
+          if (!this.free(x, y, c)) continue; const p = this.plan(x, y); if (p && (!best || p.score > best.p.score)) best = { x, y, p };
+        }
+      }
+      if (best) { c.x = best.x; c.y = best.y; } else if (this.inHand === "kitchen") { c.x = W * 0.22; c.y = H / 2; }
+    }
+    let p = this.plan(c.x, c.y);
+    if (!p) {   // nothing to pot: roll into the first legal ball
+      const t = this.targets(1)[0]; if (!t) return; const dx = t.x - c.x, dy = t.y - c.y, d = Math.hypot(dx, dy);
+      p = { dx: dx / d, dy: dy / d, p: 0.42 };
+    }
+    const err = (Math.random() - 0.5) * 2 * (Math.random() < 0.25 ? 2.2 : 0.7) * Math.PI / 180, ca = Math.cos(err), sa = Math.sin(err);
+    this.aim = { mode: "aim", dx: p.dx * ca - p.dy * sa, dy: p.dx * sa + p.dy * ca, p: p.p }; this.paint();
+    this._cpuT = setTimeout(() => { const a = this.aim; if (!a || this._gone) return; this.shoot(a.dx, a.dy, a.p); }, 700);
+  }
+  click(e) { if (e.target.closest("[data-pool=again]")) { this.rack(); this.draw(); } }
+}
+
+/* Mini golf: 9 holes, 1 or 2 players taking turns, a scorecard */
+const GOLF = { R: 10, CUP: 16, DEC: 170, SAND: 760, MAXV: 1550, MAXS: 8, OX: 20, OY: 20 };
+const RR = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const HOLES = [
+  { par: 2, name: "Straight shot", out: RR(200, 260, 1200, 440), tee: [300, 350], cup: [1100, 350] },
+  { par: 2, name: "Dogleg", out: [[150, 100], [500, 100], [500, 420], [1250, 420], [1250, 620], [150, 620]], tee: [325, 200], cup: [1150, 520] },
+  { par: 3, name: "Zig-zag", out: RR(150, 150, 1250, 550), walls: [RR(620, 150, 680, 430), RR(920, 270, 980, 550)], tee: [250, 350], cup: [1150, 350] },
+  { par: 2, name: "Bumpers", out: RR(150, 120, 1250, 580), bumps: [[500, 250, 32], [500, 450, 32], [700, 350, 36], [900, 230, 32], [900, 470, 32]], tee: [250, 350], cup: [1150, 350] },
+  { par: 2, name: "Sand trap", out: RR(150, 200, 1250, 500), sand: [RR(620, 200, 820, 420)], tee: [250, 350], cup: [1150, 350] },
+  { par: 3, name: "Water", out: RR(150, 100, 1250, 600), water: [RR(520, 100, 880, 470)], tee: [250, 220], cup: [1150, 220] },
+  { par: 3, name: "Windmill", out: RR(150, 250, 1250, 450), walls: [RR(690, 250, 710, 312), RR(690, 388, 710, 450)], mill: { x: 590, y: 350, len: 92, speed: 1.1 }, tee: [250, 350], cup: [1100, 350] },
+  { par: 3, name: "Hillside", out: RR(150, 150, 1250, 550), slopes: [{ r: [480, 150, 920, 550], f: [0, 260] }], tee: [250, 350], cup: [1150, 230] },
+  { par: 3, name: "The fort", out: RR(150, 90, 1250, 610), walls: [RR(890, 230, 910, 470), RR(890, 210, 1110, 230), RR(890, 470, 1110, 490)], tee: [250, 350], cup: [1010, 350] },
+];
+const inRect = (x, y, r) => x >= r[0][0] && x <= r[2][0] && y >= r[0][1] && y <= r[2][1];
+const holeSegs = (H) => { const out = []; for (const poly of [H.out, ...(H.walls || [])]) poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length]; out.push([p[0], p[1], q[0], q[1]]); }); return out; };
+class MiniGolf {
+  constructor(card) {
+    this.card = card; const s = store.get("golf", null);
+    if (s?.players) Object.assign(this, s); else this.start(false);
+    this.aim = null; this.moving = false; this.t0 = performance.now();
+  }
+  start(two) {
+    const n = two ? 2 : 1;
+    Object.assign(this, { two, hole: 0, p: 0, done: false, players: Array.from({ length: n }, () => ({ card: [], x: 0, y: 0, strokes: 0, sunk: false })) });
+    this.tee(); this.save();
+  }
+  tee() { const [x, y] = HOLES[this.hole].tee; this.players.forEach((pl, i) => Object.assign(pl, { x, y: y + (this.two ? (i ? 14 : -14) : 0), strokes: 0, sunk: false })); this.p = 0; this.note = ""; }
+  save() { const { two, hole, p, done, players, note, between } = this; store.set("golf", { two, hole, p, done, players, note, between }); }
+  destroy() { cancelAnimationFrame(this._raf); clearTimeout(this._nextT); this._gone = true; }
+  acts() { return [{ id: "one", label: "1 player", on: !this.two }, { id: "two", label: "2 players", on: this.two }, { id: "new", label: "New round" }]; }
+  boards() { return ["golf"]; }
+  act(id) { if (this.moving) return; clearTimeout(this._nextT); this.start(id === "new" ? this.two : id === "two"); this.card.acts(); this.draw(); }
+  get H() { return HOLES[this.hole]; }
+  name(i) { return this.two ? `Player ${i + 1}` : "You"; }
+  draw() {
+    this.card.stage(`<div class="cvw"><canvas width="1440" height="740"></canvas></div><div class="side gside">${this.sideHtml()}</div>`);
+    this.cv = this.card.root.querySelector("canvas"); this.g = this.cv.getContext("2d"); this.bg = null; this.segs = holeSegs(this.H); this.bind(); this.loop(); this.status();
+  }
+  sideHtml() {
+    const tot = (pl) => pl.card.reduce((a, b) => a + b, 0) + (this.done ? 0 : 0), parTot = HOLES.reduce((a, h) => a + h.par, 0);
+    const cell = (v, i) => `<td class="${i === this.hole && !this.done ? "cur" : ""}">${v ?? ""}</td>`;
+    return `<div class="big">${this.done ? "Round over" : `Hole ${this.hole + 1}: ${esc(this.H.name)}`}</div><div class="info">${this.done ? "" : `Par ${this.H.par}`}</div>
+      <table class="gcard"><tr><th></th>${HOLES.map((_, i) => `<th>${i + 1}</th>`).join("")}<th>Tot</th></tr><tr><td>Par</td>${HOLES.map((h, i) => cell(h.par, i)).join("")}<td>${parTot}</td></tr>
+      ${this.players.map((pl, j) => `<tr class="${j === this.p && !this.done ? "me" : ""}"><td>${this.two ? `P${j + 1}` : "You"}</td>${HOLES.map((_, i) => cell(pl.card[i] ?? (i === this.hole && pl.strokes ? `(${pl.strokes})` : ""), i)).join("")}<td>${tot(pl) || ""}</td></tr>`).join("")}</table>
+      <div class="info pnote">${esc(this.note || "")}</div>
+      ${this.between ? `<button class="pill on" data-golf="next">${this.hole === HOLES.length - 1 ? "See the result" : "Next hole"}</button>` : this.done ? `<button class="pill on" data-golf="again">Play again</button>` : ""}
+      <div class="info">Pull back from the ball and let go to putt. Sand slows you down; water costs a stroke.</div>`;
+  }
+  side() { const el = this.card.root.querySelector(".gside"); if (el) el.innerHTML = this.sideHtml(); }
+  status() {
+    if (this.done) { const t = this.players.map((pl) => pl.card.reduce((a, b) => a + b, 0)); this.card.msg(this.two ? (t[0] === t[1] ? `Tied at ${t[0]}` : `🎉 Player ${t[0] < t[1] ? 1 : 2} wins, ${Math.min(...t)} to ${Math.max(...t)}`) : `Round over: ${t[0]} strokes`); return; }
+    const pl = this.players[this.p]; this.card.msg(this.between ? `Hole ${this.hole + 1} done` : `${this.two ? `Player ${this.p + 1}` : "Your"}${this.two ? "'s" : ""} shot · stroke ${pl.strokes + 1}`);
+  }
+  millSegs() {
+    const m = this.H.mill; if (!m) return []; const a = ((performance.now() - this.t0) / 1000) * m.speed, out = [];
+    for (const k of [0, Math.PI / 2]) { const c = Math.cos(a + k) * m.len, s = Math.sin(a + k) * m.len; out.push([m.x - c, m.y - s, m.x + c, m.y + s]); }
+    return out;
+  }
+  background() {
+    const H = this.H, { OX, OY } = GOLF, c = document.createElement("canvas"); c.width = 1440; c.height = 740; const g = c.getContext("2d");
+    g.fillStyle = "#14321f"; g.fillRect(0, 0, c.width, c.height);
+    const path = (poly) => { g.beginPath(); poly.forEach(([x, y], i) => (i ? g.lineTo(OX + x, OY + y) : g.moveTo(OX + x, OY + y))); g.closePath(); };
+    path(H.out); g.strokeStyle = "#8b5a2b"; g.lineWidth = 26; g.lineJoin = "round"; g.stroke();
+    path(H.out); g.fillStyle = "#2f9e44"; g.fill();
+    g.save(); path(H.out); g.clip(); g.fillStyle = "rgba(255,255,255,.04)"; for (let x = 0; x < 1440; x += 80) g.fillRect(x, 0, 40, 740); g.restore();
+    for (const s of H.slopes || []) {
+      const [x0, y0, x1, y1] = s.r; g.fillStyle = "rgba(255,255,255,.08)"; g.fillRect(OX + x0, OY + y0, x1 - x0, y1 - y0);
+      g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 3; const L = Math.hypot(...s.f), ux = s.f[0] / L, uy = s.f[1] / L;
+      for (let x = x0 + 40; x < x1; x += 90) for (let y = y0 + 40; y < y1; y += 90) { const cx = OX + x, cy = OY + y; g.beginPath(); g.moveTo(cx - ux * 18, cy - uy * 18); g.lineTo(cx + ux * 18, cy + uy * 18); g.lineTo(cx + ux * 8 - uy * 8, cy + uy * 8 + ux * 8); g.moveTo(cx + ux * 18, cy + uy * 18); g.lineTo(cx + ux * 8 + uy * 8, cy + uy * 8 - ux * 8); g.stroke(); }
+    }
+    for (const r of H.sand || []) { path(r); g.fillStyle = "#e8d49a"; g.fill(); g.fillStyle = "rgba(150,110,40,.25)"; for (let i = 0; i < 160; i++) { const x = r[0][0] + Math.random() * (r[2][0] - r[0][0]), y = r[0][1] + Math.random() * (r[2][1] - r[0][1]); g.fillRect(OX + x, OY + y, 2, 2); } }
+    for (const r of H.water || []) { path(r); g.fillStyle = "#2563eb"; g.fill(); g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 2; for (let y = r[0][1] + 30; y < r[2][1]; y += 40) { g.beginPath(); for (let x = r[0][0] + 10; x < r[2][0] - 10; x += 8) g.lineTo(OX + x, OY + y + Math.sin(x / 14) * 4); g.stroke(); } }
+    for (const w of H.walls || []) { path(w); g.fillStyle = "#8b5a2b"; g.fill(); g.strokeStyle = "#5b3418"; g.lineWidth = 3; g.stroke(); }
+    for (const [x, y, r] of H.bumps || []) { g.fillStyle = "#dc2626"; g.beginPath(); g.arc(OX + x, OY + y, r, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 4; g.beginPath(); g.arc(OX + x, OY + y, r - 7, 0, 7); g.stroke(); }
+    if (H.mill) { g.fillStyle = "#b45309"; g.fillRect(OX + H.mill.x - 16, OY + H.mill.y - 16, 32, 32); }
+    const [tx, ty] = H.tee; g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(OX + tx - 26, OY + ty - 40, 52, 80);
+    const [cx, cy] = H.cup; g.fillStyle = "#0b0b0b"; g.beginPath(); g.arc(OX + cx, OY + cy, GOLF.CUP, 0, 7); g.fill();
+    return c;
+  }
+  paint() {
+    const g = this.g; if (!g) return; const { OX, OY, R } = GOLF, H = this.H;
+    if (!this.bg) this.bg = this.background(); g.drawImage(this.bg, 0, 0);
+    g.strokeStyle = "#fde68a"; g.lineWidth = 12; g.lineCap = "round"; for (const s of this.millSegs()) { g.beginPath(); g.moveTo(OX + s[0], OY + s[1]); g.lineTo(OX + s[2], OY + s[3]); g.stroke(); } g.lineCap = "butt";
+    const [cx, cy] = H.cup; g.strokeStyle = "#e5e7eb"; g.lineWidth = 3; g.beginPath(); g.moveTo(OX + cx, OY + cy); g.lineTo(OX + cx, OY + cy - 70); g.stroke();
+    g.fillStyle = "#ef4444"; g.beginPath(); g.moveTo(OX + cx, OY + cy - 70); g.lineTo(OX + cx + 34, OY + cy - 60); g.lineTo(OX + cx, OY + cy - 50); g.fill();
+    this.players.forEach((pl, i) => {
+      if (pl.sunk) return; const me = i === this.p; g.globalAlpha = me || this.moving ? 1 : 0.45;
+      g.fillStyle = "rgba(0,0,0,.3)"; g.beginPath(); g.arc(OX + pl.x + 2, OY + pl.y + 3, R, 0, 7); g.fill();
+      g.fillStyle = i ? "#facc15" : "#ffffff"; g.beginPath(); g.arc(OX + pl.x, OY + pl.y, R, 0, 7); g.fill(); g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1.5; g.stroke(); g.globalAlpha = 1;
+    });
+    const a = this.aim, pl = this.players[this.p];
+    if (a && a.dx != null && pl && !pl.sunk) {
+      const L = 40 + a.p * 300; g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 3; g.setLineDash([4, 10]); g.lineCap = "round";
+      g.beginPath(); g.moveTo(OX + pl.x, OY + pl.y); g.lineTo(OX + pl.x + a.dx * L, OY + pl.y + a.dy * L); g.stroke(); g.setLineDash([]); g.lineCap = "butt";
+      powerBar(g, 40, 700, a.p);
+    }
+  }
+  loop() {   // the windmill keeps turning between shots; otherwise the picture only changes while the ball moves
+    cancelAnimationFrame(this._raf);
+    const tick = () => { if (this._gone) return; if (!this.moving) this.paint(); if (this.H.mill && !this.moving) this._raf = requestAnimationFrame(tick); };
+    tick();
+  }
+  canAim() { return !this.moving && !this.done && !this.between && !this.players[this.p].sunk; }
+  bind() {
+    const cv = this.cv, { OX, OY } = GOLF;
+    cv.onpointerdown = (e) => { if (!this.canAim()) return; const [px, py] = toCanvas(cv, e), x = px - OX, y = py - OY, pl = this.players[this.p]; cv.setPointerCapture(e.pointerId); this.aim = aimFrom(pl.x, pl.y, { sx: x, sy: y, x, y }); this.paint(); };
+    cv.onpointermove = (e) => { const a = this.aim; if (!a) return; const [px, py] = toCanvas(cv, e), pl = this.players[this.p]; a.x = px - OX; a.y = py - OY; aimFrom(pl.x, pl.y, a); this.paint(); };
+    cv.onpointerup = () => { const a = this.aim; this.aim = null; if (a && a.p > 0.03 && a.dx != null) this.putt(a.dx, a.dy, a.p); else this.paint(); };
+    cv.onpointercancel = () => { this.aim = null; this.paint(); };
+  }
+  putt(dx, dy, p) {
+    const pl = this.players[this.p], v = Math.max(0.05, p) ** 1.2 * GOLF.MAXV;
+    this.ball = { x: pl.x, y: pl.y, vx: dx * v, vy: dy * v }; this.from = [pl.x, pl.y]; pl.strokes++; this.moving = true; this.rest = 0; this.note = "";
+    this.side(); this.status(); cancelAnimationFrame(this._raf); this._last = performance.now(); this._raf = requestAnimationFrame((t) => this.step(t));
+  }
+  step(t) {
+    if (this._gone) return;
+    const { R, DEC, SAND, CUP } = GOLF, H = this.H, b = this.ball, pl = this.players[this.p], dt = Math.min(1 / 30, (t - this._last) / 1000); this._last = t;
+    const n = Math.max(1, Math.ceil((Math.hypot(b.vx, b.vy) * dt) / (R * 0.4))), h = dt / n; let result = null;
+    for (let k = 0; k < n && !result; k++) {
+      for (const s of H.slopes || []) { const [x0, y0, x1, y1] = s.r; if (b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) { b.vx += s.f[0] * h; b.vy += s.f[1] * h; } }
+      b.x += b.vx * h; b.y += b.vy * h;
+      for (const s of this.segs) PH.seg(b, s[0], s[1], s[2], s[3], R, 0.72);
+      for (const s of this.millSegs()) PH.seg(b, s[0], s[1], s[2], s[3], R + 5, 0.8);
+      for (const [x, y, r] of H.bumps || []) { const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy); if (d < r + R && d > 0) { const nx = dx / d, ny = dy / d; b.x = x + nx * (r + R); b.y = y + ny * (r + R); const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= 2.1 * vn * nx; b.vy -= 2.1 * vn * ny; } } }
+      const sp = Math.hypot(b.vx, b.vy), dc = Math.hypot(b.x - H.cup[0], b.y - H.cup[1]);
+      if (dc < CUP - 2 && sp < 600) { result = "in"; break; }
+      if (dc < CUP && sp < 900) { b.vx += ((H.cup[0] - b.x) / dc) * 900 * h; b.vy += ((H.cup[1] - b.y) / dc) * 900 * h; }   // the lip pulls a slow ball in
+      if ((H.water || []).some((r) => inRect(b.x, b.y, r))) { result = "water"; break; }
+      PH.roll(b, (H.sand || []).some((r) => inRect(b.x, b.y, r)) ? SAND : DEC, h);
+    }
+    pl.x = b.x; pl.y = b.y;
+    const onSlope = (H.slopes || []).some((s) => b.x > s.r[0] && b.x < s.r[2] && b.y > s.r[1] && b.y < s.r[3]);
+    if (!result && Math.hypot(b.vx, b.vy) < 12) { this.rest += dt; if (!onSlope || this.rest > 1.2) result = "stop"; } else if (!result) this.rest = 0;
+    this.paint();
+    if (!result) { this._raf = requestAnimationFrame((x) => this.step(x)); return; }
+    this.moving = false;
+    if (result === "in") { pl.sunk = true; pl.x = H.cup[0]; pl.y = H.cup[1]; const d = pl.strokes - H.par; this.note = `${this.name(this.p)}: in ${pl.strokes}! ${pl.strokes === 1 ? "Hole in one! 🎉" : d < 0 ? "Under par 🎉" : d === 0 ? "Par" : `${d} over par`}`; }
+    else if (result === "water") { pl.strokes++; [pl.x, pl.y] = this.from; this.note = "Splash! One stroke penalty."; }
+    if (!pl.sunk && pl.strokes >= GOLF.MAXS) { pl.sunk = true; this.note = `${this.name(this.p)} picks up at ${GOLF.MAXS}.`; }
+    this.next();
+  }
+  next() {
+    const left = this.players.map((pl, i) => (pl.sunk ? -1 : i)).filter((i) => i >= 0);
+    if (!left.length) {   // everyone is in: write the card
+      this.players.forEach((pl) => (pl.card[this.hole] = pl.strokes)); this.between = true; this.save(); this.side(); this.status(); this.loop();
+      this._nextT = setTimeout(() => this.nextHole(), 6000); return;
+    }
+    this.p = left.find((i) => i > this.p) ?? left[0]; this.save(); this.side(); this.status(); this.loop();
+  }
+  nextHole() {
+    clearTimeout(this._nextT); if (!this.between) return; this.between = false;
+    if (this.hole === HOLES.length - 1) {
+      this.done = true; this.save(); this.side(); this.status();
+      if (!this.two) { const t = this.players[0].card.reduce((a, b) => a + b, 0); this.card.highScore("golf", t, `par ${HOLES.reduce((a, h) => a + h.par, 0)}`, () => this.draw()); }
+      return;
+    }
+    this.hole++; this.tee(); this.save(); this.draw();
+  }
+  click(e) {
+    const b = e.target.closest("[data-golf]"); if (!b) return;
+    if (b.dataset.golf === "next") this.nextHole(); else if (b.dataset.golf === "again") { this.start(this.two); this.draw(); }
+  }
+}
+
+const MAKERS = { pool: Pool, golf: MiniGolf, hang: Hangman, sol: Solitaire, poople: Poople, wordle: Wordle, sudoku: Sudoku, ttt: TicTacToe, cross: Crossword, search: WordFinder, rare: RareFinds, mm: Mastermind, bs: Battleship, globle: Globle };
 
 class WallGames extends HTMLElement {
   setConfig(c) { this._c = c || {}; }
