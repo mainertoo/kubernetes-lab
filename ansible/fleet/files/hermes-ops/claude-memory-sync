@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Keep Claude Code's kubernetes-lab memory the same on hermes-ops and the Mac
+# (wiki: infrastructure/hermes-ops). Run hourly by claude-memory-sync.timer.
+# Installed by ansible/fleet/playbooks/hermes_ops_vm.yml.
+# Both machines still write memory, so this is two-way and per file: the newer
+# copy of a file wins. Deleting a file on one side does not delete it on the
+# other (it comes back); delete on both. The Mac asleep = skip quietly.
+set -u
+MAC="${CLAUDE_MEMORY_MAC:-darcymainville@100.105.173.8}"
+DIR=".claude/projects/-Users-darcymainville-kubernetes-lab/memory"
+SSH="ssh -o BatchMode=yes -o ConnectTimeout=8"
+$SSH "$MAC" true 2>/dev/null || { echo "Mac not reachable, skipped"; exit 0; }
+set -e
+rsync -au --omit-dir-times -e "$SSH" --itemize-changes "$MAC:$DIR/" "$HOME/$DIR/"
+rsync -au --omit-dir-times -e "$SSH" --itemize-changes "$HOME/$DIR/" "$MAC:$DIR/"

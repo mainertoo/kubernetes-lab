@@ -19,8 +19,9 @@
 #     path, and the skill symlinks point into ~/kubernetes-lab/scripts, so both
 #     carry over unchanged. Do not "fix" the home directory to /home.
 #
-# Also here: prometheus-node-exporter for the cluster's Prometheus, and the hook
-# that reopens Claude sessions after a reboot.
+# Also here: prometheus-node-exporter for the cluster's Prometheus, the hook
+# that reopens Claude sessions after a reboot, and the hourly sync of Claude
+# Code memory with the Mac.
 #
 # NOT done here (secrets and logins never pass through this repo): copying the
 # SOPS age key, kubeconfig, SSH keys and ~/.claude from the Mac; `claude` login;
@@ -311,6 +312,59 @@
         insertafter: EOF
         marker: "# {mark} claude-hc-resume (ansible/fleet/playbooks/hermes_ops_vm.yml)"
         block: "{{ lookup('ansible.builtin.file', '../files/hermes-ops/claude-hc-resume.bashrc') }}"
+
+    # ── Claude Code memory, synced with the Mac ─────────────────────────
+    # Both machines write ~/.claude/projects/.../memory, and the Mac's Claude
+    # Desktop MCP reads it. An hourly user timer syncs the two over the Mac's
+    # Tailscale address; per file, the newer copy wins. It needs this VM's SSH
+    # key in the Mac's ~/.ssh/authorized_keys (added by hand, see the wiki).
+    - name: Memory sync script
+      ansible.builtin.copy:
+        src: ../files/hermes-ops/claude-memory-sync
+        dest: "{{ ops_home }}/.local/bin/claude-memory-sync"
+        owner: "{{ ops_user }}"
+        group: "{{ ops_user }}"
+        mode: "0755"
+
+    - name: systemd user unit directory
+      ansible.builtin.file:
+        path: "{{ ops_home }}/.config/systemd/user"
+        state: directory
+        owner: "{{ ops_user }}"
+        group: "{{ ops_user }}"
+        mode: "0755"
+
+    - name: Memory sync units
+      ansible.builtin.copy:
+        src: "../files/hermes-ops/{{ item }}"
+        dest: "{{ ops_home }}/.config/systemd/user/{{ item }}"
+        owner: "{{ ops_user }}"
+        group: "{{ ops_user }}"
+        mode: "0644"
+      loop: [claude-memory-sync.service, claude-memory-sync.timer]
+
+    # A user unit only runs without a login when the user lingers; Herdr's
+    # installer turns that on too, but a rebuild reaches this task first.
+    - name: Let the user's services run without a login
+      ansible.builtin.command:
+        cmd: loginctl enable-linger {{ ops_user }}
+        creates: "/var/lib/systemd/linger/{{ ops_user }}"
+
+    - name: Read the user's id
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ ops_user }}"
+
+    - name: Enable the hourly memory sync
+      become_user: "{{ ops_user }}"
+      ansible.builtin.systemd:
+        name: claude-memory-sync.timer
+        scope: user
+        enabled: true
+        state: started
+        daemon_reload: true
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ getent_passwd[ops_user][1] }}"
 
   handlers:
     - name: Reload nftables
