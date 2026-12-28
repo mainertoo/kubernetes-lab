@@ -11,6 +11,13 @@ homelab **Mealie** (`https://mealie.lab.mainertoo.com`, group `Home`, household
 Assistant shows the plan on the family wall and voice adds to the list
 "Shopping list".
 
+**Two lists, kept apart (owner, 2026-12-28):** "Shopping list" is the wall's
+**Grocery** tab, the default one, and holds only one-off items added by hand,
+by voice or from the wall. Ingredients of planned recipes go to the **"Meal
+Plan"** list (the wall's Meal Plan tab; the wall's Meals page sends there too).
+`shopping-add` defaults to "Meal Plan"; never add recipe ingredients to
+"Shopping list".
+
 ## Auth
 Uses `MEALIE_URL` / `MEALIE_API_TOKEN` from the environment, else
 `sops -d scripts/mealie/credentials.sops.yaml` (a personal API token, header
@@ -34,7 +41,7 @@ user at `scripts/mealie/README.md`.
    the day totals with the targets and adjust until they fit.
 6. Show the user the plan and day totals, get their OK, then
    `mealie.py apply FILE --yes`.
-7. If they want the groceries: `mealie.py shopping-add --from … --to … --yes`.
+7. If they want the groceries: `mealie.py shopping-add --from … --to … --yes` (goes to the Meal Plan list).
 8. Give each new recipe a picture (see "Recipe pictures").
 
 ## Plan file
@@ -93,7 +100,7 @@ mealie.py apply FILE [--replace] --yes
 mealie.py plan [--from D] [--to D]           # default: today + 6 days
 mealie.py plan-clear --from D --to D --yes
 mealie.py shopping [--list NAME]
-mealie.py shopping-add [--from D] [--to D] [--list NAME] --yes
+mealie.py shopping-add [--from D] [--to D] [--list NAME] --yes   # default list: Meal Plan
 mealie.py image SLUG_OR_NAME FILE --yes       # .jpg/.jpeg/.png/.webp
 mealie.py recipe-rm SLUG_OR_NAME --yes
 ```

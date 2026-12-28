@@ -51,7 +51,8 @@ HERE = Path(__file__).resolve().parent
 CREDS = HERE / "credentials.sops.yaml"
 DEFAULT_URL = "https://mealie.lab.mainertoo.com"
 ENTRY_TYPES = ("breakfast", "lunch", "dinner", "side", "snack", "drink", "dessert")
-DEFAULT_LIST = "Shopping list"
+DEFAULT_LIST = "Shopping list"   # the wall's Grocery tab: one-off items only
+MEALPLAN_LIST = "Meal Plan"      # planned recipes' ingredients go here, never to Grocery
 
 # Plan-file macro name -> Mealie nutrition field. Values are PER SERVING:
 # calories in kcal, sodium and cholesterol in mg, everything else in grams.
@@ -662,9 +663,9 @@ def main():
     sp = add("shopping", cmd_shopping, "show a shopping list")
     sp.add_argument("--list", default=DEFAULT_LIST)
     sp = add("shopping-add", cmd_shopping_add,
-             "add the ingredients of the planned recipes to a shopping list")
+             "add the ingredients of the planned recipes to the Meal Plan list")
     dates(sp)
-    sp.add_argument("--list", default=DEFAULT_LIST)
+    sp.add_argument("--list", default=MEALPLAN_LIST)
     write(sp)
     sp = add("image", cmd_image, "set a recipe's picture from a local image file")
     sp.add_argument("ref")
