@@ -97,6 +97,7 @@ configMapGenerator:
       - clock.py=./custom_components/wall_themes/clock.py
       - music.py=./custom_components/wall_themes/music.py
       - snow.py=./custom_components/wall_themes/snow.py
+      - sports.py=./custom_components/wall_themes/sports.py
       - trails.py=./custom_components/wall_themes/trails.py
       - fitness.py=./custom_components/wall_themes/fitness.py
       - media_source.py=./custom_components/wall_themes/media_source.py

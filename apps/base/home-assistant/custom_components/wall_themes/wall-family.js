@@ -332,21 +332,26 @@ class Meals extends Page {
 }
 
 /* ---------- Sports ---------- */
-const COLS = { hockey: [["GP", "gamesPlayed"], ["W", "wins"], ["L", "losses"], ["OT", "otLosses"], ["PTS", "points"], ["Streak", "streak"]], football: [["W", "wins"], ["L", "losses"], ["T", "ties"], ["PCT", "winPercent"], ["Streak", "streak"]], baseball: [["W", "wins"], ["L", "losses"], ["PCT", "winPercent"], ["GB", "gamesBehind"], ["Streak", "streak"]], basketball: [["W", "wins"], ["L", "losses"], ["PCT", "winPercent"], ["GB", "gamesBehind"], ["Streak", "streak"]] };
+const COLS = { tsn: [["GP", "gp"], ["W", "w"], ["OTW", "otw"], ["OTL", "otl"], ["L", "l"], ["PTS", "pts"], ["GF–GA", "gfa"]], hockey: [["GP", "gamesPlayed"], ["W", "wins"], ["L", "losses"], ["OT", "otLosses"], ["PTS", "points"], ["Streak", "streak"]], football: [["W", "wins"], ["L", "losses"], ["T", "ties"], ["PCT", "winPercent"], ["Streak", "streak"]], baseball: [["W", "wins"], ["L", "losses"], ["PCT", "winPercent"], ["GB", "gamesBehind"], ["Streak", "streak"]], basketball: [["W", "wins"], ["L", "losses"], ["PCT", "winPercent"], ["GB", "gamesBehind"], ["Streak", "streak"]] };
 const API = "https://site.api.espn.com/apis";
 class Sports extends Page {
   get css() { return `#two{flex:1;display:grid;grid-template-columns:1fr 1.15fr;gap:16px;min-height:0}#two ha-card{display:flex;flex-direction:column;min-height:0}#gs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;align-content:start;margin-top:12px;padding:4px}.g{padding:13px 15px;border-radius:18px;background:var(--wt-column,transparent)}.g.me,tr.me{background:var(--wt-today,var(--secondary-background-color))}.g.me{outline:3px solid var(--wt-accent,var(--primary-color))}.st{display:flex;justify-content:space-between;gap:8px;font-size:15px;font-weight:700;color:var(--wt-muted);margin-bottom:8px}.live{color:#E0483E}
 .tm{display:flex;align-items:center;gap:11px;font-size:19px;font-weight:700;min-height:42px}.tm img,td img{width:36px;height:36px;object-fit:contain}.tm span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tm small{font-size:14px;margin-left:6px}.tm b{font-size:25px}.tm.lose{opacity:.6}
-#sd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;align-content:start;margin-top:8px}table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}th{font-size:14px;color:var(--wt-muted);text-align:right;padding:4px 5px}th:first-child{text-align:left;font-size:17px;color:inherit}td{padding:3px 5px;text-align:right;border-top:1px solid var(--wt-track,#8884)}td:first-child{text-align:left;font-weight:700}td div{display:flex;align-items:center;gap:8px}td img{width:26px;height:26px}td:nth-last-child(2){font-weight:700}.sec+.sec{margin-top:10px}#sd table{table-layout:fixed}#sd th+th{width:36px}#sd th:nth-last-child(2){width:44px}#sd th:last-child{width:54px}#sd .few th+th{width:48px}#sd .few th:last-child{width:58px}#sd td div{min-width:0;white-space:nowrap;overflow:hidden}.rk{width:22px;flex:none;text-align:right;color:var(--wt-muted)}tr.cut td{border-top:3px dashed var(--wt-accent,var(--primary-color))}#sh .btn{min-height:44px;font-size:16px;padding:0 14px}#sh h2{margin-right:6px}.ch{font-size:20px;font-weight:700;margin:2px 5px 4px}@media(max-width:1000px){#two{grid-template-columns:1fr}#pg{height:auto}#sd{grid-template-columns:1fr}}`; }
+#sd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px;align-content:start;margin-top:8px}table{width:100%;border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}th{font-size:14px;color:var(--wt-muted);text-align:right;padding:4px 5px}th:first-child{text-align:left;font-size:17px;color:inherit}td{padding:3px 5px;text-align:right;border-top:1px solid var(--wt-track,#8884)}td:first-child{text-align:left;font-weight:700}td div{display:flex;align-items:center;gap:8px}td img{width:26px;height:26px}td:nth-last-child(2){font-weight:700}.sec+.sec{margin-top:10px}#sd table{table-layout:fixed}#sd th+th{width:36px}#sd th:nth-last-child(2){width:44px}#sd th:last-child{width:54px}#sd .few th+th{width:48px}#sd .few th:last-child{width:58px}#sd td div{min-width:0;white-space:nowrap;overflow:hidden}.rk{width:22px;flex:none;text-align:right;color:var(--wt-muted)}tr.cut td{border-top:3px dashed var(--wt-accent,var(--primary-color))}#sh .btn{min-height:44px;font-size:16px;padding:0 14px}#sh h2{margin-right:6px}.ch{font-size:20px;font-weight:700;margin:2px 5px 4px}
+.bk{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:auto;gap:10px 16px;align-items:center}.bk .ch{align-self:end}
+.bm{padding:9px 11px;border-radius:14px;background:var(--wt-column,transparent)}.bm.me{outline:3px solid var(--wt-accent,var(--primary-color))}.bm .st{margin-bottom:4px;font-size:13px}.bm .tm{font-size:16px;min-height:32px;gap:8px}.bm .tm img{width:30px;height:20px}.bm .tm b{font-size:19px}.bm .tm i{font-style:normal;font-size:13px;color:var(--wt-muted);min-width:22px}.bm.proj .tm span{opacity:.75}.bk .note{grid-column:1/-1;font-size:15px;color:var(--wt-muted);margin:0 5px}.bk .rel{grid-column:1/-1;max-width:360px}
+@media(max-width:1000px){#two{grid-template-columns:1fr}#pg{height:auto}#sd{grid-template-columns:1fr}}`; }
   frame() { return `<div class="bar" id="top"></div><div id="two"><ha-card><h2 id="gt">Scores</h2><div id="gs" class="scroll"></div></ha-card><ha-card><div class="bar" id="sh"></div><div id="sd" class="scroll"></div></ha-card></div>`; }
   start() { const q = (param("league") || "").toUpperCase(); this._l = this._c.leagues.find((l) => l.name === q) || this._l || this._c.leagues[0]; this._reset(); this._iv = setInterval(() => { if (this._any || ++this._n % 10 === 0) this._scores(); }, 30000); }
   _reset() { this._n = 0; this._got = {}; this._any = false; this._ev = this._tb = null; this._d = this._now(); this._load(); }
   _now() { return iso(new Date(Date.now() - 5 * 36e5)); }                    // until 5 AM, "today" is still last night's games
   themed() { this._draw(); }
   _load() { this._draw(); this._scores(); this._stand(); }
-  _range() { const d = day(this._d); if (this._l.path.startsWith("football")) { const a = plus(d, -((d.getDay() + 3) % 7)); return [a, plus(a, 6)]; } return [d, d]; }    // a football week runs Thursday to Wednesday
+  _range() { const d = day(this._d); if ((this._l.path || "").startsWith("football")) { const a = plus(d, -((d.getDay() + 3) % 7)); return [a, plus(a, 6)]; } return [d, d]; }    // a football week runs Thursday to Wednesday
   async _json(u) { const r = await fetch(u, { referrerPolicy: "no-referrer", credentials: "omit" }); if (!r.ok) throw new Error(r.status); return r.json(); }
+  get _sport() { return this._l.sport || this._l.path.split("/")[0]; }
   async _scores() {
+    if (this._l.source === "tsn") return this._tsn();
     const k = this._l.name + this._d, [a, b] = this._range(), days = [], got = (this._got ??= {}), now = [this._now(), iso(new Date())];
     for (let d = a; d <= b; d = plus(d, 1)) days.push(iso(d));                // ESPN takes one day at a time; other days are asked for once
     const ok = await Promise.all(days.map(async (d) => { const id = this._l.path + d; if (got[id] && !now.includes(d)) return true; try { got[id] = (await this._json(`${API}/site/v2/sports/${id.slice(0, -10)}/scoreboard?limit=100&dates=${d.replace(/-/g, "")}`)).events || []; return true; } catch (e) { return false; } }));
@@ -356,14 +361,72 @@ class Sports extends Page {
     this._any = (this._ev || []).some((e) => e.status.type.state === "in"); this._draw();
   }
   async _stand() {
+    if (this._l.source === "tsn") return;                                    // built from the same games in _tsn()
     const l = this._l; try {
       const r = await this._json(`${API}/v2/sports/${l.path}/standings?level=3`); if (l !== this._l) return; const out = []; let season = "";
       (function walk(n, conf) { const e = n.standings?.entries; if (e?.length) { season = n.standings.seasonDisplayName || season; out.push({ conf, name: n.name, rows: e.map((x) => ({ t: x.team, s: Object.fromEntries(x.stats.map((s) => [s.name, s])) })) }); } (n.children || []).forEach((c) => walk(c, n.name)); })(r);
       this._tb = out; this._season = season;
     } catch (e) { if (l !== this._l) return; this._tb = this._tb || []; } this._draw();
   }
+  /* Leagues ESPN lacks (World Juniors): TSN's games through wall_sports/tsn (sports.py). Games are reshaped like ESPN's
+   * events so the score cards stay the same; group tables are counted from the round-robin results (3 for a win,
+   * 2 for an overtime or shootout win, 1 for an overtime or shootout loss), TSN's own group rank breaking ties. */
+  async _tsn() {
+    const l = this._l, k = l.name + this._d; let r;
+    try { r = await this._h.connection.sendMessagePromise({ type: "wall_sports/tsn", league: l.league }); } catch (e) { r = null; }
+    if (k !== l.name + this._d || !this._on) return;
+    this._bad = !r; if (!r) { this._tb = this._tb || []; return this._draw(); }
+    const E = (this._all = r.events), on = (g) => iso(new Date(g.time + "Z"));
+    this._ev = E.filter((g) => on(g) === this._d).map((g) => this._espn(g)); this._any = this._ev.some((e) => e.status.type.state === "in");
+    this._tb = this._table(E); this._season = l.title || ""; this._draw();
+  }
+  _flag(t) { return t?.seoIdentifier ? `https://bellmedia-images.stats.bellmedia.ca/resize/images/sports/flags/country-flags/${encodeURIComponent(t.seoIdentifier)}.webp?height=40` : ""; }
+  _state(g) { return g.status === "Pre-Game" ? "pre" : /^Final/.test(g.status || "") ? "post" : "in"; }
+  _round(g) { return { "Quarter-Final Round": "Quarter-final", "Semi-Final Round": "Semi-final", "Bronze Medal Game": "Bronze", "Gold Medal Game": "Gold", "Relegation Round": "Relegation" }[g.round] || ""; }
+  _espn(g) {
+    const s = this._state(g), pre = /^Preliminary/.test(g.round || ""), tm = (t, ha) => ({ homeAway: ha, score: t.score ?? "", team: { abbreviation: t.shortName, shortDisplayName: t.shortName === "TBD" ? "TBD" : t.name, logo: this._flag(t) }, records: pre && t.points != null ? [{ summary: `${t.points} pts` }] : [] });
+    return { id: g.id, date: g.time + "Z", status: { type: { state: s, name: s === "pre" ? "STATUS_SCHEDULED" : "", shortDetail: g.clock || g.status } }, competitions: [{ competitors: [tm(g.top, "away"), tm(g.bottom, "home")], broadcasts: [{ names: [this._round(g), g.tv].filter(Boolean) }] }] };
+  }
+  _table(E) {
+    const T = {}, up = {}, par = {}, f = (x) => (par[x] === x ? x : (par[x] = f(par[x])));
+    const team = (t) => { const k = t.shortName; par[k] ??= k; return (T[k] ??= { t, gp: 0, w: 0, otw: 0, otl: 0, l: 0, gf: 0, ga: 0, pts: 0, seed: 99 }); };
+    for (const g of E.filter((g) => /^Preliminary/.test(g.round || "") && g.top.shortName !== "TBD" && g.bottom.shortName !== "TBD")) {
+      const a = team(g.top), b = team(g.bottom); par[f(a.t.shortName)] = f(b.t.shortName);
+      for (const [x, t] of [[a, g.top], [b, g.bottom]]) if ((g.updated || "") >= (up[t.shortName] || "")) { up[t.shortName] = g.updated || ""; x.t = t; x.seed = t.seed || 99; }
+      if (this._state(g) !== "post") continue;
+      const ot = /OT|SO/.test(g.clock || ""), [w, lo] = Number(g.top.score) > Number(g.bottom.score) ? [a, b] : [b, a];
+      for (const [x, gf, ga] of [[a, g.top.score, g.bottom.score], [b, g.bottom.score, g.top.score]]) { x.gp++; x.gf += Number(gf) || 0; x.ga += Number(ga) || 0; }
+      if (ot) { w.otw++; w.pts += 2; lo.otl++; lo.pts++; } else { w.w++; w.pts += 3; lo.l++; }
+    }
+    const comp = {}; for (const k in T) (comp[f(k)] ??= []).push(T[k]);
+    const cfg = this._l.groups || {}, letters = Object.keys(cfg), used = new Set();
+    const out = Object.values(comp).map((rows) => { const L = letters.find((x) => rows.some((r) => r.t.shortName === cfg[x])); if (L) used.add(L); return { L, rows }; });
+    const free = "ABCDEFGH".split("").filter((x) => !used.has(x)); out.filter((g) => !g.L).sort((x, y) => x.rows[0].t.shortName.localeCompare(y.rows[0].t.shortName)).forEach((g) => (g.L = free.shift()));
+    const v = (n) => ({ value: n, displayValue: String(n) });
+    return out.sort((x, y) => x.L.localeCompare(y.L)).map(({ L, rows }) => ({ conf: "", L, name: `Group ${L}`, rows: rows.sort((x, y) => y.pts - x.pts || x.seed - y.seed || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf)
+      .map((x) => ({ t: { abbreviation: x.t.shortName, shortDisplayName: x.t.name, logos: [{ href: this._flag(x.t) }] }, s: { gp: v(x.gp), w: v(x.w), otw: v(x.otw), otl: v(x.otl), l: v(x.l), pts: v(x.pts), gfa: v(`${x.gf}–${x.ga}`) } })) }));
+  }
+  /* Bracket: real play-off games once TSN has the teams; until then "if the groups ended now" (A1–B4, A2–B3, A3–B2, A4–B1;
+   * the semi-finals are re-seeded, so they wait for the quarter-finals). */
+  _bracket() {
+    const E = this._all || [], P = (r) => E.filter((g) => g.round === r), G = this._tb || [], seat = (L, n) => { const g = G.find((x) => x.L === L), r = g?.rows[n - 1]; return r ? { tag: L + n, n: r.t.shortDisplayName, a: r.t.abbreviation, f: r.t.logos[0].href } : { tag: L + n, n: "—" }; };
+    const tbd = (g) => g.top.shortName === "TBD" && g.bottom.shortName === "TBD", [A, B] = [G[0]?.L || "A", G[1]?.L || "B"], d = (g) => new Date(g.time + "Z");
+    const row = (x, sc, won, s) => `<div class="tm ${s === "post" && !won ? "lose" : ""}">${x.tag ? `<i>${esc(x.tag)}</i>` : ""}${x.f ? `<img src="${esc(x.f)}" alt="" loading="lazy">` : ""}<span>${esc(x.n)}</span>${sc == null || sc === "" ? "" : `<b>${esc(sc)}</b>`}</div>`;
+    const game = (g, proj, label = "") => {
+      if (proj) return `<div class="bm proj ${proj.some((x) => this._me(x.a)) ? "me" : ""}"><div class="st"><span>${esc(proj[0].tag)} v ${esc(proj[1].tag)}</span></div>${proj.map((x) => row(x)).join("")}</div>`;
+      const s = this._state(g), t = (x) => (x.shortName === "TBD" ? { n: "TBD" } : { n: x.name, a: x.shortName, f: this._flag(x) }), top = t(g.top), bot = t(g.bottom);
+      const when = s === "pre" ? `${fmt(d(g), { weekday: "short", month: "short", day: "numeric" })} ${clock(d(g))}` : `${s === "in" ? "● " : ""}${g.clock || g.status}`;
+      return `<div class="bm ${[top, bot].some((x) => this._me(x.a)) ? "me" : ""}"><div class="st"><span class="${s === "in" ? "live" : ""}">${label ? `${label} · ` : ""}${esc(when)}</span><span>${esc(g.tv || "")}</span></div>${row(top, s === "pre" ? null : g.top.score, g.top.hasWon, s)}${row(bot, s === "pre" ? null : g.bottom.score, g.bottom.hasWon, s)}</div>`;
+    };
+    const qf = P("Quarter-Final Round"), sf = P("Semi-Final Round"), proj = qf.length && qf.every(tbd);
+    const pairs = [[seat(A, 1), seat(B, 4)], [seat(B, 2), seat(A, 3)], [seat(B, 1), seat(A, 4)], [seat(A, 2), seat(B, 3)]];
+    const at = (c, r, n, html) => html.replace(/^<div class="bm/, `<div style="grid-column:${c};grid-row:${r} / span ${n}" class="bm`), rel = P("Relegation Round")[0];
+    const Q = proj ? pairs.map((p) => game(null, p)) : qf.map((g) => game(g)), S = sf.map((g) => game(g)), M = [...P("Gold Medal Game").map((g) => game(g, null, "🥇 Gold")), ...P("Bronze Medal Game").map((g) => game(g, null, "🥉 Bronze"))];
+    return `<div class="bk">${proj ? `<div class="note">If the groups ended now. The real games fill in after the round robin.</div>` : ""}<div class="ch" style="grid-row:2">Quarter-finals</div><div class="ch" style="grid-row:2">Semi-finals</div><div class="ch" style="grid-row:2">Medal games</div>${Q.map((h, i) => at(1, 3 + 2 * i, 2, h)).join("")}${S.map((h, i) => at(2, 3 + 4 * i, 4, h)).join("")}${M.map((h, i) => at(3, 3 + 4 * i, 4, h)).join("")}${rel ? `<div class="rel" style="grid-row:12"><div class="ch">Relegation</div>${tbd(rel) ? game(null, [seat(A, 5), seat(B, 5)]) : game(rel)}</div>` : ""}</div>`;
+  }
   /* [heading, [sections]] per column block. ESPN's seed already holds each league's tie-breakers and puts division winners first. */
   _groups(view) {
+    if (this._l.source === "tsn") return (this._tb || []).map((g) => ["", [{ name: g.name, rank: 1, cut: this._l.advance || 4, rows: g.rows }]]);
     const T = this._tb || [], sport = this._l.path.split("/")[0], v = (r, k) => r.s[k]?.value ?? 0, main = sport === "hockey" ? "points" : "winPercent";
     const seed = (x, y) => (v(x, "playoffSeed") || 99) - (v(y, "playoffSeed") || 99), best = (x, y) => v(y, main) - v(x, main) || (sport === "hockey" ? v(x, "gamesPlayed") - v(y, "gamesPlayed") || v(y, "regWins") - v(x, "regWins") || v(y, "regWins") + v(y, "overtimeWins") - v(x, "regWins") - v(x, "overtimeWins") || v(y, "wins") - v(x, "wins") || v(y, "pointDifferential") - v(x, "pointDifferential") : 0) || seed(x, y);
     const short = (n) => n.replace(/ (Division|Conference)$/, "").replace("American League", "AL").replace("National League", "NL").replace(/^(American|National) Football$/, (_, a) => `${a[0]}FC`), all = (c) => T.filter((g) => !c || g.conf === c).flatMap((g) => g.rows), confs = [...new Set(T.map((g) => g.conf))];
@@ -377,19 +440,20 @@ class Sports extends Page {
       return [short(c), [...lead, { name: "Wild card", rank: 1, cut: wild, rows: rest }]];
     });
   }
-  get _view() { return (this._views ??= {})[this._l.name] || this._l.standings || "division"; }
+  get _view() { return (this._views ??= {})[this._l.name] || this._l.standings || (this._l.source === "tsn" ? "groups" : "division"); }
   on_view({ v }) { this._views[this._l.name] = v; this._draw(); this.$("#sd").scrollTop = 0; }
-  _logo(u) { return u && /^https:\/\/a\.espncdn\.com\//.test(u) ? `<img src="${esc(this.dark ? u.replace("/500/", "/500-dark/") : u)}" alt="" loading="lazy">` : ""; }
+  _logo(u) { return u && /^https:\/\/(a\.espncdn\.com|bellmedia-images\.stats\.bellmedia\.ca)\//.test(u) ? `<img src="${esc(this.dark ? u.replace("/500/", "/500-dark/") : u)}" alt="" loading="lazy">` : ""; }
   _me(a) { return (this._l.teams || []).includes(a); }
   _draw() {
-    const [a, b] = this._range(), o = { weekday: "short", month: "short", day: "numeric" }, sport = this._l.path.split("/")[0], same = iso(a) <= this._now() && this._now() <= iso(b);
+    const [a, b] = this._range(), o = { weekday: "short", month: "short", day: "numeric" }, sport = this._sport, tsn = this._l.source === "tsn", same = iso(a) <= this._now() && this._now() <= iso(b);
     this.$("#top").innerHTML = `${this._c.leagues.map((l, i) => `<button class="btn ${l === this._l ? "on" : ""}" data-a="lg" data-i="${i}">${icon(esc(l.icon || "trophy"))}${esc(l.name)}</button>`).join("")}<span class="sp"></span><button class="btn sq" data-a="move" data-n="-1" aria-label="Earlier">${icon("chevron-left")}</button><h2>${+a === +b ? (this._d === iso(new Date()) ? "Today, " : "") + fmt(a, o) : `${fmt(a, o)} – ${fmt(b, o)}`}</h2><button class="btn sq" data-a="move" data-n="1" aria-label="Later">${icon("chevron-right")}</button>${same ? "" : `<button class="btn" data-a="move" data-n="0">Today</button>`}<button class="btn" data-a="tv">${icon("television-play")}TV guide</button>`;
     this.$("#gt").textContent = +a === +b ? "Scores" : "Scores this week";
     const G = (this._ev || []).map((e) => { const c = e.competitions[0], T = [...c.competitors].sort((x) => (x.homeAway === "away" ? -1 : 1)); return { e, c, T, me: T.some((t) => this._me(t.team.abbreviation)), s: e.status.type.state }; });
     const rank = { in: 0, pre: 1, post: 2 }; G.sort((x, y) => y.me - x.me || (+a === +b || rank[x.s] === 0 || rank[y.s] === 0 ? rank[x.s] - rank[y.s] : 0) || new Date(x.e.date) - new Date(y.e.date));
     this.$("#gs").innerHTML = G.map(({ e, c, T, me, s }) => { const tv = [...new Set((c.broadcasts || []).flatMap((x) => x.names))].slice(0, 2).join(", "), d = new Date(e.date), top = Math.max(...T.map((t) => Number(t.score) || 0)); return `<div class="g ${me ? "me" : ""}"><div class="st"><span class="${s === "in" ? "live" : ""}">${s === "pre" ? `${+a === +b ? "" : fmt(d, { weekday: "short" }) + " "}${e.status.type.name === "STATUS_SCHEDULED" ? clock(d) : esc(e.status.type.shortDetail)}` : `${s === "in" ? "● " : ""}${esc(e.status.type.shortDetail)}`}</span><span>${s === "post" ? "" : esc(tv)}</span></div>${T.map((t) => `<div class="tm ${s === "post" && (Number(t.score) || 0) < top ? "lose" : ""}">${this._logo(t.team.logo)}<span>${esc(t.team.shortDisplayName || t.team.displayName)}<small>${esc(t.records?.[0]?.summary || "")}</small></span>${s === "pre" ? "" : `<b>${esc(t.score)}</b>`}</div>`).join("")}</div>`; }).join("") || `<div class="msg" style="grid-column:1/-1">${this._bad ? "Scores are not available right now." : this._ev ? "No games." : "Loading…"}</div>`;
-    this.$("#sh").innerHTML = `<h2>Standings</h2>${[["wild", "Wild card"], ["division", "Division"], ["conference", sport === "baseball" ? "League" : "Conference"], ["overall", "Overall"]].map(([k, n]) => `<button class="btn ${k === this._view ? "on" : ""}" aria-pressed="${k === this._view}" data-a="view" data-v="${k}">${n}</button>`).join("")}<span class="sp"></span>${this._season && this._tb ? `<small>${esc(this._season)}</small>` : ""}`;
-    const cols = COLS[sport].filter(([, k]) => k !== "gamesBehind" || this._view === "division");   // games back counts from the division leader
+    this.$("#sh").innerHTML = `<h2>Standings</h2>${(tsn ? [["groups", "Groups"], ["bracket", "Bracket"]] : [["wild", "Wild card"], ["division", "Division"], ["conference", sport === "baseball" ? "League" : "Conference"], ["overall", "Overall"]]).map(([k, n]) => `<button class="btn ${k === this._view ? "on" : ""}" aria-pressed="${k === this._view}" data-a="view" data-v="${k}">${n}</button>`).join("")}<span class="sp"></span>${this._season && this._tb ? `<small>${esc(this._season)}</small>` : ""}`;
+    if (tsn && this._view === "bracket") { this.$("#sd").innerHTML = this._all ? this._bracket() : `<div class="msg">${this._bad ? "The bracket is not available right now." : "Loading…"}</div>`; return; }
+    const cols = (tsn ? COLS.tsn : COLS[sport]).filter(([, k]) => k !== "gamesBehind" || this._view === "division");   // games back counts from the division leader
     const row = (g) => (r, n) => `<tr class="${this._me(r.t.abbreviation) ? "me" : ""} ${g.cut && n === g.cut ? "cut" : ""}"><td><div>${g.rank ? `<span class="rk">${g.rank + n}</span>` : ""}${this._logo(r.t.logos?.[0]?.href)}${esc(r.t.shortDisplayName || r.t.displayName)}</div></td>${cols.map(([, k]) => `<td>${esc(r.s[k]?.displayValue ?? "")}</td>`).join("")}</tr>`;
     this.$("#sd").innerHTML = this._groups(this._view).map(([h, G]) => `<div class="dv">${h ? `<div class="ch">${esc(h)}</div>` : ""}${G.map((g) => `<div class="sec"><table class="${cols.length > 5 ? "" : "few"}"><tr><th>${esc(g.name)}</th>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr>${g.rows.map(row(g)).join("")}</table></div>`).join("")}</div>`).join("") || `<div class="msg">${this._tb ? "Standings are not available right now." : "Loading…"}</div>`;
   }
