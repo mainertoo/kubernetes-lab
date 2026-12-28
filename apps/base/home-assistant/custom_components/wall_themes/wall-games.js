@@ -279,17 +279,19 @@ button{all:unset;cursor:pointer;box-sizing:border-box}
 .ck.kb{background:radial-gradient(circle at 40% 35%,#555,#141414)}.ck.kr{background:radial-gradient(circle at 40% 35%,#f05252,#991b1b)}
 .ckb .sq.must .ck{box-shadow:0 0 0 5px #facc15,0 4px 6px rgba(0,0,0,.4)}
 /* Cribbage */
-.crw{flex:1;display:flex;flex-direction:column;gap:12px;min-width:0;max-width:1400px}.crlbl{font:700 18px system-ui;opacity:.7;margin-bottom:6px}
-.crrow{display:flex;gap:14px;align-items:center}.scd.crc{position:relative;flex:none}.scd.crc.sm{width:70px;height:98px;border-width:4px}.crtop .crrow{gap:8px;min-height:98px}
-.crmid{display:flex;gap:40px;align-items:flex-start;min-height:262px}.crdeck{display:flex;flex-direction:column;align-items:center;width:170px;gap:4px}.crdeck small{opacity:.6}
+.crw{display:flex;flex-direction:column;gap:8px;min-width:0}.crlbl{font:700 18px system-ui;opacity:.7;margin-bottom:6px}
+.crrow{display:flex;gap:14px;align-items:center}.scd.crc{position:relative;flex:none}.scd.crc.sm{width:58px;height:80px;border-width:4px}.crtop .crrow{gap:8px;min-height:80px}
+.crmid{display:flex;gap:40px;align-items:flex-start;min-height:250px}.crdeck{display:flex;flex-direction:column;align-items:center;width:170px;gap:4px}.crdeck small{opacity:.6}
 .crpile{flex:1}.crrow.pile{gap:0;min-height:184px}.crrow.pile .scd.crc{margin-right:-62px}.crrow.pile.old{opacity:.35}.scd.crcount{font:800 52px/1.1 system-ui;margin-top:4px}
 .crslot{width:132px;height:184px;border:3px dashed rgba(0,0,0,.18);border-radius:12px}.crhand .scd.crc{cursor:pointer;transition:transform .15s}
-.scd.crc.pick{transform:translateY(-26px);box-shadow:0 0 0 4px var(--wt-accent, #2563eb),0 8px 18px rgba(0,0,0,.3)}.scd.crc.dim{opacity:.45}.crhand .crrow{min-height:210px;padding-top:26px}
-.crreveal{margin-left:22px;font-size:22px;padding:16px 26px}.crshow{display:flex;flex-direction:column;gap:10px;min-height:262px}.crgap{width:24px}
+.scd.crc.pick{transform:translateY(-16px);box-shadow:0 0 0 4px var(--wt-accent, #2563eb),0 8px 18px rgba(0,0,0,.3)}.scd.crc.dim{opacity:.45}.crhand .crrow{min-height:200px;padding-top:16px}
+.crreveal{margin-left:22px;font-size:22px;padding:16px 26px}.crshow{display:flex;flex-direction:column;gap:10px;min-height:250px}.crgap{width:24px}
 .scd.crc.st{box-shadow:0 0 0 4px #f59e0b,0 1px 4px rgba(0,0,0,.3)}.crsc{display:grid;width:460px;gap:4px;font:21px system-ui;padding:12px 18px;border-radius:16px;background:var(--wt-card, #fff)}
 .crsc div{display:flex;justify-content:space-between}.crsc .tot{font-weight:800;border-top:1px solid var(--wt-track, #e5e7eb);padding-top:4px}.crside{width:380px;gap:12px}.crpts{float:right;font-size:26px}
-.crtrack{position:relative;height:16px;border-radius:8px;background:var(--wt-track, #e5e7eb);margin-top:10px;overflow:hidden}.crtrack i{position:absolute;left:0;top:0;bottom:0;background:var(--wt-accent, #2563eb);border-radius:8px}
-.prow+.prow .crtrack i{background:#dc2626}.crtrack u{position:absolute;top:0;bottom:0;width:2px;background:rgba(0,0,0,.25)}
+.crcol{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0;max-width:1400px}.crboard{width:100%;max-width:1120px;height:auto;display:block}
+.crpeg{transition:transform .8s ease;}.still .crpeg{transition:none}.crpeg{filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}.crpeg.b{opacity:.6}.crlab text{font:600 12px system-ui;fill:#fde9c4;text-anchor:middle;opacity:.8}
+.crsk{font:700 13px system-ui;fill:#fde68a;text-anchor:middle}.crdot{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:8px;vertical-align:-1px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.crdot.p0{background:#2563eb}.crdot.p1{background:#dc2626}
 .crlog{font:17px/1.5 system-ui;max-height:360px;overflow:auto;background:var(--wt-card, #fff);border-radius:16px;padding:10px 14px}.crlog div:first-child{font-weight:700}
 /* Chess */
 .chw{flex:none;position:relative}.chb{position:relative;display:grid;grid-template-columns:repeat(8,102px);grid-template-rows:repeat(8,102px);border:7px solid #5b3a1e;border-radius:12px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.25)}
@@ -2842,7 +2844,34 @@ class Cribbage {
   }
   finish() { this.render(); }
   // ── drawing ──
-  draw() { this.card.stage(`<div class="crw"></div><div class="side gside crside"></div>`); if (this.phase === "play" && !this.over) this.step(); else this.render(); }
+  draw() { this.card.stage(`<div class="crcol"><div class="crw"></div>${this.boardSvg()}</div><div class="side gside crside"></div>`); if (this.phase === "play" && !this.over) this.step(); else this.render(); }
+  // The pegboard: three streets per player (out, back, out), holes in fives, two leapfrogging pegs each.
+  hole(p, n) {
+    const X0 = 104, row = (st) => 34 + st * 58 + p * 20;
+    if (n === -1) return [X0 - 66, row(0)]; if (n <= 0) return [X0 - 44, row(0)]; if (n >= 121) return [1256, 102];
+    const st = Math.floor((n - 1) / 40), i = (n - 1) % 40, k = st === 1 ? 39 - i : i;
+    return [X0 + k * 26 + Math.floor(k / 5) * 14, row(st)];
+  }
+  boardSvg() {
+    let h = ""; const col = ["#2563eb", "#dc2626"];
+    for (let p = 0; p < 2; p++) for (let n = -1; n <= 120; n++) { const [x, y] = this.hole(p, n); h += `<circle cx="${x}" cy="${y}" r="3.8"/>`; }
+    let lab = ""; for (let st = 0; st < 3; st++) for (let k = 4; k < 40; k += 5) { const n = st * 40 + (st === 1 ? 40 - k : k + 1), [x, y] = this.hole(1, n); lab += `<text x="${x}" y="${y + 17}">${n}</text>`; }
+    const [a] = this.hole(0, 90), [b] = this.hole(0, 91), sx = (a + b) / 2, [gx, gy] = this.hole(0, 121);
+    const pegs = [0, 1].map((p) => ["b", "f"].map((k) => `<g class="crpeg ${k}" data-peg="${p}${k}"><circle r="9.5" fill="${col[p]}" stroke="#fff" stroke-width="2.5"/></g>`).join("")).join("");
+    return `<svg class="crboard" viewBox="0 0 1290 200"><defs><linearGradient id="crwood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07c45"/><stop offset="1" stop-color="#83562a"/></linearGradient></defs>
+      <rect x="2" y="2" width="1286" height="196" rx="28" fill="url(#crwood)" stroke="#5b3a1e" stroke-width="3"/>
+      <line x1="${sx}" y1="140" x2="${sx}" y2="176" stroke="#fde68a" stroke-width="2" stroke-dasharray="4 3"/><text class="crsk" x="${sx + 5}" y="136" style="text-anchor:start">skunk</text>
+      <g fill="#3b2412">${h}<circle cx="${gx}" cy="${gy}" r="7"/></g><text class="crsk" x="${gx}" y="${gy - 14}">121</text><g class="crlab">${lab}</g>${pegs}</svg>`;
+  }
+  pegs() {
+    const svg = this.card.root.querySelector(".crboard"); if (!svg) return; const fresh = !svg.dataset.set;
+    if (fresh) svg.classList.add("still");   // a new board: put the pegs straight in their holes, slide only later moves
+    for (let p = 0; p < 2; p++) {
+      const f = this.score[p], b = f - (this.gain?.[p] || 0);
+      for (const [k, n] of [["f", f], ["b", b > 0 ? b : -1]]) { const [x, y] = this.hole(p, n), g = svg.querySelector(`[data-peg="${p}${k}"]`); if (g) g.style.transform = `translate(${x}px,${y}px)`; }
+    }
+    if (fresh) { svg.getBoundingClientRect(); svg.dataset.set = 1; requestAnimationFrame(() => svg.classList.remove("still")); }
+  }
   cardEl(c, attrs = "", cls = "") { return `<div class="scd up crc ${cls}" ${attrs}>${cardFace(c)}</div>`; }
   backs(n, cls = "sm") { return Array.from({ length: n }, () => `<div class="scd dn crc ${cls}"></div>`).join(""); }
   render() {
@@ -2864,14 +2893,14 @@ class Cribbage {
     const handHtml = hidden ? `${this.backs(H.length, "")}<button class="pill on crreveal" data-cr="reveal">${esc(this.name(a))}: show my cards</button>`
       : H.map((c, i) => this.cardEl(c, `data-ci="${i}"`, (this.sel.includes(i) ? "pick " : "") + (this.phase === "play" && !playable(c) ? "dim" : ""))).join("");
     w.innerHTML = `<div class="crtop"><div class="crlbl">${esc(this.name(other))}${this.dealer === other ? " · dealer" : ""}</div><div class="crrow">${this.backs(this.hands[other].length)}</div></div>${mid}
-      <div class="crhand"><div class="crlbl">${esc(this.two ? this.name(me) : "Your cards")}${this.dealer === me ? " · dealer" : ""}</div><div class="crrow">${handHtml}</div></div>`;
+      ${this.phase === "show" ? "" : `<div class="crhand"><div class="crlbl">${esc(this.two ? this.name(me) : "Your cards")}${this.dealer === me ? " · dealer" : ""}</div><div class="crrow">${handHtml}</div></div>`}`;
     const side = root.querySelector(".crside"); if (side) side.innerHTML = this.sideHtml(me, hidden);
-    this.status(me, hidden);
+    this.status(me, hidden); this.pegs();
     if (this._hs != null) { const m = this._hs; this._hs = null; this._hsT = setTimeout(() => this.card.highScore("crib", m, "points ahead", () => this.draw()), 1800); }
   }
   sideHtml(me, hidden) {
-    const track = (p) => `<div class="prow ${this.actor() === p ? "on" : ""}"><b>${esc(this.name(p))}<span class="crpts">${this.score[p]}</span></b>
-      <div class="crtrack"><i style="width:${(this.score[p] / 121) * 100}%"></i>${[30, 60, 90].map((x) => `<u style="left:${(x / 121) * 100}%"></u>`).join("")}</div></div>`;
+    const track = (p) => `<div class="prow ${this.actor() === p ? "on" : ""}"><b><i class="crdot p${p}"></i>${esc(this.name(p))}<span class="crpts">${this.score[p]}</span></b>
+      <small>${this.gain[p] ? `last peg +${this.gain[p]} · ` : ""}${121 - this.score[p]} to go</small></div>`;
     let btn = "";
     if (this.over) btn = `<button class="pill on" data-cr="again">Play again</button>`;
     else if (this.phase === "discard" && !hidden) btn = `<button class="pill ${this.sel.length === 2 ? "on" : ""}" data-cr="crib" ${this.sel.length === 2 ? "" : "disabled"}>Put 2 in ${esc(this.whose(this.dealer) === "yours" ? "your" : this.whose(this.dealer))} crib</button>`;
@@ -2884,7 +2913,7 @@ class Cribbage {
     const you = this.two ? this.name(me) : "You";
     if (this.phase === "discard") return this.card.msg(`${you}: choose 2 cards for ${this.whose(this.dealer) === "yours" ? "your" : this.whose(this.dealer)} crib`);
     if (this.phase === "play") return this.card.msg(this.wall(this.turn) ? `The wall is playing… count ${this.count}` : `${you}: play a card · count ${this.count}`);
-    if (this.phase === "show") { const [p, , crib] = this.showList()[this.shown]; return this.card.msg(`Counting ${this.two || p ? this.name(p) + "'s" : "your"} ${crib ? "crib" : "hand"}`); }
+    if (this.phase === "show") { const [p, , crib] = this.showList()[this.shown]; return this.card.msg(`Counting ${this.two ? this.name(p) + "'s" : p ? "the wall's" : "your"} ${crib ? "crib" : "hand"}`); }
   }
   click(e) {
     const b = e.target.closest("[data-cr]"), act = b?.dataset.cr;
