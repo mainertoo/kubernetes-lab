@@ -152,6 +152,74 @@ spec:
                   failureThreshold: 60
                   periodSeconds: 5
 
+          # ---- auth: Authentik login + group checks for the web container ----
+          # nginx asks this sidecar (auth_request) whether a visitor is signed
+          # in and in the right group; the rules are in mkdocs-nginx-configmap.
+          # It serves no content itself (static 202 upstream). Authentik
+          # application `guides`, public issuer because visitors come from
+          # outside. No redirect URL is set: it follows the request host, so
+          # both guides.mainertoo.com and guides.lab.mainertoo.com work (both
+          # callbacks are on the provider).
+          auth:
+            image:
+              repository: quay.io/oauth2-proxy/oauth2-proxy
+              tag: v7.15.6
+            env:
+              OAUTH2_PROXY_HTTP_ADDRESS: "0.0.0.0:4180"
+              OAUTH2_PROXY_PROVIDER: oidc
+              OAUTH2_PROXY_PROVIDER_DISPLAY_NAME: Authentik
+              OAUTH2_PROXY_OIDC_ISSUER_URL: "https://authentik.mainertoo.com/application/o/guides/"
+              # Not a secret: the client ID is in every login URL.
+              OAUTH2_PROXY_CLIENT_ID: PIOPzC50LILP0eqkJiqt8L0cpbhHreEI0RMNUrii # gitleaks:allow
+              OAUTH2_PROXY_CLIENT_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: mkdocs-oauth2-proxy-secret
+                    key: client-secret
+              OAUTH2_PROXY_COOKIE_SECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: mkdocs-oauth2-proxy-secret
+                    key: cookie-secret
+              OAUTH2_PROXY_SCOPE: "openid profile email"
+              OAUTH2_PROXY_OIDC_GROUPS_CLAIM: groups
+              OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+              OAUTH2_PROXY_UPSTREAMS: "static://202"
+              OAUTH2_PROXY_REVERSE_PROXY: "true"
+              OAUTH2_PROXY_TRUSTED_PROXY_IPS: "127.0.0.1/32"
+              OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+              OAUTH2_PROXY_COOKIE_SECURE: "true"
+              # Groups are read at sign-in. 12 h keeps a newly granted group
+              # from waiting a week; Authentik's own session makes the
+              # re-login silent.
+              OAUTH2_PROXY_COOKIE_EXPIRE: 12h
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 65532
+              runAsGroup: 65532
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+            probes:
+              liveness: &authProbe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /ping
+                    port: 4180
+                  periodSeconds: 20
+                  failureThreshold: 6
+              readiness: *authProbe
+              startup: { enabled: false }
+
     service:
       app:
         controller: mkdocs

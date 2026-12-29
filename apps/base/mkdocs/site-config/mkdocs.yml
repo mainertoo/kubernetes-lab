@@ -1,4 +1,4 @@
-# MkDocs config for the public guides site (guides.mainertoo.com).
+# MkDocs config for the guides site (guides.mainertoo.com).
 # Mounted from ConfigMap mkdocs-site-config at /etc/mkdocs. The pages come from
 # the wiki: git-sync checks out mainertoo/wiki branch v3 into /repo/current, and
 # the Markdown lives in guides/docs/ there (the wiki's guides/ section).
@@ -58,7 +58,14 @@ markdown_extensions:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
 
+# Only "Your Account" is public. The other sections need a login and a group;
+# the rules are in ../mkdocs-nginx-configmap.yaml. A new section needs an entry
+# here AND a rule there (without a rule it is open to any signed-in user).
 nav:
   - Home: index.md
+  - Your Account:
+      - Getting Started: account/getting-started.md
   - Books:
       - Getting Started: books/getting-started.md
+  - Password Vault:
+      - Getting Started: passwords/getting-started.md
