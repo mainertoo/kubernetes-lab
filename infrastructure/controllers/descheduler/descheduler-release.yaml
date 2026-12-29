@@ -81,7 +81,8 @@ spec:
                     - PodsWithLocalStorage
             - name: LowNodeUtilization
               args:
-                # Pod count + memory requests (memory added 2026-12-21, see
+                # Memory requests only since 2026-12-29 (pod count dropped, see
+                # the thresholds block); memory was added 2026-12-21, see
                 # below: the scheduler did NOT keep memory balanced at create
                 # time).
                 # History of the old fixed (absolute) pod thresholds below;
@@ -148,11 +149,16 @@ spec:
                 # memory requested. Now any worker below the average on both
                 # resources can receive; the 0..+10 gap plus 3 evictions per
                 # node per run keeps pods from bouncing back and forth.
+                #
+                # 2026-12-29: dropped pods; balance on memory requests only.
+                # With requests right-sized (#2939) worker-1 carried the most
+                # pods (81) at average memory, so it was "over" on pods alone
+                # and every run evicted 1-2 pods (bazarr, airtrail, a traefik
+                # replica, the metallb controller) that the scheduler put
+                # straight back on worker-1: restarts for no rebalancing.
                 thresholds:
-                  pods: 0
                   memory: 0
                 targetThresholds:
-                  pods: 10
                   memory: 10
                 useDeviationThresholds: true
           plugins:
