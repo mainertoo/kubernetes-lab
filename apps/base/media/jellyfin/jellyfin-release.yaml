@@ -31,12 +31,16 @@ spec:
 
         containers:
           app:
+            # 2026-12-29: 512Mi/4Gi -> 1Gi/6Gi. OOMKilled at the 4Gi limit on
+            # 2026-12-28 02:04 UTC (normally 0.6-1.5 GiB; low historical use
+            # reflects light use, not a trend). Use will grow with the Skylight
+            # calendar wall display.
             resources:
               requests:
                 cpu: 200m
-                memory: 512Mi
+                memory: 1Gi
               limits:
-                memory: 4Gi
+                memory: 6Gi
             image:
               repository: ghcr.io/jellyfin/jellyfin
               tag: 10.11.11
