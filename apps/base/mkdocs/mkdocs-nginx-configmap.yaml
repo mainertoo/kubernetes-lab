@@ -16,6 +16,34 @@ data:
   #
   # NOTE: `$$uri` is escaped for Flux postBuild.substitute — a bare `$uri` is
   # treated as an unmatched variable and blanked. See apps/production/mkdocs.
+  # ---- Who can read what (added 2026-12-29) ----
+  # The account guide and the home page are public. Every other page needs an
+  # Authentik login, and each section needs a group. The check is done by the
+  # oauth2-proxy sidecar (`auth` container, 127.0.0.1:4180) through nginx
+  # auth_request, so it is the same on guides.mainertoo.com (Pangolin -> this
+  # Service) and guides.lab.mainertoo.com (Traefik).
+  #
+  #   /, /account/, /assets/, /public-*      everyone
+  #   /books/, /books-*                      media, pangolin
+  #   /passwords/, /vw-guide-*               vaultwarden users
+  #   anything else (search index, images)   any signed-in user
+  #   `authentik Admins` can read every section.
+  #
+  # Wiki.js stores uploaded images at the site root, so a section's images are
+  # matched by file-name prefix. Name new uploads `<section>-something.png`
+  # (or `public-...` for the account page), or they fall under "anything else".
+  #
+  # To add a section: copy one `/_auth/<name>` block and one pair of
+  # `location` blocks, and add the page to nav in site-config/mkdocs.yml.
+  # Group names go in allowed_groups, comma separated, spaces as %20.
+  #
+  # oauth2-proxy answers /oauth2/auth with 202 (allowed), 401 (not signed in ->
+  # sent to the login) or 403 (signed in, wrong group -> the page below).
+  # Groups are read at sign-in; the session lasts 12 h (OAUTH2_PROXY_COOKIE_EXPIRE),
+  # and the 403 page offers a fresh sign-in for someone who was just added.
+  #
+  # `location = /` must stay public: the kubelet probes, newt and Gatus all
+  # request it and would mark the site down on a 302.
   default.conf: |
     server {
         listen       8080;
@@ -25,7 +53,82 @@ data:
         root   /usr/share/nginx/html/current;
         index  index.html;
 
+        # Relative Location headers: nginx sits behind Pangolin/Traefik on plain
+        # http :8080 and must not put that scheme or port into a redirect.
+        absolute_redirect off;
+
+        # The oauth2-proxy session cookie carries the ID token and is large.
+        proxy_buffer_size        16k;
+        proxy_buffers            8 16k;
+        large_client_header_buffers 4 32k;
+
+        error_page 401 = @signin;
+        error_page 403 = @forbidden;
+
+        location @signin {
+            return 302 /oauth2/start?rd=$$request_uri;
+        }
+
+        location @forbidden {
+            default_type text/html;
+            return 403 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not turned on for you yet</title></head><body style="font-family:sans-serif;max-width:34rem;margin:4rem auto;padding:0 1rem;line-height:1.5"><h1>This guide is not turned on for your account yet</h1><p>Ask the person who sent your invite to turn it on.</p><p>Were you just given access? <a href="/oauth2/sign_out?rd=/">Sign in again</a>, then open the guide once more.</p><p><a href="/">Back to the guides</a></p></body></html>';
+        }
+
+        # ---- oauth2-proxy: login, callback, sign-out ----
+        location /oauth2/ {
+            proxy_pass       http://127.0.0.1:4180;
+            proxy_set_header Host              $$host;
+            proxy_set_header X-Real-IP         $$remote_addr;
+            proxy_set_header X-Forwarded-Proto https;
+        }
+
+        # ---- auth checks (internal subrequests only) ----
+        location = /_auth/any {
+            internal;
+            proxy_pass       http://127.0.0.1:4180/oauth2/auth;
+            proxy_set_header Host              $$host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header Content-Length    "";
+            proxy_pass_request_body off;
+        }
+        location = /_auth/books {
+            internal;
+            proxy_pass       http://127.0.0.1:4180/oauth2/auth?allowed_groups=media,pangolin,authentik%20Admins;
+            proxy_set_header Host              $$host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header Content-Length    "";
+            proxy_pass_request_body off;
+        }
+        location = /_auth/passwords {
+            internal;
+            proxy_pass       http://127.0.0.1:4180/oauth2/auth?allowed_groups=vaultwarden%20users,authentik%20Admins;
+            proxy_set_header Host              $$host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header Content-Length    "";
+            proxy_pass_request_body off;
+        }
+
+        # ---- public ----
+        location = /            { }
+        location = /index.html  { }
+        location = /404.html    { }
+        location = /sitemap.xml { }
+        location = /sitemap.xml.gz { }
+        location /account/      { }
+        location /assets/       { }
+        location /public-       { }
+
+        # ---- books: media, pangolin ----
+        location /books/        { auth_request /_auth/books; }
+        location /books-        { auth_request /_auth/books; }
+
+        # ---- password vault: vaultwarden users ----
+        location /passwords/    { auth_request /_auth/passwords; }
+        location /vw-guide-     { auth_request /_auth/passwords; }
+
+        # ---- everything else: any signed-in user ----
         location / {
+            auth_request /_auth/any;
             try_files $$uri $$uri/ =404;
         }
     }

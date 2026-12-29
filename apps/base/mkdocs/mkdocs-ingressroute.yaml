@@ -1,6 +1,9 @@
-# Internal preview route. Public content — no Authentik SSO middleware.
-# External access is via Newt -> Pangolin (guides.mainertoo.com), configured in
-# the Pangolin UI on the VPS with target mkdocs.mkdocs.svc.cluster.local:80.
+# Internal route. No Authentik forward-auth middleware here: the pod does its
+# own login and group checks (oauth2-proxy sidecar + nginx auth_request, see
+# mkdocs-nginx-configmap.yaml), so this route and the external one behave the
+# same. External access is via Newt -> Pangolin (guides.mainertoo.com),
+# configured in the Pangolin UI on the VPS with target
+# mkdocs.mkdocs.svc.cluster.local:80 and Pangolin authentication off.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -10,7 +13,7 @@ metadata:
     gethomepage.dev/href: "https://guides.lab.mainertoo.com"
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "Guides"
-    gethomepage.dev/description: "Public how-to guides (MkDocs)"
+    gethomepage.dev/description: "Family how-to guides (MkDocs)"
     gethomepage.dev/app: mkdocs
     gethomepage.dev/group: "Apps"
     gethomepage.dev/icon: "sh-material-for-mkdocs.png"
