@@ -79,6 +79,10 @@ spec:
                   name: notifiarr-secret
 
     defaultPodOptions:
+      # Notifiarr.com keys per-client settings (TRaSH sync, timers) on the
+      # hostname. Without this it is the pod name, so every new pod registers
+      # as a new client and the website-side config is lost.
+      hostname: notifiarr
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
