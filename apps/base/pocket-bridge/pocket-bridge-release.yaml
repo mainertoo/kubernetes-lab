@@ -50,7 +50,7 @@ spec:
               repository: ghcr.io/mainertoo/pocket-bridge
               # Pinned to :latest by digest; Renovate raises a digest-bump PR on
               # each src/** rebuild (see the pocket-bridge rule in renovate.json).
-              tag: "latest@sha256:8bab6b50c3a9ce7fc0df80a290bfa947838e03f28e08414afa812587d23dbecc"
+              tag: "latest@sha256:f49845b72b9bc7a53d5f3b0850d5e961e4e52a4e510b88fc3a478b705571a509"
               # Always (not IfNotPresent) because we use `:latest`. With
               # IfNotPresent, kubelet trusts its cached :latest forever even
               # when the registry digest changes — Pod restart pulls nothing,
