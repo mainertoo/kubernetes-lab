@@ -44,6 +44,7 @@ channels:
   streams:
   - 15634
   - 2573
+  - 43575
   enabled: true
   _failover: 2
   _picked_from:
@@ -138,6 +139,7 @@ channels:
   streams:
   - 15642
   - 2627
+  - 43741
   enabled: true
   _failover: 2
   _picked_from:
@@ -164,6 +166,7 @@ channels:
   streams:
   - 15646
   - 2644
+  - 42738
   enabled: true
   _failover: 2
   _picked_from:
@@ -177,6 +180,7 @@ channels:
   streams:
   - 15647
   - 2645
+  - 43824
   enabled: true
   _failover: 2
   _picked_from:
@@ -203,6 +207,7 @@ channels:
   tvg_id: ''
   streams:
   - 15649
+  - 48621
   enabled: true
   _failover: 1
   _picked_from:
@@ -214,6 +219,7 @@ channels:
   tvg_id: ''
   streams:
   - 15650
+  - 48622
   enabled: true
   _failover: 1
   _picked_from:
@@ -226,6 +232,7 @@ channels:
   streams:
   - 15651
   - 2648
+  - 43832
   enabled: true
   _failover: 2
   _picked_from:
@@ -239,6 +246,7 @@ channels:
   streams:
   - 15652
   - 2649
+  - 48629
   enabled: true
   _failover: 2
   _picked_from:
@@ -252,6 +260,7 @@ channels:
   streams:
   - 15653
   - 2650
+  - 43837
   enabled: true
   _failover: 2
   _picked_from:
@@ -265,6 +274,7 @@ channels:
   streams:
   - 15654
   - 2651
+  - 43839
   enabled: true
   _failover: 2
   _picked_from:
@@ -278,6 +288,7 @@ channels:
   streams:
   - 15655
   - 2652
+  - 43841
   enabled: true
   _failover: 2
   _picked_from:
@@ -335,6 +346,7 @@ channels:
   streams:
   - 15660
   - 2663
+  - 43867
   enabled: true
   _failover: 2
   _picked_from:
@@ -348,6 +360,7 @@ channels:
   streams:
   - 15661
   - 2664
+  - 43869
   enabled: true
   _failover: 2
   _picked_from:
@@ -362,6 +375,7 @@ channels:
   - 15662
   - 2665
   - 2666
+  - 43871
   enabled: true
   _failover: 3
   _picked_from:
@@ -375,6 +389,7 @@ channels:
   streams:
   - 15663
   - 2667
+  - 43873
   enabled: true
   _failover: 2
   _picked_from:
@@ -389,6 +404,7 @@ channels:
   - 15664
   - 2668
   - 2669
+  - 43875
   enabled: true
   _failover: 3
   _picked_from:
@@ -403,6 +419,7 @@ channels:
   - 15910
   - 15911
   - 9694
+  - 41146
   enabled: true
   _failover: 3
   _picked_from:
@@ -429,6 +446,7 @@ channels:
   streams:
   - 15915
   - 9698
+  - 41177
   enabled: true
   _failover: 2
   _picked_from:
@@ -442,6 +460,7 @@ channels:
   streams:
   - 15914
   - 9696
+  - 46464
   enabled: true
   _failover: 2
   _picked_from:
@@ -501,6 +520,7 @@ channels:
   streams:
   - 16008
   - 10402
+  - 42193
   enabled: true
   _failover: 2
   _picked_from:
@@ -525,6 +545,7 @@ channels:
   streams:
   - 15951
   - 9943
+  - 42691
   enabled: true
   _failover: 2
   _picked_from:
@@ -538,6 +559,7 @@ channels:
   streams:
   - 15952
   - 9945
+  - 42695
   enabled: true
   _failover: 2
   _picked_from:
@@ -551,6 +573,7 @@ channels:
   streams:
   - 15989
   - 10182
+  - 49181
   enabled: true
   _failover: 2
   _picked_from:
@@ -604,6 +627,7 @@ channels:
   streams:
   - 15907
   - 9578
+  - 42634
   enabled: true
   _failover: 2
   _picked_from:
@@ -616,6 +640,7 @@ channels:
   tvg_id: beINSports.us
   streams:
   - 15893
+  - 42630
   enabled: true
   _failover: 1
   _picked_from:
@@ -743,6 +768,7 @@ channels:
   - 15851
   - 9594
   - 9595
+  - 46458
   enabled: true
   _failover: 3
   _picked_from:
@@ -757,6 +783,7 @@ channels:
   - 15855
   - 9938
   - 9939
+  - 46469
   enabled: true
   _failover: 3
   _picked_from:
@@ -771,6 +798,7 @@ channels:
   - 15860
   - 10061
   - 10062
+  - 46473
   enabled: true
   _failover: 3
   _picked_from:
@@ -799,6 +827,7 @@ channels:
   - 15854
   - 9935
   - 9936
+  - 46466
   enabled: true
   _failover: 3
   _picked_from:
@@ -851,6 +880,7 @@ channels:
   streams:
   - 16285
   - 10415
+  - 42214
   enabled: true
   _failover: 2
   _picked_from:
@@ -864,6 +894,7 @@ channels:
   streams:
   - 16276
   - 10397
+  - 42187
   enabled: true
   _failover: 2
   _picked_from:
@@ -890,6 +921,7 @@ channels:
   streams:
   - 16295
   - 10429
+  - 42308
   enabled: true
   _failover: 2
   _picked_from:
@@ -916,6 +948,7 @@ channels:
   streams:
   - 16200
   - 9986
+  - 41478
   enabled: true
   _failover: 2
   _picked_from:
@@ -955,6 +988,7 @@ channels:
   streams:
   - 16115
   - 8900
+  - 40861
   enabled: true
   _failover: 2
   _picked_from:
@@ -995,6 +1029,7 @@ channels:
   streams:
   - 16182
   - 9956
+  - 41253
   enabled: true
   _failover: 2
   _picked_from:
@@ -1034,6 +1069,7 @@ channels:
   streams:
   - 16251
   - 10245
+  - 41710
   enabled: true
   _failover: 2
   _picked_from:
@@ -1047,6 +1083,7 @@ channels:
   streams:
   - 16283
   - 10413
+  - 42212
   enabled: true
   _failover: 2
   _picked_from:
@@ -1060,6 +1097,7 @@ channels:
   streams:
   - 16238
   - 10076
+  - 41679
   enabled: true
   _failover: 2
   _picked_from:
@@ -1125,6 +1163,7 @@ channels:
   streams:
   - 16192
   - 9971
+  - 41384
   enabled: true
   _failover: 2
   _picked_from:
@@ -1164,6 +1203,7 @@ channels:
   streams:
   - 15474
   - 2503
+  - 43363
   enabled: true
   _failover: 2
   _picked_from:
@@ -1176,6 +1216,7 @@ channels:
   tvg_id: CBCNewsNetwork.ca
   streams:
   - 2500
+  - 43370
   enabled: true
   _failover: 1
   _picked_from:
@@ -1216,6 +1257,7 @@ channels:
   - 15510
   - 2529
   - 2547
+  - 43518
   enabled: true
   _failover: 3
   _picked_from:
@@ -1257,6 +1299,7 @@ channels:
   - 15587
   - 15644
   - 3512
+  - 39784
   enabled: true
   _failover: 3
   _picked_from:
@@ -1379,6 +1422,7 @@ channels:
   - 10189
   - 13021
   - 32564
+  - 49183
   enabled: true
   id: 635
 - name: NFL Game 01

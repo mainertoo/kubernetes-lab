@@ -88,6 +88,17 @@ before applying, or the `--isolate` roster step will drop them from Core.
 | 800–829 | `NHL Game 01–30` (stream: `Sports \| NHL (2)` slot NN; names the broadcast feed) |
 | 900–919 | `NBA Game 01–20` (stream: `Sports \| NBA` slot NN) |
 
+## Third provider: Empire-Sparta-DM (2026-12-31)
+
+M3U account 5 (Xtream, 2 connections, ~16.6k streams; its own XMLTV source id 10, unused so far). Its
+streams are added **last** on Core channels: 2nd where a channel had one provider, 3rd (or later) where
+Eros and Delta were both there. Picked by name/call sign within plausible groups (its tvg ids are a
+different, partly wrong scheme), then **probed with ffprobe one at a time**; only streams that played
+were added (44 channels). Many Sparta streams time out or return 400 even when retried slowly; these
+had candidates that never played on 2026-12-31: 101 CTV Speed, 104 Fox Sports Racing, 105 Golf Channel, 109 MLB Network, 110 NBA TV, 112 One Soccer, 115 Sportsnet East, 201 ESPN2, 204 ESPN Deportes, 205 ESPN8: The Ocho, 206 Spectrum SportsNet LA (Dodgers), 207 Spectrum SportsNet (Lakers), 209 Tennis Channel 2, 213 NBA TV, 214 MLB Network, 215 Golf Channel, 300 ABC, 301 CBS, 302 CBS, 303 NBC, 304 FOX, 307 CW, 333 CNBC, 335 The Weather Channel, 336 BBC World News, 337 NewsNation, 402 truTV, 404 Discovery Channel, 406 HGTV, 407 Food Network, 409 AMC, 410 FX, 412 Bravo, 413 Comedy Central, 417 Nat Geo Wild, 418 Animal Planet, 419 Syfy, 420 Freeform, 422 Lifetime, 503 CTV Calgary, 504 CTV Edmonton, 506 Global Calgary, 507 Global Edmonton, 602 RDS Info, 603 TVA Sports. No Sparta stream exists for beIN Canada,
+Euro Sport World, HPITV, Sportsnet World +1..+4, LA PBS/KCOP, CBC Calgary or the French channels; its
+game slots are numbered differently from Eros's, so they are not used as slot backups.
+
 ## Game-slot guide (NFL / NHL / NBA)
 
 No XMLTV feed lists the slot games, so `./sports-slots-epg.sh Core` creates three Dispatcharr
