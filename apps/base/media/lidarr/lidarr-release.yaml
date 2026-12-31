@@ -66,6 +66,7 @@ spec:
               TZ: America/Los_Angeles
               LIDARR__AUTH__METHOD: External
               LIDARR__AUTH__REQUIRED: DisabledForLocalAddresses
+              LIDARR__SERVER__ALLOWEDHOSTS: "lidarr.lab.mainertoo.com,lidarr.media.svc.cluster.local,lidarr.media.svc,lidarr.media,lidarr"
 
     defaultPodOptions:
       securityContext:
