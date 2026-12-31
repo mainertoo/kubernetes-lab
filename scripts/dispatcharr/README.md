@@ -78,10 +78,10 @@ before applying, or the `--isolate` roster step will drop them from Core.
 | Numbers | Block |
 |---------|-------|
 | 100–131 | CA Sports (TSN, Sportsnet, …) |
-| 200–216 | US Locals (Los Angeles) |
-| 230–237 | US News |
-| 300–322 | US Entertainment |
-| 400–417 | US Sports |
+| 200–217 | US Sports (ESPN, FS1, …) |
+| 300–316 | US Locals (Los Angeles) |
+| 330–337 | US News |
+| 400–422 | US Entertainment |
 | 500–507 | CA Locals |
 | 600–608 | CA French |
 | 701, 710–725 | NFL RedZone, `NFL Game 01–16` |
