@@ -40,7 +40,7 @@ G_CA = {"CA | Sports", "CA | Regional", "CA | French", "CANADIAN TV"}
 
 # Explicit blocks: (block label, start number, allowed-groups, [(display, tvg_id), ...])
 # Entries marked REC are my recommended additions beyond your explicit asks.
-US_LOCALS = ("US Locals — Los Angeles", 100, G_LOCALS, [
+US_LOCALS = ("US Locals — Los Angeles", 300, G_LOCALS, [
     ("ABC — KABC Los Angeles", "ABCKABC.us"),           # REC (you listed FOX/CBS/NBC/PBS)
     ("CBS — KCBS Los Angeles", "CBSKCBS.us"),
     ("CBS — KCAL Los Angeles", "NewsKCAL.us"),
@@ -51,7 +51,7 @@ US_LOCALS = ("US Locals — Los Angeles", 100, G_LOCALS, [
     ("CW — KTLA 5 Los Angeles", "CWKTLA.us"),           # REC (major LA local news)
     ("MyNet — KCOP 13 Los Angeles", "Fox11+KCOP.us"),   # REC
 ])
-US_NEWS = ("US News", 130, G_NEWS, [
+US_NEWS = ("US News", 330, G_NEWS, [
     ("CNN", "CNN.us"),
     ("Fox News", "FoxNewsChannel.us"),
     ("MSNBC (MS NOW)", "MSNOW.us"),                      # MSNBC rebranded to MS NOW
@@ -61,7 +61,7 @@ US_NEWS = ("US News", 130, G_NEWS, [
     ("BBC World News", "BBCWorldNews.us"),               # REC
     ("NewsNation", "NewsNation.us"),                     # REC
 ])
-US_ENT = ("US Entertainment (incl. playoff carriers)", 200, G_ENT, [
+US_ENT = ("US Entertainment (incl. playoff carriers)", 400, G_ENT, [
     ("TNT", "TNT.us"),
     ("TBS", "TBS.us"),
     ("truTV", "truTV.us"),                               # REC (NBA/MLB playoff overflow)
@@ -86,7 +86,7 @@ US_ENT = ("US Entertainment (incl. playoff carriers)", 200, G_ENT, [
     ("Hallmark Channel", "HallmarkChannel.us"),          # REC
     ("Lifetime", "Lifetime.us"),                         # REC
 ])
-US_SPORTS = ("US Sports", 300, G_USSPORT, [
+US_SPORTS = ("US Sports", 200, G_USSPORT, [
     ("ESPN", "ESPN.us"),
     ("ESPN2", "ESPN2.us"),
     ("ESPNU", "ESPNU.us"),
@@ -130,7 +130,7 @@ CA_FRENCH = ("CA French", 600, G_CA, [
 EXPLICIT_BLOCKS = [US_LOCALS, US_NEWS, US_ENT, US_SPORTS, CA_LOCALS, CA_FRENCH]
 
 # Whole-group block: every real channel in "CA | Sports" (your "all CA sports").
-CA_SPORTS = ("CA Sports — all", 400, "CA | Sports")
+CA_SPORTS = ("CA Sports — all", 100, "CA | Sports")
 
 
 def main():

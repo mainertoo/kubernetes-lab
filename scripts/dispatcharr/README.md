@@ -68,10 +68,44 @@ Dispatcharr switches every **new** channel on in **every** profile. Under `--iso
 (700–702), the weekly game slots `NFL Game 01–16` (710–725, each with its SD stream as
 failover) and the 32 team channels (730–761, both providers merged by `tvg_id`).
 
-RedZone and the 16 game slots are also part of **Core**: they are appended, with their
-ids, at the end of `core.yaml`. `curate_core.py` does not know about them, so after
-regenerating `core.yaml` copy those 17 entries back from `nfl.yaml` before applying, or
-the `--isolate` roster step will drop them from Core.
+RedZone and the 16 game slots are also part of **Core**: they are kept, with their ids, in
+`core.yaml`. `curate_core.py` does not know about them, so after regenerating `core.yaml` copy
+those 17 entries back from `nfl.yaml` (and the NHL/NBA game slots from the old `core.yaml`)
+before applying, or the `--isolate` roster step will drop them from Core.
+
+## Core numbering (since 2026-12-30)
+
+| Numbers | Block |
+|---------|-------|
+| 100–131 | CA Sports (TSN, Sportsnet, …) |
+| 200–217 | US Sports (ESPN, FS1, …) |
+| 300–316 | US Locals (Los Angeles) |
+| 330–337 | US News |
+| 400–422 | US Entertainment |
+| 500–507 | CA Locals |
+| 600–608 | CA French |
+| 701, 710–725 | NFL RedZone, `NFL Game 01–16` |
+| 800–829 | `NHL Game 01–30` (stream: `Sports \| NHL (2)` slot NN; names the broadcast feed) |
+| 900–919 | `NBA Game 01–20` (stream: `Sports \| NBA` slot NN) |
+
+## Game-slot guide (NFL / NHL / NBA)
+
+No XMLTV feed lists the slot games, so `./sports-slots-epg.sh Core` creates three Dispatcharr
+*Custom Dummy EPG* sources (`Game slots NFL/NHL/NBA`) that read the channel's **stream name**
+with regexes and links every `<LEAGUE> Game NN` channel to them. Example names it parses:
+
+```
+NHL 02: Buffalo Sabres vs. Florida Panthers (Sabres Broadcast) @ 30 Dec 06:30 PM ET
+NHL 01: Capitals vs. Islanders (12.30 4:00 PM ET)
+NHL 01: Washington Capitals vs. New York Islanders @ Dec 30 3:30PM ET
+NBA 01: Pelicans vs. Pistons @ 30 Dec 06:58 PM ET
+```
+
+The guide shows `Later: A at B` before the game, `A at B` (sub-title: the broadcast feed) for 3½ h
+(NFL), 3 h (NHL) or 2½ h (NBA), and `No game scheduled` afterwards or for an empty slot. Times are
+Eastern. Listings are built each time the guide is fetched, so they follow the stream names; the
+names change when Dispatcharr re-reads the provider playlist, which is why the Eros account
+refreshes every **4 h**. `link-epg-logos.sh` leaves these channels on their dummy source.
 
 ## EPG guide data + logos (important)
 
