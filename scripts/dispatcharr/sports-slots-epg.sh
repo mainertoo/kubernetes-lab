@@ -31,7 +31,7 @@ from apps.epg.models import EPGData, EPGSource
 BASE = {
     "name_source": "stream", "stream_index": 1, "timezone": "America/New_York",
     # "NHL 02: Buffalo Sabres vs. Florida Panthers (Sabres Broadcast) @ …"  → team1, team2, feed
-    "title_pattern": r"^(?<league>NBA|NHL|NFL) (?<slot>\d+):\s*(?<team1>.+?)\s+(?:vs\.?|@|at)\s+(?<team2>.+?)"
+    "title_pattern": r"^(?<league>NBA|NHL|NFL) (?<slot>\d+):\s*(?:4K\s+)?(?<team1>.+?)\s+(?:vs\.?|@|at)\s+(?<team2>.+?)"
                      r"\s*(?:\((?<feed>[^)]*Broadcast)\)\s*)?(?:@ |\(\d)",
     "time_pattern": r"(?<hour>\d{1,2}):(?<minute>\d{2})\s*(?<ampm>AM|PM)",
     # "(12.30 …", "@ 30 Dec …" or "@ Dec 30 …" (the regex module allows a name in each branch)
