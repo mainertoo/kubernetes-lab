@@ -23,4 +23,4 @@ spec:
     name: lidarr
   resources:
     requests:
-      storage: 30Gi
+      storage: 60Gi
