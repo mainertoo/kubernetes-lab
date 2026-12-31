@@ -57,6 +57,7 @@ channels:
   tvg_id: FoxSportsRacing.ca1
   streams:
   - 15635
+  - 43579
   enabled: true
   _failover: 1
   _picked_from:
@@ -114,6 +115,7 @@ channels:
   tvg_id: MLBNetwork.ca
   streams:
   - 15640
+  - 43710
   enabled: true
   _failover: 1
   _picked_from:
@@ -195,6 +197,7 @@ channels:
   - 15648
   - 2646
   - 2647
+  - 48620
   enabled: true
   _failover: 3
   _picked_from:
@@ -474,6 +477,7 @@ channels:
   streams:
   - 15912
   - 9693
+  - 41163
   enabled: true
   _failover: 2
   _picked_from:
@@ -508,6 +512,7 @@ channels:
   tvg_id: SpectrumSportsNetLALakers.us
   streams:
   - 16004
+  - 42730
   enabled: true
   _failover: 1
   _picked_from:
