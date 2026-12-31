@@ -1,7 +1,402 @@
 profile: Core
 channels:
-- name: ABC — KABC Los Angeles
+- name: Bein Sports HD
   number: 100.0
+  group: CA | Sports
+  tvg_id: beINSports.ca
+  streams:
+  - 15631
+  - 2492
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 602
+- name: CTV Speed
+  number: 101.0
+  group: CA | Sports
+  tvg_id: CTVSpeed.ca
+  streams:
+  - 15632
+  - 2556
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 603
+- name: Euro Sport World
+  number: 102.0
+  group: CA | Sports
+  tvg_id: EuroSportWorld.ca
+  streams:
+  - 15633
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 604
+- name: Fight Network
+  number: 103.0
+  group: CA | Sports
+  tvg_id: TheFightNetwork.ca
+  streams:
+  - 15634
+  - 2573
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 605
+- name: Fox Sports Racing
+  number: 104.0
+  group: CA | Sports
+  tvg_id: FoxSportsRacing.ca1
+  streams:
+  - 15635
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 606
+- name: Golf Channel
+  number: 105.0
+  group: CA | Sports
+  tvg_id: GolfChannel.ca
+  streams:
+  - 15636
+  - 2626
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 607
+- name: HPITV East
+  number: 106.0
+  group: CA | Sports
+  tvg_id: HPItvCanada.ca
+  streams:
+  - 15637
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 608
+- name: HPITV International
+  number: 107.0
+  group: CA | Sports
+  tvg_id: HPItvInternational.ca
+  streams:
+  - 15638
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 609
+- name: HPITV West
+  number: 108.0
+  group: CA | Sports
+  tvg_id: HPItvWest.ca
+  streams:
+  - 15639
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 610
+- name: MLB Network
+  number: 109.0
+  group: CA | Sports
+  tvg_id: MLBNetwork.ca
+  streams:
+  - 15640
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 611
+- name: NBA TV
+  number: 110.0
+  group: CA | Sports
+  tvg_id: NBATV.ca
+  streams:
+  - 15641
+  - 2625
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 612
+- name: NFL Network
+  number: 111.0
+  group: CA | Sports
+  tvg_id: NFLNetwork.ca
+  streams:
+  - 15642
+  - 2627
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 613
+- name: One Soccer
+  number: 112.0
+  group: CA | Sports
+  tvg_id: OneSoccer.ca
+  streams:
+  - 15643
+  - 25536
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 614
+- name: Sportsman
+  number: 113.0
+  group: CA | Sports
+  tvg_id: SportsmanChannel.ca
+  streams:
+  - 15646
+  - 2644
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 615
+- name: Sportsnet 360
+  number: 114.0
+  group: CA | Sports
+  tvg_id: Sportsnet360.ca
+  streams:
+  - 15647
+  - 2645
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 616
+- name: Sportsnet East
+  number: 115.0
+  group: CA | Sports
+  tvg_id: SportsnetEast.ca
+  streams:
+  - 15648
+  - 2646
+  - 2647
+  enabled: true
+  _failover: 3
+  _picked_from:
+  - 2
+  - 3
+  id: 617
+- name: Sportsnet Flames
+  number: 116.0
+  group: CA | Sports
+  tvg_id: ''
+  streams:
+  - 15649
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 618
+- name: Sportsnet Oilers
+  number: 117.0
+  group: CA | Sports
+  tvg_id: ''
+  streams:
+  - 15650
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 619
+- name: Sportsnet ONE
+  number: 118.0
+  group: CA | Sports
+  tvg_id: SportsnetOne.ca
+  streams:
+  - 15651
+  - 2648
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 620
+- name: Sportsnet Ontario
+  number: 119.0
+  group: CA | Sports
+  tvg_id: SportsnetOntario.ca
+  streams:
+  - 15652
+  - 2649
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 621
+- name: Sportsnet Pacific
+  number: 120.0
+  group: CA | Sports
+  tvg_id: SportsnetPacific.ca
+  streams:
+  - 15653
+  - 2650
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 622
+- name: Sportsnet West
+  number: 121.0
+  group: CA | Sports
+  tvg_id: SportsnetWest.ca
+  streams:
+  - 15654
+  - 2651
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 623
+- name: Sportsnet World
+  number: 122.0
+  group: CA | Sports
+  tvg_id: SportsnetWorld.ca
+  streams:
+  - 15655
+  - 2652
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 624
+- name: Sportsnet World +1
+  number: 123.0
+  group: CA | Sports
+  tvg_id: SportsNetWorld1.ca
+  streams:
+  - 15656
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 625
+- name: Sportsnet World +2
+  number: 124.0
+  group: CA | Sports
+  tvg_id: SportsNetWorld2.ca
+  streams:
+  - 15657
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 626
+- name: Sportsnet World +3
+  number: 125.0
+  group: CA | Sports
+  tvg_id: SportsNetWorld3.ca
+  streams:
+  - 15658
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 627
+- name: Sportsnet World +4
+  number: 126.0
+  group: CA | Sports
+  tvg_id: SportsNetWorld4.ca
+  streams:
+  - 15659
+  enabled: true
+  _failover: 1
+  _picked_from:
+  - 3
+  id: 628
+- name: TSN 1
+  number: 127.0
+  group: CA | Sports
+  tvg_id: TSN1.ca
+  streams:
+  - 15660
+  - 2663
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 629
+- name: TSN 2
+  number: 128.0
+  group: CA | Sports
+  tvg_id: TSN2.ca
+  streams:
+  - 15661
+  - 2664
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 630
+- name: TSN 3
+  number: 129.0
+  group: CA | Sports
+  tvg_id: TSN3.ca
+  streams:
+  - 15662
+  - 2665
+  - 2666
+  enabled: true
+  _failover: 3
+  _picked_from:
+  - 2
+  - 3
+  id: 631
+- name: TSN 4
+  number: 130.0
+  group: CA | Sports
+  tvg_id: TSN4.ca
+  streams:
+  - 15663
+  - 2667
+  enabled: true
+  _failover: 2
+  _picked_from:
+  - 2
+  - 3
+  id: 632
+- name: TSN 5
+  number: 131.0
+  group: CA | Sports
+  tvg_id: TSN5.ca
+  streams:
+  - 15664
+  - 2668
+  - 2669
+  enabled: true
+  _failover: 3
+  _picked_from:
+  - 2
+  - 3
+  id: 633
+- name: ABC — KABC Los Angeles
+  number: 200.0
   group: US | Local ABC
   tvg_id: ABCKABC.us
   streams:
@@ -14,7 +409,7 @@ channels:
   - 3
   id: 527
 - name: CBS — KCBS Los Angeles
-  number: 101.0
+  number: 201.0
   group: US | Local CBS
   tvg_id: CBSKCBS.us
   streams:
@@ -27,7 +422,7 @@ channels:
   - 3
   id: 528
 - name: CBS — KCAL Los Angeles
-  number: 102.0
+  number: 202.0
   group: US | Local CBS
   tvg_id: NewsKCAL.us
   streams:
@@ -41,7 +436,7 @@ channels:
   - 3
   id: 529
 - name: NBC — KNBC Los Angeles
-  number: 103.0
+  number: 203.0
   group: US | Local NBC
   tvg_id: NBCKNBC.us
   streams:
@@ -54,7 +449,7 @@ channels:
   - 3
   id: 530
 - name: FOX — KTTV Los Angeles
-  number: 104.0
+  number: 204.0
   group: US | Local FOX
   tvg_id: FOXKTTV.us
   streams:
@@ -67,7 +462,7 @@ channels:
   - 3
   id: 531
 - name: PBS — KOCE Los Angeles
-  number: 105.0
+  number: 205.0
   group: US | Local PBS
   tvg_id: PBSKOCE.us
   streams:
@@ -80,7 +475,7 @@ channels:
   - 3
   id: 532
 - name: PBS — KLCS Los Angeles
-  number: 106.0
+  number: 206.0
   group: USA PBS LOCALS
   tvg_id: KLCS-DT.us_locals1
   streams:
@@ -91,7 +486,7 @@ channels:
   - 2
   id: 533
 - name: CW — KTLA 5 Los Angeles
-  number: 107.0
+  number: 207.0
   group: US | Local CW & MY
   tvg_id: CWKTLA.us
   streams:
@@ -104,7 +499,7 @@ channels:
   - 3
   id: 534
 - name: MyNet — KCOP 13 Los Angeles
-  number: 108.0
+  number: 208.0
   group: US | Local CW & MY
   tvg_id: Fox11+KCOP.us
   streams:
@@ -115,7 +510,7 @@ channels:
   - 3
   id: 535
 - name: CNN
-  number: 130.0
+  number: 230.0
   group: US | News
   tvg_id: CNN.us
   streams:
@@ -129,7 +524,7 @@ channels:
   - 3
   id: 536
 - name: Fox News
-  number: 131.0
+  number: 231.0
   group: US | News
   tvg_id: FoxNewsChannel.us
   streams:
@@ -143,7 +538,7 @@ channels:
   - 3
   id: 537
 - name: MSNBC (MS NOW)
-  number: 132.0
+  number: 232.0
   group: US | News
   tvg_id: MSNOW.us
   streams:
@@ -157,7 +552,7 @@ channels:
   - 3
   id: 538
 - name: CNBC
-  number: 133.0
+  number: 233.0
   group: US | News
   tvg_id: CNBC.us
   streams:
@@ -171,7 +566,7 @@ channels:
   - 3
   id: 539
 - name: Fox Business
-  number: 134.0
+  number: 234.0
   group: US | News
   tvg_id: FoxBusiness.us
   streams:
@@ -185,7 +580,7 @@ channels:
   - 3
   id: 540
 - name: The Weather Channel
-  number: 135.0
+  number: 235.0
   group: US | News
   tvg_id: TheWeatherChannel.us
   streams:
@@ -198,7 +593,7 @@ channels:
   - 3
   id: 541
 - name: BBC World News
-  number: 136.0
+  number: 236.0
   group: US | News
   tvg_id: BBCWorldNews.us
   streams:
@@ -211,7 +606,7 @@ channels:
   - 3
   id: 542
 - name: NewsNation
-  number: 137.0
+  number: 237.0
   group: US | News
   tvg_id: NewsNation.us
   streams:
@@ -224,7 +619,7 @@ channels:
   - 3
   id: 543
 - name: TNT
-  number: 200.0
+  number: 300.0
   group: US | Entertainment
   tvg_id: TNT.us
   streams:
@@ -237,7 +632,7 @@ channels:
   - 3
   id: 544
 - name: TBS
-  number: 201.0
+  number: 301.0
   group: US | Entertainment
   tvg_id: TBS.us
   streams:
@@ -250,7 +645,7 @@ channels:
   - 3
   id: 545
 - name: truTV
-  number: 202.0
+  number: 302.0
   group: US | Entertainment
   tvg_id: truTV.us
   streams:
@@ -263,7 +658,7 @@ channels:
   - 3
   id: 546
 - name: USA Network
-  number: 203.0
+  number: 303.0
   group: US | Entertainment
   tvg_id: USANetwork.us
   streams:
@@ -276,7 +671,7 @@ channels:
   - 3
   id: 547
 - name: Discovery Channel
-  number: 204.0
+  number: 304.0
   group: US | Entertainment
   tvg_id: DiscoveryChannel.us
   streams:
@@ -289,7 +684,7 @@ channels:
   - 3
   id: 548
 - name: History
-  number: 205.0
+  number: 305.0
   group: US | Entertainment
   tvg_id: History.us
   streams:
@@ -302,7 +697,7 @@ channels:
   - 3
   id: 549
 - name: HGTV
-  number: 206.0
+  number: 306.0
   group: US | Entertainment
   tvg_id: HGTV.us
   streams:
@@ -315,7 +710,7 @@ channels:
   - 3
   id: 550
 - name: Food Network
-  number: 207.0
+  number: 307.0
   group: US | Entertainment
   tvg_id: FoodNetwork.us
   streams:
@@ -328,7 +723,7 @@ channels:
   - 3
   id: 551
 - name: A&E
-  number: 208.0
+  number: 308.0
   group: US | Entertainment
   tvg_id: AandENetwork.us
   streams:
@@ -341,7 +736,7 @@ channels:
   - 3
   id: 552
 - name: AMC
-  number: 209.0
+  number: 309.0
   group: US | Entertainment
   tvg_id: AMC.us
   streams:
@@ -355,7 +750,7 @@ channels:
   - 3
   id: 553
 - name: FX
-  number: 210.0
+  number: 310.0
   group: US | Entertainment
   tvg_id: FX.us
   streams:
@@ -368,7 +763,7 @@ channels:
   - 3
   id: 554
 - name: FXX
-  number: 211.0
+  number: 311.0
   group: US | Entertainment
   tvg_id: FXX.us
   streams:
@@ -381,7 +776,7 @@ channels:
   - 3
   id: 555
 - name: Bravo
-  number: 212.0
+  number: 312.0
   group: US | Entertainment
   tvg_id: Bravo.us
   streams:
@@ -394,7 +789,7 @@ channels:
   - 3
   id: 556
 - name: Comedy Central
-  number: 213.0
+  number: 313.0
   group: US | Entertainment
   tvg_id: ComedyCentral.us
   streams:
@@ -407,7 +802,7 @@ channels:
   - 3
   id: 557
 - name: Paramount Network
-  number: 214.0
+  number: 314.0
   group: US | Entertainment
   tvg_id: ParamountNetwork.us
   streams:
@@ -420,7 +815,7 @@ channels:
   - 3
   id: 558
 - name: TLC
-  number: 215.0
+  number: 315.0
   group: US | Entertainment
   tvg_id: TLC.us
   streams:
@@ -433,7 +828,7 @@ channels:
   - 3
   id: 559
 - name: National Geographic
-  number: 216.0
+  number: 316.0
   group: US | Entertainment
   tvg_id: NationalGeographic.us
   streams:
@@ -446,7 +841,7 @@ channels:
   - 3
   id: 560
 - name: Nat Geo Wild
-  number: 217.0
+  number: 317.0
   group: US | Entertainment
   tvg_id: NationalGeographicWild.us
   streams:
@@ -459,7 +854,7 @@ channels:
   - 3
   id: 561
 - name: Animal Planet
-  number: 218.0
+  number: 318.0
   group: US | Entertainment
   tvg_id: AnimalPlanet.us
   streams:
@@ -472,7 +867,7 @@ channels:
   - 3
   id: 562
 - name: Syfy
-  number: 219.0
+  number: 319.0
   group: US | Entertainment
   tvg_id: Syfy.us
   streams:
@@ -485,7 +880,7 @@ channels:
   - 3
   id: 563
 - name: Freeform
-  number: 220.0
+  number: 320.0
   group: US | Entertainment
   tvg_id: Freeform.us
   streams:
@@ -498,7 +893,7 @@ channels:
   - 3
   id: 564
 - name: Hallmark Channel
-  number: 221.0
+  number: 321.0
   group: US | Entertainment
   tvg_id: HallmarkChannel.us
   streams:
@@ -511,7 +906,7 @@ channels:
   - 3
   id: 565
 - name: Lifetime
-  number: 222.0
+  number: 322.0
   group: US | Entertainment
   tvg_id: Lifetime.us
   streams:
@@ -524,7 +919,7 @@ channels:
   - 3
   id: 566
 - name: ESPN
-  number: 300.0
+  number: 400.0
   group: US | Sports
   tvg_id: ESPN.us
   streams:
@@ -538,7 +933,7 @@ channels:
   - 3
   id: 567
 - name: ESPN2
-  number: 301.0
+  number: 401.0
   group: US | Sports
   tvg_id: ESPN2.us
   streams:
@@ -551,7 +946,7 @@ channels:
   - 3
   id: 568
 - name: ESPNU
-  number: 302.0
+  number: 402.0
   group: US | Sports
   tvg_id: ESPNU.us
   streams:
@@ -564,7 +959,7 @@ channels:
   - 3
   id: 569
 - name: ESPNews
-  number: 303.0
+  number: 403.0
   group: US | Sports
   tvg_id: ESPNEWS.us
   streams:
@@ -577,7 +972,7 @@ channels:
   - 3
   id: 570
 - name: ESPN Deportes
-  number: 304.0
+  number: 404.0
   group: US | Sports
   tvg_id: ESPNDeportes.us
   streams:
@@ -590,7 +985,7 @@ channels:
   - 3
   id: 571
 - name: 'ESPN8: The Ocho'
-  number: 305.0
+  number: 405.0
   group: US | Sports
   tvg_id: ESPN8TheOcho.us
   streams:
@@ -601,7 +996,7 @@ channels:
   - 3
   id: 572
 - name: Spectrum SportsNet LA (Dodgers)
-  number: 306.0
+  number: 406.0
   group: US | Sports
   tvg_id: SpectrumSportsNetLADodgers.us
   streams:
@@ -612,7 +1007,7 @@ channels:
   - 3
   id: 573
 - name: Spectrum SportsNet (Lakers)
-  number: 307.0
+  number: 407.0
   group: US | Sports
   tvg_id: SpectrumSportsNetLALakers.us
   streams:
@@ -623,7 +1018,7 @@ channels:
   - 3
   id: 574
 - name: Tennis Channel
-  number: 308.0
+  number: 408.0
   group: US | Sports
   tvg_id: TennisChannel.us
   streams:
@@ -636,7 +1031,7 @@ channels:
   - 3
   id: 575
 - name: Tennis Channel 2
-  number: 309.0
+  number: 409.0
   group: US | Sports
   tvg_id: T2.us
   streams:
@@ -647,7 +1042,7 @@ channels:
   - 3
   id: 576
 - name: Fox Sports 1
-  number: 310.0
+  number: 410.0
   group: US | Sports
   tvg_id: FoxSports1.us
   streams:
@@ -660,7 +1055,7 @@ channels:
   - 3
   id: 577
 - name: Fox Sports 2
-  number: 311.0
+  number: 411.0
   group: US | Sports
   tvg_id: FoxSports2.us
   streams:
@@ -673,7 +1068,7 @@ channels:
   - 3
   id: 578
 - name: NFL Network
-  number: 312.0
+  number: 412.0
   group: US | Sports
   tvg_id: NFLNetwork.us
   streams:
@@ -686,7 +1081,7 @@ channels:
   - 3
   id: 579
 - name: NBA TV
-  number: 313.0
+  number: 413.0
   group: US | Sports
   tvg_id: NBAtv.us
   streams:
@@ -700,7 +1095,7 @@ channels:
   - 3
   id: 580
 - name: MLB Network
-  number: 314.0
+  number: 414.0
   group: US | Sports
   tvg_id: MLBNetwork.us
   streams:
@@ -713,7 +1108,7 @@ channels:
   - 3
   id: 581
 - name: Golf Channel
-  number: 315.0
+  number: 415.0
   group: US | Sports
   tvg_id: GolfChannel.us
   streams:
@@ -726,7 +1121,7 @@ channels:
   - 3
   id: 582
 - name: CBS Sports Network
-  number: 316.0
+  number: 416.0
   group: US | Sports
   tvg_id: CBSSportsNetwork.us
   streams:
@@ -739,7 +1134,7 @@ channels:
   - 3
   id: 583
 - name: beIN Sports
-  number: 317.0
+  number: 417.0
   group: US | Sports
   tvg_id: beINSports.us
   streams:
@@ -974,403 +1369,8 @@ channels:
   - 2
   - 3
   id: 601
-- name: Bein Sports HD
-  number: 400.0
-  group: CA | Sports
-  tvg_id: beINSports.ca
-  streams:
-  - 15631
-  - 2492
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 602
-- name: CTV Speed
-  number: 401.0
-  group: CA | Sports
-  tvg_id: CTVSpeed.ca
-  streams:
-  - 15632
-  - 2556
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 603
-- name: Euro Sport World
-  number: 402.0
-  group: CA | Sports
-  tvg_id: EuroSportWorld.ca
-  streams:
-  - 15633
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 604
-- name: Fight Network
-  number: 403.0
-  group: CA | Sports
-  tvg_id: TheFightNetwork.ca
-  streams:
-  - 15634
-  - 2573
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 605
-- name: Fox Sports Racing
-  number: 404.0
-  group: CA | Sports
-  tvg_id: FoxSportsRacing.ca1
-  streams:
-  - 15635
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 606
-- name: Golf Channel
-  number: 405.0
-  group: CA | Sports
-  tvg_id: GolfChannel.ca
-  streams:
-  - 15636
-  - 2626
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 607
-- name: HPITV East
-  number: 406.0
-  group: CA | Sports
-  tvg_id: HPItvCanada.ca
-  streams:
-  - 15637
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 608
-- name: HPITV International
-  number: 407.0
-  group: CA | Sports
-  tvg_id: HPItvInternational.ca
-  streams:
-  - 15638
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 609
-- name: HPITV West
-  number: 408.0
-  group: CA | Sports
-  tvg_id: HPItvWest.ca
-  streams:
-  - 15639
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 610
-- name: MLB Network
-  number: 409.0
-  group: CA | Sports
-  tvg_id: MLBNetwork.ca
-  streams:
-  - 15640
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 611
-- name: NBA TV
-  number: 410.0
-  group: CA | Sports
-  tvg_id: NBATV.ca
-  streams:
-  - 15641
-  - 2625
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 612
-- name: NFL Network
-  number: 411.0
-  group: CA | Sports
-  tvg_id: NFLNetwork.ca
-  streams:
-  - 15642
-  - 2627
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 613
-- name: One Soccer
-  number: 412.0
-  group: CA | Sports
-  tvg_id: OneSoccer.ca
-  streams:
-  - 15643
-  - 25536
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 614
-- name: Sportsman
-  number: 413.0
-  group: CA | Sports
-  tvg_id: SportsmanChannel.ca
-  streams:
-  - 15646
-  - 2644
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 615
-- name: Sportsnet 360
-  number: 414.0
-  group: CA | Sports
-  tvg_id: Sportsnet360.ca
-  streams:
-  - 15647
-  - 2645
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 616
-- name: Sportsnet East
-  number: 415.0
-  group: CA | Sports
-  tvg_id: SportsnetEast.ca
-  streams:
-  - 15648
-  - 2646
-  - 2647
-  enabled: true
-  _failover: 3
-  _picked_from:
-  - 2
-  - 3
-  id: 617
-- name: Sportsnet Flames
-  number: 416.0
-  group: CA | Sports
-  tvg_id: ''
-  streams:
-  - 15649
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 618
-- name: Sportsnet Oilers
-  number: 417.0
-  group: CA | Sports
-  tvg_id: ''
-  streams:
-  - 15650
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 619
-- name: Sportsnet ONE
-  number: 418.0
-  group: CA | Sports
-  tvg_id: SportsnetOne.ca
-  streams:
-  - 15651
-  - 2648
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 620
-- name: Sportsnet Ontario
-  number: 419.0
-  group: CA | Sports
-  tvg_id: SportsnetOntario.ca
-  streams:
-  - 15652
-  - 2649
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 621
-- name: Sportsnet Pacific
-  number: 420.0
-  group: CA | Sports
-  tvg_id: SportsnetPacific.ca
-  streams:
-  - 15653
-  - 2650
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 622
-- name: Sportsnet West
-  number: 421.0
-  group: CA | Sports
-  tvg_id: SportsnetWest.ca
-  streams:
-  - 15654
-  - 2651
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 623
-- name: Sportsnet World
-  number: 422.0
-  group: CA | Sports
-  tvg_id: SportsnetWorld.ca
-  streams:
-  - 15655
-  - 2652
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 624
-- name: Sportsnet World +1
-  number: 423.0
-  group: CA | Sports
-  tvg_id: SportsNetWorld1.ca
-  streams:
-  - 15656
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 625
-- name: Sportsnet World +2
-  number: 424.0
-  group: CA | Sports
-  tvg_id: SportsNetWorld2.ca
-  streams:
-  - 15657
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 626
-- name: Sportsnet World +3
-  number: 425.0
-  group: CA | Sports
-  tvg_id: SportsNetWorld3.ca
-  streams:
-  - 15658
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 627
-- name: Sportsnet World +4
-  number: 426.0
-  group: CA | Sports
-  tvg_id: SportsNetWorld4.ca
-  streams:
-  - 15659
-  enabled: true
-  _failover: 1
-  _picked_from:
-  - 3
-  id: 628
-- name: TSN 1
-  number: 427.0
-  group: CA | Sports
-  tvg_id: TSN1.ca
-  streams:
-  - 15660
-  - 2663
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 629
-- name: TSN 2
-  number: 428.0
-  group: CA | Sports
-  tvg_id: TSN2.ca
-  streams:
-  - 15661
-  - 2664
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 630
-- name: TSN 3
-  number: 429.0
-  group: CA | Sports
-  tvg_id: TSN3.ca
-  streams:
-  - 15662
-  - 2665
-  - 2666
-  enabled: true
-  _failover: 3
-  _picked_from:
-  - 2
-  - 3
-  id: 631
-- name: TSN 4
-  number: 430.0
-  group: CA | Sports
-  tvg_id: TSN4.ca
-  streams:
-  - 15663
-  - 2667
-  enabled: true
-  _failover: 2
-  _picked_from:
-  - 2
-  - 3
-  id: 632
-- name: TSN 5
-  number: 431.0
-  group: CA | Sports
-  tvg_id: TSN5.ca
-  streams:
-  - 15664
-  - 2668
-  - 2669
-  enabled: true
-  _failover: 3
-  _picked_from:
-  - 2
-  - 3
-  id: 633
 - name: NFL RedZone
-  number: 701
+  number: 701.0
   group: Sports | NFL
   tvg_id: NFLRedZone.us
   streams:
@@ -1382,7 +1382,7 @@ channels:
   enabled: true
   id: 635
 - name: NFL Game 01
-  number: 710
+  number: 710.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1391,7 +1391,7 @@ channels:
   enabled: true
   id: 637
 - name: NFL Game 02
-  number: 711
+  number: 711.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1400,7 +1400,7 @@ channels:
   enabled: true
   id: 638
 - name: NFL Game 03
-  number: 712
+  number: 712.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1409,7 +1409,7 @@ channels:
   enabled: true
   id: 639
 - name: NFL Game 04
-  number: 713
+  number: 713.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1418,7 +1418,7 @@ channels:
   enabled: true
   id: 640
 - name: NFL Game 05
-  number: 714
+  number: 714.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1427,7 +1427,7 @@ channels:
   enabled: true
   id: 641
 - name: NFL Game 06
-  number: 715
+  number: 715.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1436,7 +1436,7 @@ channels:
   enabled: true
   id: 642
 - name: NFL Game 07
-  number: 716
+  number: 716.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1445,7 +1445,7 @@ channels:
   enabled: true
   id: 643
 - name: NFL Game 08
-  number: 717
+  number: 717.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1454,7 +1454,7 @@ channels:
   enabled: true
   id: 644
 - name: NFL Game 09
-  number: 718
+  number: 718.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1463,7 +1463,7 @@ channels:
   enabled: true
   id: 645
 - name: NFL Game 10
-  number: 719
+  number: 719.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1472,7 +1472,7 @@ channels:
   enabled: true
   id: 646
 - name: NFL Game 11
-  number: 720
+  number: 720.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1481,7 +1481,7 @@ channels:
   enabled: true
   id: 647
 - name: NFL Game 12
-  number: 721
+  number: 721.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1490,7 +1490,7 @@ channels:
   enabled: true
   id: 648
 - name: NFL Game 13
-  number: 722
+  number: 722.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1499,7 +1499,7 @@ channels:
   enabled: true
   id: 649
 - name: NFL Game 14
-  number: 723
+  number: 723.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1508,7 +1508,7 @@ channels:
   enabled: true
   id: 650
 - name: NFL Game 15
-  number: 724
+  number: 724.0
   group: Sports | NFL Games
   tvg_id: ''
   streams:
@@ -1517,7 +1517,7 @@ channels:
   enabled: true
   id: 651
 - name: NFL Game 16
-  number: 725
+  number: 725.0
   group: Sports | NFL Games
   tvg_id: BossSports.NFL.19
   streams:
@@ -1525,3 +1525,403 @@ channels:
   - 32580
   enabled: true
   id: 652
+- name: NHL Game 01
+  number: 800.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33193
+  enabled: true
+  id: 685
+- name: NHL Game 02
+  number: 801.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33194
+  enabled: true
+  id: 686
+- name: NHL Game 03
+  number: 802.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33195
+  enabled: true
+  id: 687
+- name: NHL Game 04
+  number: 803.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33196
+  enabled: true
+  id: 688
+- name: NHL Game 05
+  number: 804.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33197
+  enabled: true
+  id: 689
+- name: NHL Game 06
+  number: 805.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33198
+  enabled: true
+  id: 690
+- name: NHL Game 07
+  number: 806.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33199
+  enabled: true
+  id: 691
+- name: NHL Game 08
+  number: 807.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33200
+  enabled: true
+  id: 692
+- name: NHL Game 09
+  number: 808.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33201
+  enabled: true
+  id: 693
+- name: NHL Game 10
+  number: 809.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33202
+  enabled: true
+  id: 694
+- name: NHL Game 11
+  number: 810.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33203
+  enabled: true
+  id: 695
+- name: NHL Game 12
+  number: 811.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33204
+  enabled: true
+  id: 696
+- name: NHL Game 13
+  number: 812.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33205
+  enabled: true
+  id: 697
+- name: NHL Game 14
+  number: 813.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33206
+  enabled: true
+  id: 698
+- name: NHL Game 15
+  number: 814.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33207
+  enabled: true
+  id: 699
+- name: NHL Game 16
+  number: 815.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33208
+  enabled: true
+  id: 700
+- name: NHL Game 17
+  number: 816.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33209
+  enabled: true
+  id: 701
+- name: NHL Game 18
+  number: 817.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33210
+  enabled: true
+  id: 702
+- name: NHL Game 19
+  number: 818.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33211
+  enabled: true
+  id: 703
+- name: NHL Game 20
+  number: 819.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33212
+  enabled: true
+  id: 704
+- name: NHL Game 21
+  number: 820.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33213
+  enabled: true
+  id: 705
+- name: NHL Game 22
+  number: 821.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33214
+  enabled: true
+  id: 706
+- name: NHL Game 23
+  number: 822.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33215
+  enabled: true
+  id: 707
+- name: NHL Game 24
+  number: 823.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33216
+  enabled: true
+  id: 708
+- name: NHL Game 25
+  number: 824.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33217
+  enabled: true
+  id: 709
+- name: NHL Game 26
+  number: 825.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33218
+  enabled: true
+  id: 710
+- name: NHL Game 27
+  number: 826.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33219
+  enabled: true
+  id: 711
+- name: NHL Game 28
+  number: 827.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33220
+  enabled: true
+  id: 712
+- name: NHL Game 29
+  number: 828.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33221
+  enabled: true
+  id: 713
+- name: NHL Game 30
+  number: 829.0
+  group: Sports | NHL Games
+  tvg_id: ''
+  streams:
+  - 33222
+  enabled: true
+  id: 714
+- name: NBA Game 01
+  number: 900.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17777
+  enabled: true
+  id: 715
+- name: NBA Game 02
+  number: 901.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17778
+  enabled: true
+  id: 716
+- name: NBA Game 03
+  number: 902.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17779
+  enabled: true
+  id: 717
+- name: NBA Game 04
+  number: 903.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17780
+  enabled: true
+  id: 718
+- name: NBA Game 05
+  number: 904.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17781
+  enabled: true
+  id: 719
+- name: NBA Game 06
+  number: 905.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17782
+  enabled: true
+  id: 720
+- name: NBA Game 07
+  number: 906.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17783
+  enabled: true
+  id: 721
+- name: NBA Game 08
+  number: 907.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17784
+  enabled: true
+  id: 722
+- name: NBA Game 09
+  number: 908.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17785
+  enabled: true
+  id: 723
+- name: NBA Game 10
+  number: 909.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17786
+  enabled: true
+  id: 724
+- name: NBA Game 11
+  number: 910.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17787
+  enabled: true
+  id: 725
+- name: NBA Game 12
+  number: 911.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17788
+  enabled: true
+  id: 726
+- name: NBA Game 13
+  number: 912.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17789
+  enabled: true
+  id: 727
+- name: NBA Game 14
+  number: 913.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17790
+  enabled: true
+  id: 728
+- name: NBA Game 15
+  number: 914.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17791
+  enabled: true
+  id: 729
+- name: NBA Game 16
+  number: 915.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17792
+  enabled: true
+  id: 730
+- name: NBA Game 17
+  number: 916.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17793
+  enabled: true
+  id: 731
+- name: NBA Game 18
+  number: 917.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17794
+  enabled: true
+  id: 732
+- name: NBA Game 19
+  number: 918.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17795
+  enabled: true
+  id: 733
+- name: NBA Game 20
+  number: 919.0
+  group: Sports | NBA Games
+  tvg_id: ''
+  streams:
+  - 17796
+  enabled: true
+  id: 734

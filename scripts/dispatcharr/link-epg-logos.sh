@@ -74,14 +74,15 @@ left = lambda e: feeds.get(e.epg_source_id, {}).get(e.tvg_id, 0) if e else 0
 undo, changed, refresh, logos, short = {}, [], set(), 0, []
 for ch in chans:
     cur, tvg = ch.epg_data, ch.tvg_id or ""
+    slot = bool(cur and cur.epg_source.source_type == "dummy")   # game slots: guide read from the stream name (sports-slots-epg.sh)
     ids = [i for i in dict.fromkeys([tvg, cur.tvg_id if cur else "", *ALSO.get(tvg, []), *ALSO.get(cur.tvg_id if cur else "", [])]) if i]
-    best = max(EPGData.objects.filter(tvg_id__in=ids, epg_source__is_active=True), key=left, default=None)
+    best = None if slot else max(EPGData.objects.filter(tvg_id__in=ids, epg_source__is_active=True), key=left, default=None)
     if best and (cur is None or left(best) > left(cur) + 6):     # 6 h: do not flip between equals
         undo[ch.id] = cur.id if cur else None
         refresh.add(best.epg_source_id)
         ch.epg_data = best
         changed.append(ch)
-    if left(ch.epg_data) < 24:
+    if not slot and left(ch.epg_data) < 24:
         short.append(f"{ch.channel_number:g} {ch.name} ({left(ch.epg_data):.0f} h)")
     if not ch.logo_id and not dry:
         st = ch.streams.first()
