@@ -32,7 +32,7 @@ spec:
           app:
             image:
               repository: ghcr.io/koenkk/zigbee2mqtt
-              tag: 2.14.4
+              tag: 2.15.0
 
             # 2026-12-23: with no requests it was BestEffort and starved when
             # Immich pinned worker-1's CPU, so Zigbee devices in HA lagged. A CPU
