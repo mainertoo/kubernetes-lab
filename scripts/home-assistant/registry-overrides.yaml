@@ -80,8 +80,8 @@ devices:
     mac: "48:a6:b8:e6:96:90"
     area: master_bedroom
     name_by_user: Sonos Move
-  - comment: Family Wall Voice — Echo Dot 2nd gen running TECHO5 beside the wall screen, its microphone (2026-12-24)
-    mac: "34:d2:70:4a:48:dd"
+  - comment: Family Wall Voice — Echo Dot 5th gen running TECHO5 beside the wall screen, its microphone (2026-12-31; replaced a 2nd gen)
+    mac: "cc:af:e3:5d:e5:35"
     area: kitchen
 
 # ── Sliding door locks ───────────────────────────────────────────────────────
