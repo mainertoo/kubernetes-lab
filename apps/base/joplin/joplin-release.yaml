@@ -27,7 +27,7 @@ spec:
           app:
             image:
               repository: joplin/server
-              tag: 3.8.1
+              tag: 3.8.2
             env:
               TZ: America/Los_Angeles
               APP_PORT: "22300"
