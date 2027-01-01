@@ -20,6 +20,17 @@ The token is only sent to api.github.com and never printed.
   scripts/posts-check/posts-check.py                  # last 7 days
   scripts/posts-check/posts-check.py --days 1 --all
   scripts/posts-check/posts-check.py --json
+  scripts/posts-check/posts-check.py --days 1 --notify mobile_app_darcy_s_iphone
+
+--notify sends one HA push (only when something NEEDS YOU or was FOLLOWED UP),
+with the HA URL + token from HASS_URL/HASS_TOKEN or the SOPS file
+scripts/home-assistant/credentials.sops.yaml (needs sops + the age key).
+
+Runs daily from cron on hermes-ops (host-only, not in git):
+  0 8 * * * git -C ~/kubernetes-lab fetch -q origin master && git -C ~/kubernetes-lab show
+    origin/master:scripts/posts-check/posts-check.py | python3 - --days 1
+    --notify mobile_app_darcy_s_iphone >> ~/.cache/posts-check.log 2>&1
+(run from origin/master, so it doesn't matter which branch the checkout is on).
 """
 import argparse
 import datetime as dt
@@ -201,6 +212,34 @@ def forum(user, since):
     return rows
 
 
+def ha_notify(service, rows, days):
+    import pathlib
+    import yaml  # PyYAML, only needed for the SOPS fallback
+    url, token = os.environ.get("HASS_URL"), os.environ.get("HASS_TOKEN")
+    if not (url and token):
+        cred = pathlib.Path.home() / "kubernetes-lab/scripts/home-assistant/credentials.sops.yaml"
+        data = yaml.safe_load(subprocess.run(["sops", "-d", str(cred)], check=True,
+                                             capture_output=True, text=True).stdout)["stringData"]
+        url, token = data["HASS_URL"], data["HASS_TOKEN"]
+    need = [r for r in rows if r["bucket"] == "NEEDS YOU"]
+    fup = [r for r in rows if r["bucket"] == "FOLLOWED UP"]
+    if not (need or fup):
+        print("(nothing new: no notification sent)")
+        return
+    lines = [f"Reply? {r['where']}: {r['why'][0]}" for r in need]
+    lines += [f"{r['where']}: {'; '.join(r['why'])}" for r in fup]
+    first = (need or fup)[0]["url"]
+    body = {"title": f"Posts: {len(need)} need you, {len(fup)} followed up",
+            "message": "\n".join(lines)[:900],
+            "data": {"url": first, "clickAction": first}}
+    req = urllib.request.Request(f"{url.rstrip('/')}/api/services/notify/{service.removeprefix('notify.')}",
+                                 data=json.dumps(body).encode(), method="POST",
+                                 headers={"Authorization": f"Bearer {token}",
+                                          "Content-Type": "application/json"})
+    urllib.request.urlopen(req, timeout=30).read()
+    print(f"(notification sent to notify.{service.removeprefix('notify.')})")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--days", type=int, default=7, help="window for 'new' activity (default 7)")
@@ -210,6 +249,8 @@ def main():
     ap.add_argument("--no-forum", action="store_true")
     ap.add_argument("--all", action="store_true", help="also list QUIET threads")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--notify", metavar="SERVICE",
+                    help="HA notify service for a push when something needs you or was followed up")
     a = ap.parse_args()
     if not a.user and not TOKEN:
         ap.error("no GitHub token (GH_TOKEN, GITHUB_TOKEN or gh): pass --user")
@@ -226,7 +267,13 @@ def main():
     rows.sort(key=lambda r: (order[r["bucket"]], r["updated"]), reverse=False)
     if a.json:
         print(json.dumps(rows, indent=1))
-        return
+    else:
+        report(me, a, rows)
+    if a.notify:
+        ha_notify(a.notify, rows, a.days)
+
+
+def report(me, a, rows):
     print(f"Posts check for {me}: last {a.days} day(s), {len(rows)} threads")
     for b in ("NEEDS YOU", "WAITING", "FOLLOWED UP", "QUIET"):
         sel = [r for r in rows if r["bucket"] == b]
