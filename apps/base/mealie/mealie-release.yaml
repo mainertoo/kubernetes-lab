@@ -62,9 +62,11 @@ spec:
               - name: OIDC_CONFIGURATION_URL
                 value: "https://authentik.lab.mainertoo.com/application/o/mealie/.well-known/openid-configuration"
 
-              # Groups in Authentik (set these to your real group names/slugs)
-              - name: OIDC_USER_GROUP
-                value: "authentik users"
+              # Who may sign in is decided in Authentik only (the group bindings
+              # on the "mealie" application). OIDC_USER_GROUP is deliberately not
+              # set: a second group rule here drifted from Authentik's and locked
+              # out users Authentik had allowed. Members of the admin group below
+              # become Mealie admins.
               - name: OIDC_ADMIN_GROUP
                 value: "authentik Admins"
 
