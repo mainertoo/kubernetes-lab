@@ -59,7 +59,7 @@ spec:
               # an empty Renovate digest and left a bare `tag: dev`, which silently
               # un-pinned the image for a month — a 2.22.x build then rolled in on
               # the next restart. A bare `tag: dev` is a bug, not a valid state.
-              tag: dev@sha256:3603a912a6788c0c764a7ba98d27ebf8562cd11f3dcf94d003fdfc0698d8b27b
+              tag: dev@sha256:4e8e4b400dda31f411b73b4873336c24e198399bd1aa61c90201c679d606cd46
               pullPolicy: IfNotPresent
 
             envFrom:
